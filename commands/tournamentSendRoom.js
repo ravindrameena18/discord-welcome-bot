@@ -78,7 +78,9 @@ module.exports = {
                             { name: "Room ID", value: "`" + roomId.replaceAll("`", "ˋ") + "`", inline: true },
                             { name: "Room password", value: "`" + password.replaceAll("`", "ˋ") + "`", inline: true },
                             { name: "Starts", value: "<t:" + Math.floor(tournament.startsAt.getTime() / 1000) + ":F>" }
-                        )],
+                        )
+                        .setFooter({ text: "Tournament ID: " + tournament._id + " • GYRO Esports" })
+                        .setTimestamp()],
                     allowedMentions: { parse: [] }
                 });
                 sent += 1;

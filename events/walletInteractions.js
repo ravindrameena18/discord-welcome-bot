@@ -509,15 +509,43 @@ async function handleWalletReview(interaction, parts) {
 
     const user = await interaction.client.users.fetch(transaction.userId).catch(() => null);
     if (user) {
-        const notice = transaction.kind === "deposit"
-            ? nextStatus === "approved"
-                ? "Your deposit of " + amountText(transaction.amount) + " was verified and added to your wallet." +
-                    (esportsRoleIssue ? " Staff may need to add your E-Sports role after checking bot permissions." : " You have also received the E-Sports role.")
-                : "Your deposit request for " + amountText(transaction.amount) + " was rejected. Contact staff if you need help."
+        const isDeposit = transaction.kind === "deposit";
+        const isApproved = isDeposit && nextStatus === "approved";
+        const isRejected = nextStatus === "rejected";
+        const title = isDeposit
+            ? isApproved ? "✅ Deposit approved" : "❌ Deposit not approved"
+            : nextStatus === "paid" ? "✅ Withdrawal paid" : "↩️ Withdrawal not approved";
+        const description = isDeposit
+            ? isApproved
+                ? "Your payment was verified and the amount has been added to your wallet."
+                : "Staff could not verify this payment. Contact staff if you think this was a mistake."
             : nextStatus === "paid"
-                ? "Your withdrawal of " + amountText(transaction.amount) + " was marked paid by staff."
-                : "Your withdrawal request for " + amountText(transaction.amount) + " was rejected and returned to your wallet.";
-        await user.send({ content: notice, allowedMentions: { parse: [] } }).catch(() => null);
+                ? "Staff marked your withdrawal as paid."
+                : "The withdrawal was not paid and the held amount has been returned to your wallet.";
+        const fields = [
+            { name: "Amount", value: amountText(transaction.amount), inline: true },
+            { name: "Status", value: isApproved ? "Approved" : isRejected ? "Rejected" : "Paid", inline: true }
+        ];
+        if (isApproved) {
+            fields.push({
+                name: "E-Sports role",
+                value: esportsRoleIssue
+                    ? "Staff needs to check role permissions."
+                    : esportsRoleAdded ? "Added to your server profile." : "Already on your server profile.",
+                inline: false
+            });
+        }
+
+        await user.send({
+            embeds: [new EmbedBuilder()
+                .setColor(isApproved || nextStatus === "paid" ? "Green" : isRejected ? "Red" : "Orange")
+                .setTitle(title)
+                .setDescription(description)
+                .addFields(fields)
+                .setFooter({ text: "GYRO Wallet • Request " + transaction._id })
+                .setTimestamp()],
+            allowedMentions: { parse: [] }
+        }).catch(() => null);
     }
 
     const roleResult = esportsRoleIssue

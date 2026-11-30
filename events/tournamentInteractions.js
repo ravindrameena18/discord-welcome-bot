@@ -13,6 +13,10 @@ const Wallet = require("../models/Wallet");
 const WalletTransaction = require("../models/WalletTransaction");
 const { withWalletTransaction, ensureWallet, debitWallet, creditWallet } = require("../services/wallet");
 
+function amountText(amount) {
+    return "₹" + Number(amount).toLocaleString("en-IN");
+}
+
 function activeSeatCount(tournament) {
     return tournament.participants.filter(participant => ["pending", "approved"].includes(participant.status)).length;
 }
@@ -444,12 +448,28 @@ async function handleTournamentReview(interaction, tournamentId, userId, decisio
     let dmDelivered = true;
     try {
         const user = await interaction.client.users.fetch(userId);
-        const notice = status === "approved"
-            ? "Your entry request for \"" + tournament.name + "\" was approved. Staff will send the custom-room details privately when they are ready. Tournament ID: " + tournament._id + "."
-            : "Your RSVP request for \"" + tournament.name + "\" was not approved." +
-                (participant.walletTransactionId ? " Your ₹" + original.entryFee + " entry fee was refunded to your wallet." : "") +
-                " Tournament ID: " + tournament._id + ".";
-        await user.send({ content: notice, allowedMentions: { parse: [] } });
+        const approved = status === "approved";
+        const description = approved
+            ? "Your seat is confirmed. Staff will send the custom-room ID and password privately when they are ready."
+            : participant.walletTransactionId
+                ? "Your entry was not approved. " + amountText(original.entryFee) + " has been refunded to your wallet."
+                : "Your entry request was not approved. Contact staff if you need help.";
+        await user.send({
+            embeds: [new EmbedBuilder()
+                .setColor(approved ? "Green" : "Red")
+                .setTitle(approved ? "✅ Tournament entry approved" : "❌ Tournament entry declined")
+                .setDescription(description)
+                .addFields(
+                    { name: "Tournament", value: tournament.name },
+                    { name: "Map / mode", value: tournament.map + " · " + tournament.mode, inline: true },
+                    { name: "Starts", value: "<t:" + Math.floor(tournament.startsAt.getTime() / 1000) + ":F>", inline: true },
+                    { name: "Entry fee", value: tournament.entryType === "paid" ? amountText(tournament.entryFee) : "Free", inline: true },
+                    { name: "Status", value: approved ? "Approved" : "Declined", inline: true }
+                )
+                .setFooter({ text: "Tournament ID: " + tournament._id + " • GYRO Esports" })
+                .setTimestamp()],
+            allowedMentions: { parse: [] }
+        });
     } catch {
         dmDelivered = false;
     }
