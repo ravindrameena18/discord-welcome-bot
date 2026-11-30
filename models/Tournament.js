@@ -2,7 +2,10 @@ const mongoose = require("mongoose");
 
 const participantSchema = new mongoose.Schema({
     userId: { type: String, required: true },
+    gameName: { type: String, default: "" },
+    gameUid: { type: String, default: "" },
     status: { type: String, enum: ["pending", "approved", "rejected"], required: true },
+    slotNumber: { type: Number, default: null },
     joinedAt: { type: Date, required: true },
     reviewedAt: { type: Date, default: null },
     reviewedBy: { type: String, default: null },
