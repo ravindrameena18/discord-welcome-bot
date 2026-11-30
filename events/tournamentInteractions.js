@@ -109,6 +109,12 @@ function staffAllowed(interaction) {
         interaction.memberPermissions?.has(PermissionsBitField.Flags.ManageGuild));
 }
 
+function tournamentCommandAllowed(interaction) {
+    return Boolean(interaction.guildId &&
+        interaction.channelId === config.WALLET_ADMIN_CHANNEL_ID &&
+        interaction.memberPermissions?.has(PermissionsBitField.Flags.ManageGuild));
+}
+
 function parseIstDateTime(value) {
     const input = String(value || "").trim();
     const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})[\sT]+(\d{1,2}):(\d{1,2})$/i.exec(input);
@@ -209,8 +215,8 @@ async function finishTournamentCreation(interaction, details, entryType, entryFe
 }
 
 async function handleTournamentCreate(interaction) {
-    if (!staffAllowed(interaction)) {
-        return interaction.reply({ content: "Create tournaments from the staff-control channel as server staff.", flags: MessageFlags.Ephemeral });
+    if (!tournamentCommandAllowed(interaction)) {
+        return interaction.reply({ content: "Create tournaments from the admin commands channel as server staff.", flags: MessageFlags.Ephemeral });
     }
 
     const parsed = readTournamentDetails(interaction);

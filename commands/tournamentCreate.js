@@ -57,9 +57,9 @@ module.exports = {
             return interaction.reply({ content: "Only server staff can create tournaments.", ephemeral: true });
         }
 
-        if (interaction.channelId !== config.TOURNAMENT_STAFF_CHANNEL_ID) {
+        if (interaction.channelId !== config.WALLET_ADMIN_CHANNEL_ID) {
             return interaction.reply({
-                content: "Use this command in the configured staff tournament-control channel.",
+                content: "Use this command in the configured admin commands channel.",
                 ephemeral: true
             });
         }
