@@ -13,6 +13,7 @@ const VerificationRequest = require("../models/VerificationRequest");
 const { handleTournamentInteraction } = require("./tournamentInteractions");
 const { handleWalletInteraction } = require("./walletInteractions");
 const { handleRoomDetailsInteraction } = require("./roomDetailsInteractions");
+const deleteCommand = require("../commands/delete");
 
 const gameLabels = {
     minecraft: "Minecraft",
@@ -264,6 +265,10 @@ module.exports = {
 
     async execute(interaction) {
         try {
+            if (interaction.isButton() && interaction.customId.startsWith("tournament-delete:")) {
+                if (await deleteCommand.handleConfirmation(interaction)) return;
+            }
+
             if (interaction.isButton() && interaction.customId.startsWith("room-details:")) {
                 if (await handleRoomDetailsInteraction(interaction)) return;
             }

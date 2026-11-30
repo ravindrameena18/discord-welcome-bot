@@ -241,6 +241,8 @@ The server owner and Administrators can check a player's available balance with 
 
 The bot posts a **My Room Details** button panel in `ROOM_DETAILS_CHANNEL_ID`. An approved player can click it to privately retrieve room credentials for tournaments they were selected for, or see a wait message with the tournament start time if staff has not sent the details yet. Pending join requests are reported as awaiting staff approval.
 
+The owner or an Administrator can run `/delete` in `WALLET_ADMIN_CHANNEL_ID` and confirm to reset all tournament records, RSVP data, room credentials, tracked tournament announcement/review posts, and tournament-entry ledger rows. Pending tournament-entry holds are refunded first. Wallet balance documents and deposit/withdrawal transactions are preserved. Credentials already delivered by DM cannot be recalled.
+
 The bot needs permission to view and send messages in all configured tournament and wallet channels, read message history in the wallet channel to reuse its panel, upload attachments and embed links, and send direct messages to players. Staff commands and wallet reviews require the Discord **Manage Server** permission in the private staff-control channel. Tournament, wallet, and ledger records are stored in MongoDB; wallet changes use MongoDB transactions.
 
 ---
