@@ -9,6 +9,9 @@ const {
 const { randomUUID } = require("node:crypto");
 const config = require("../config/config.json");
 const Tournament = require("../models/Tournament");
+const Wallet = require("../models/Wallet");
+const WalletTransaction = require("../models/WalletTransaction");
+const { withWalletTransaction, ensureWallet, debitWallet, creditWallet } = require("../services/wallet");
 
 function activeSeatCount(tournament) {
     return tournament.participants.filter(participant => ["pending", "approved"].includes(participant.status)).length;
@@ -20,7 +23,7 @@ function buildTournamentEmbed(tournament) {
     const status = tournament.status === "closed" ? "RSVP closed" : "RSVP open";
     const entryText = tournament.entryType === "paid" ? "₹" + tournament.entryFee : "Free";
     const description = tournament.entryType === "paid"
-        ? "Press **Join Now** to request a seat. Staff approval is required. The fee is displayed only; this bot does not collect or verify payments."
+        ? "Press **Join Now** to reserve a seat. The entry fee is held from your wallet balance and refunded if staff rejects your request. Staff approval is required."
         : "Press **Join Now** to request a free seat. Staff approval is required. Custom-room details are sent privately to approved players.";
 
     return new EmbedBuilder()
@@ -61,7 +64,7 @@ function buildReviewEmbed(tournament, participant, status) {
         .setTitle("Tournament RSVP review")
         .setDescription(
             tournament.entryType === "paid"
-                ? "A player requested entry. Check payment outside the bot before approving them for the roster."
+                ? "A player requested entry. The fee has been held from their wallet. Approving confirms the roster; rejecting refunds the fee."
                 : "A player requested a free seat. Approving selects them for the locked tournament roster."
         )
         .addFields(
@@ -234,12 +237,13 @@ async function handleTournamentJoin(interaction, tournamentId) {
 
     const userId = interaction.user.id;
     const now = new Date();
-    const result = await Tournament.updateOne({
+    const walletTransactionId = tournament.entryType === "paid" ? randomUUID() : null;
+    const reservationFilter = {
         _id: tournamentId,
         guildId: interaction.guildId,
         status: "open",
         startsAt: { $gt: now },
-        participants: { $not: { $elemMatch: { userId } } },
+        participants: { $not: { $elemMatch: { userId, status: { $in: ["pending", "approved"] } } } },
         $expr: {
             $lt: [
                 { $size: { $filter: {
@@ -250,13 +254,59 @@ async function handleTournamentJoin(interaction, tournamentId) {
                 "$capacity"
             ]
         }
-    }, {
-        $push: { participants: { userId, status: "pending", joinedAt: now } }
-    });
+    };
 
-    if (result.modifiedCount !== 1) {
+    let reservation;
+    try {
+        reservation = await withWalletTransaction(async session => {
+            const updated = await Tournament.updateOne(reservationFilter, {
+                $push: { participants: {
+                    userId,
+                    status: "pending",
+                    joinedAt: now,
+                    walletTransactionId
+                } }
+            }, { session });
+
+            if (updated.modifiedCount !== 1) return { kind: "not_reserved" };
+
+            if (walletTransactionId) {
+                await ensureWallet(session, interaction.guildId, userId);
+                const debit = await debitWallet(session, interaction.guildId, userId, tournament.entryFee);
+                if (debit.modifiedCount !== 1) {
+                    const error = new Error("Player has insufficient wallet balance.");
+                    error.code = "INSUFFICIENT_WALLET_BALANCE";
+                    throw error;
+                }
+
+                await WalletTransaction.create([{
+                    _id: walletTransactionId,
+                    guildId: interaction.guildId,
+                    userId,
+                    kind: "tournament_entry",
+                    amount: tournament.entryFee,
+                    status: "pending",
+                    tournamentId
+                }], { session });
+            }
+
+            return { kind: "reserved" };
+        });
+    } catch (error) {
+        if (error.code === "INSUFFICIENT_WALLET_BALANCE") {
+            const wallet = await Wallet.findOne({ guildId: interaction.guildId, userId });
+            return interaction.editReply(
+                "Insufficient wallet balance. This tournament costs ₹" + tournament.entryFee +
+                " and your available balance is ₹" + (wallet?.balance || 0) +
+                ". Deposit funds in <#" + config.WALLET_CHANNEL_ID + "> before joining."
+            );
+        }
+        throw error;
+    }
+
+    if (reservation.kind !== "reserved") {
         const latest = await Tournament.findOne({ _id: tournamentId, guildId: interaction.guildId });
-        const existing = latest?.participants.find(entry => entry.userId === userId);
+        const existing = latest?.participants.find(entry => entry.userId === userId && ["pending", "approved"].includes(entry.status));
         if (existing) return interaction.editReply("Your RSVP request is already " + existing.status + ".");
         if (!latest || latest.status !== "open" || latest.startsAt.getTime() <= Date.now()) {
             await refreshTournamentPost(interaction.client, latest);
@@ -267,7 +317,7 @@ async function handleTournamentJoin(interaction, tournamentId) {
     }
 
     const updatedTournament = await Tournament.findOne({ _id: tournamentId, guildId: interaction.guildId });
-    const participant = updatedTournament.participants.find(entry => entry.userId === userId);
+    const participant = [...updatedTournament.participants].reverse().find(entry => entry.userId === userId && entry.status === "pending");
     let reviewMessage = null;
     try {
         reviewMessage = await staffChannel.send({
@@ -276,15 +326,32 @@ async function handleTournamentJoin(interaction, tournamentId) {
             allowedMentions: { users: [userId] }
         });
         await Tournament.updateOne(
-            { _id: tournamentId, "participants.userId": userId },
+            { _id: tournamentId, participants: { $elemMatch: {
+                userId,
+                status: "pending",
+                walletTransactionId
+            } } },
             { $set: { "participants.$.reviewMessageId": reviewMessage.id } }
         );
     } catch (error) {
         if (reviewMessage) await reviewMessage.delete().catch(() => null);
-        await Tournament.updateOne(
-            { _id: tournamentId },
-            { $pull: { participants: { userId, status: "pending" } } }
-        );
+        await withWalletTransaction(async session => {
+            const removed = await Tournament.updateOne(
+                { _id: tournamentId, participants: { $elemMatch: { userId, status: "pending" } } },
+                { $pull: { participants: { userId, status: "pending" } } },
+                { session }
+            );
+            if (removed.modifiedCount === 1 && walletTransactionId) {
+                const rejected = await WalletTransaction.updateOne(
+                    { _id: walletTransactionId, status: "pending" },
+                    { $set: { status: "rejected" } },
+                    { session }
+                );
+                if (rejected.modifiedCount === 1) {
+                    await creditWallet(session, interaction.guildId, userId, tournament.entryFee);
+                }
+            }
+        });
         await refreshTournamentPost(interaction.client, await Tournament.findOne({ _id: tournamentId }));
         console.error("TOURNAMENT RSVP REVIEW POST FAILED:", error.message || error);
         return interaction.editReply("Your RSVP could not be sent to staff. Please try again later.");
@@ -294,7 +361,9 @@ async function handleTournamentJoin(interaction, tournamentId) {
         interaction.client,
         await Tournament.findOne({ _id: tournamentId, guildId: interaction.guildId })
     );
-    return interaction.editReply("Your entry request was sent to staff. If approved, the custom-room details will be sent privately.");
+    return interaction.editReply(tournament.entryType === "paid"
+        ? "Your request was sent to staff. " + "₹" + tournament.entryFee + " is held from your wallet and will be refunded if your request is rejected."
+        : "Your entry request was sent to staff. If approved, the custom-room details will be sent privately.");
 }
 
 async function handleTournamentReview(interaction, tournamentId, userId, decision) {
@@ -304,34 +373,73 @@ async function handleTournamentReview(interaction, tournamentId, userId, decisio
 
     const status = decision === "approve" ? "approved" : "rejected";
     const original = await Tournament.findOne({ _id: tournamentId, guildId: interaction.guildId });
-    const originalParticipant = original?.participants.find(entry => entry.userId === userId);
+    const originalParticipant = original?.participants.find(entry => entry.userId === userId && entry.reviewMessageId === interaction.message.id);
     if (!originalParticipant || originalParticipant.reviewMessageId !== interaction.message.id) {
         return interaction.reply({ content: "This RSVP review message is no longer active.", flags: MessageFlags.Ephemeral });
     }
+    if (decision === "approve" && original.entryType === "paid" && !originalParticipant.walletTransactionId) {
+        return interaction.reply({
+            content: "This paid RSVP was created before wallet collection was enabled, so no fee is reserved. Reject this old request and ask the player to join again to reserve the fee.",
+            flags: MessageFlags.Ephemeral
+        });
+    }
 
-    const tournament = await Tournament.findOneAndUpdate({
-        _id: tournamentId,
-        guildId: interaction.guildId,
-        participants: { $elemMatch: { userId, status: "pending" } }
-    }, {
-        $set: {
-            "participants.$.status": status,
-            "participants.$.reviewedAt": new Date(),
-            "participants.$.reviewedBy": interaction.user.id
-        }
-    }, { new: true });
+    let tournament;
+    try {
+        tournament = await withWalletTransaction(async session => {
+            const updated = await Tournament.findOneAndUpdate({
+                _id: tournamentId,
+                guildId: interaction.guildId,
+                participants: { $elemMatch: { userId, status: "pending" } }
+            }, {
+                $set: {
+                    "participants.$.status": status,
+                    "participants.$.reviewedAt": new Date(),
+                    "participants.$.reviewedBy": interaction.user.id
+                }
+            }, { new: true, session });
+
+            if (!updated) return null;
+            const participant = [...updated.participants].reverse().find(entry => entry.userId === userId && entry.reviewMessageId === interaction.message.id);
+            if (participant?.walletTransactionId) {
+                const transactionUpdate = await WalletTransaction.updateOne({
+                    _id: participant.walletTransactionId,
+                    guildId: interaction.guildId,
+                    userId,
+                    kind: "tournament_entry",
+                    status: "pending"
+                }, {
+                    $set: { status, reviewedAt: new Date(), reviewedBy: interaction.user.id }
+                }, { session });
+                if (transactionUpdate.modifiedCount !== 1) {
+                    throw new Error("Tournament wallet ledger entry is missing or already settled.");
+                }
+
+                if (status === "rejected") {
+                    await creditWallet(session, interaction.guildId, userId, original.entryFee);
+                }
+            }
+
+            return updated;
+        });
+    } catch (error) {
+        console.error("TOURNAMENT WALLET SETTLEMENT FAILED:", error.message || error);
+        return interaction.reply({ content: "The RSVP could not be settled with the wallet. No decision was recorded; please retry or check the staff logs.", flags: MessageFlags.Ephemeral });
+    }
 
     if (!tournament) {
         return interaction.reply({ content: "This RSVP was already reviewed or the tournament was not found.", flags: MessageFlags.Ephemeral });
     }
 
-    const participant = tournament.participants.find(entry => entry.userId === userId);
+    const participant = tournament.participants.find(entry => entry.userId === userId && entry.reviewMessageId === interaction.message.id);
     let dmDelivered = true;
     try {
         const user = await interaction.client.users.fetch(userId);
         const notice = status === "approved"
             ? "Your entry request for \"" + tournament.name + "\" was approved. Staff will send the custom-room details privately when they are ready. Tournament ID: " + tournament._id + "."
-            : "Your RSVP request for \"" + tournament.name + "\" was not approved. Tournament ID: " + tournament._id + ".";
+            : "Your RSVP request for \"" + tournament.name + "\" was not approved." +
+                (participant.walletTransactionId ? " Your ₹" + original.entryFee + " entry fee was refunded to your wallet." : "") +
+                " Tournament ID: " + tournament._id + ".";
         await user.send({ content: notice, allowedMentions: { parse: [] } });
     } catch {
         dmDelivered = false;

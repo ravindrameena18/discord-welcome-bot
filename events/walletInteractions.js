@@ -1,0 +1,477 @@
+const {
+    ActionRowBuilder,
+    AttachmentBuilder,
+    ButtonBuilder,
+    ButtonStyle,
+    EmbedBuilder,
+    FileUploadBuilder,
+    LabelBuilder,
+    MessageFlags,
+    ModalBuilder,
+    PermissionsBitField,
+    TextInputBuilder,
+    TextInputStyle
+} = require("discord.js");
+const { randomUUID } = require("node:crypto");
+const config = require("../config/config.json");
+const Wallet = require("../models/Wallet");
+const WalletTransaction = require("../models/WalletTransaction");
+const { withWalletTransaction, ensureWallet, debitWallet, creditWallet } = require("../services/wallet");
+
+const MAX_AMOUNT = 100000;
+const MAX_PROOF_BYTES = 8 * 1024 * 1024;
+const PANEL_MARKER = "GYRO_WALLET_PANEL_V1";
+const PROOF_EXTENSIONS = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
+
+function amountText(amount) {
+    return "₹" + Number(amount).toLocaleString("en-IN");
+}
+
+function buildWalletPanel() {
+    const embed = new EmbedBuilder()
+        .setColor("Gold")
+        .setTitle("💰 Player Wallet")
+        .setDescription([
+            "Use the buttons below to manage your tournament wallet.",
+            "",
+            "**Deposit:** Enter the amount and payer name, then upload a payment screenshot. Staff will verify the proof before adding funds. Ask staff for the current UPI details before paying.",
+            "**Withdraw:** Enter the amount, name, and UPI ID. Staff will send the payout manually; rejected requests return to your wallet.",
+            "**Tournament entry:** Paid tournament fees are reserved from your available balance when you request a seat. If staff rejects the request, the fee is refunded."
+        ].join("\n"))
+        .setFooter({ text: PANEL_MARKER });
+
+    const row = new ActionRowBuilder().addComponents(
+        new ButtonBuilder().setCustomId("wallet:deposit").setLabel("Deposit").setStyle(ButtonStyle.Success),
+        new ButtonBuilder().setCustomId("wallet:withdraw").setLabel("Withdraw").setStyle(ButtonStyle.Primary),
+        new ButtonBuilder().setCustomId("wallet:balance").setLabel("My balance").setStyle(ButtonStyle.Secondary)
+    );
+    return { embeds: [embed], components: [row], allowedMentions: { parse: [] } };
+}
+
+async function ensureWalletPanel(client) {
+    if (!config.WALLET_CHANNEL_ID) {
+        console.warn("WALLET_CHANNEL_ID is missing; wallet panel was not posted.");
+        return;
+    }
+
+    const channel = await client.channels.fetch(config.WALLET_CHANNEL_ID).catch(() => null);
+    if (!channel?.isTextBased() || !channel.messages?.fetch) {
+        console.warn("Wallet channel is unavailable or is not a text channel.");
+        return;
+    }
+
+    const panel = buildWalletPanel();
+    const recentMessages = await channel.messages.fetch({ limit: 50 }).catch(() => null);
+    const existing = recentMessages?.find(message =>
+        message.author.id === client.user.id && message.embeds.some(embed => embed.footer?.text === PANEL_MARKER)
+    );
+
+    if (existing) {
+        await existing.edit(panel);
+        return;
+    }
+
+    await channel.send(panel);
+}
+
+function buildDepositModal() {
+    return new ModalBuilder()
+        .setCustomId("wallet:deposit:submit")
+        .setTitle("Request a wallet deposit")
+        .addLabelComponents(
+            new LabelBuilder()
+                .setLabel("Amount in rupees")
+                .setDescription("Whole amount from ₹1 to ₹100,000")
+                .setTextInputComponent(new TextInputBuilder()
+                    .setCustomId("amount")
+                    .setStyle(TextInputStyle.Short)
+                    .setPlaceholder("e.g. 100")
+                    .setRequired(true)
+                    .setMaxLength(6)),
+            new LabelBuilder()
+                .setLabel("Name on the payment")
+                .setTextInputComponent(new TextInputBuilder()
+                    .setCustomId("payer_name")
+                    .setStyle(TextInputStyle.Short)
+                    .setPlaceholder("Name used for the payment")
+                    .setRequired(true)
+                    .setMaxLength(80)),
+            new LabelBuilder()
+                .setLabel("Payment screenshot")
+                .setDescription("Upload a clear PNG, JPG, or WebP screenshot")
+                .setFileUploadComponent(new FileUploadBuilder()
+                    .setCustomId("proof")
+                    .setMinValues(1)
+                    .setMaxValues(1)
+                    .setRequired(true))
+        );
+}
+
+function buildWithdrawalModal() {
+    return new ModalBuilder()
+        .setCustomId("wallet:withdraw:submit")
+        .setTitle("Request a withdrawal")
+        .addLabelComponents(
+            new LabelBuilder()
+                .setLabel("Amount in rupees")
+                .setDescription("Whole amount from ₹1 to ₹100,000")
+                .setTextInputComponent(new TextInputBuilder()
+                    .setCustomId("amount")
+                    .setStyle(TextInputStyle.Short)
+                    .setPlaceholder("e.g. 100")
+                    .setRequired(true)
+                    .setMaxLength(6)),
+            new LabelBuilder()
+                .setLabel("Account holder name")
+                .setTextInputComponent(new TextInputBuilder()
+                    .setCustomId("account_name")
+                    .setStyle(TextInputStyle.Short)
+                    .setPlaceholder("Name for the payout")
+                    .setRequired(true)
+                    .setMaxLength(80)),
+            new LabelBuilder()
+                .setLabel("UPI ID")
+                .setDescription("Staff will use this UPI ID to send your payout")
+                .setTextInputComponent(new TextInputBuilder()
+                    .setCustomId("upi_id")
+                    .setStyle(TextInputStyle.Short)
+                    .setPlaceholder("name@upi")
+                    .setRequired(true)
+                    .setMaxLength(100))
+        );
+}
+
+function parseAmount(value) {
+    const raw = String(value || "").trim();
+    if (!/^\d{1,6}$/.test(raw)) return null;
+    const amount = Number(raw);
+    return Number.isInteger(amount) && amount >= 1 && amount <= MAX_AMOUNT ? amount : null;
+}
+
+function isWalletPanelInteraction(interaction) {
+    return interaction.channelId === config.WALLET_CHANNEL_ID &&
+        interaction.message?.embeds?.some(embed => embed.footer?.text === PANEL_MARKER);
+}
+
+function staffAllowed(interaction) {
+    return Boolean(interaction.guildId &&
+        interaction.channelId === config.TOURNAMENT_STAFF_CHANNEL_ID &&
+        interaction.memberPermissions?.has(PermissionsBitField.Flags.ManageGuild));
+}
+
+function buildWalletReviewEmbed(transaction, status = transaction.status, proofUrl = transaction.proofUrl) {
+    const color = status === "approved" || status === "paid" ? "Green" : status === "rejected" ? "Red" : "Orange";
+    const title = transaction.kind === "deposit"
+        ? "Wallet deposit review"
+        : transaction.kind === "withdrawal" ? "Wallet withdrawal review" : "Tournament entry payment";
+    const statusText = status === "paid" ? "paid" : status;
+    const embed = new EmbedBuilder()
+        .setColor(color)
+        .setTitle(title)
+        .setDescription(transaction.kind === "deposit"
+            ? "Check the payment screenshot against the payment received. Approve only after confirming the money arrived."
+            : transaction.kind === "withdrawal"
+                ? "Send the payout to the UPI ID below, then mark it paid. Rejecting returns the held amount to the player's wallet."
+                : "Tournament entry amount reserved from the player's wallet.")
+        .addFields(
+            { name: "Player", value: "<@" + transaction.userId + ">", inline: true },
+            { name: "Amount", value: amountText(transaction.amount), inline: true },
+            { name: "Status", value: statusText, inline: true }
+        )
+        .setFooter({ text: "Wallet transaction ID: " + transaction._id });
+
+    if (transaction.payerName) embed.addFields({ name: transaction.kind === "deposit" ? "Payer name" : "Account holder", value: transaction.payerName, inline: true });
+    if (transaction.upiId) embed.addFields({ name: "UPI ID", value: transaction.upiId, inline: true });
+    if (transaction.tournamentId) embed.addFields({ name: "Tournament ID", value: transaction.tournamentId });
+    if (proofUrl) embed.setImage(proofUrl);
+    return embed;
+}
+
+function buildWalletReviewComponents(transaction) {
+    if (transaction.status !== "pending" || transaction.kind === "tournament_entry") return [];
+
+    const row = new ActionRowBuilder();
+    if (transaction.kind === "deposit") {
+        row.addComponents(
+            new ButtonBuilder()
+                .setCustomId("wallet:review:deposit:approve:" + transaction._id)
+                .setLabel("Approve & credit")
+                .setStyle(ButtonStyle.Success),
+            new ButtonBuilder()
+                .setCustomId("wallet:review:deposit:reject:" + transaction._id)
+                .setLabel("Reject deposit")
+                .setStyle(ButtonStyle.Danger)
+        );
+    } else {
+        row.addComponents(
+            new ButtonBuilder()
+                .setCustomId("wallet:review:withdrawal:paid:" + transaction._id)
+                .setLabel("Mark paid")
+                .setStyle(ButtonStyle.Success),
+            new ButtonBuilder()
+                .setCustomId("wallet:review:withdrawal:reject:" + transaction._id)
+                .setLabel("Reject & refund")
+                .setStyle(ButtonStyle.Danger)
+        );
+    }
+    return [row];
+}
+
+async function postStaffReview(client, transaction, proofAttachment = null) {
+    const staffChannel = await client.channels.fetch(config.TOURNAMENT_STAFF_CHANNEL_ID).catch(() => null);
+    if (!staffChannel?.isTextBased()) throw new Error("The private staff-control channel is unavailable.");
+
+    const files = proofAttachment ? [proofAttachment] : [];
+    const message = await staffChannel.send({
+        embeds: [buildWalletReviewEmbed(transaction, transaction.status, proofAttachment ? "attachment://" + proofAttachment.name : null)],
+        components: buildWalletReviewComponents(transaction),
+        files,
+        allowedMentions: { users: [transaction.userId] }
+    });
+
+    const uploadedProofUrl = message.attachments.first()?.url || null;
+    try {
+        const saved = await WalletTransaction.updateOne(
+            { _id: transaction._id, status: "pending" },
+            { $set: { reviewMessageId: message.id, ...(uploadedProofUrl ? { proofUrl: uploadedProofUrl } : {}) } }
+        );
+        if (saved.modifiedCount !== 1) throw new Error("Wallet review transaction could not be linked to its staff message.");
+    } catch (error) {
+        await message.delete().catch(() => null);
+        throw error;
+    }
+    transaction.reviewMessageId = message.id;
+    if (uploadedProofUrl) transaction.proofUrl = uploadedProofUrl;
+    return message;
+}
+
+async function handleDepositSubmit(interaction) {
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    if (interaction.channelId !== config.WALLET_CHANNEL_ID || !interaction.guildId) {
+        return interaction.editReply("Please submit wallet requests from the configured deposit channel.");
+    }
+
+    const amount = parseAmount(interaction.fields.getTextInputValue("amount"));
+    const payerName = interaction.fields.getTextInputValue("payer_name").trim();
+    if (!amount) return interaction.editReply("Enter a whole-rupee deposit amount from ₹1 to ₹100,000.");
+    if (!payerName || payerName.length > 80) return interaction.editReply("Enter the name shown on your payment.");
+
+    const uploadedFiles = interaction.fields.getUploadedFiles("proof", true);
+    const proof = uploadedFiles?.first();
+    const allowedTypes = new Set(["image/png", "image/jpeg", "image/webp"]);
+    if (!proof || !allowedTypes.has(proof.contentType) || proof.size > MAX_PROOF_BYTES) {
+        return interaction.editReply("Upload one PNG, JPG, or WebP payment screenshot up to 8 MB.");
+    }
+
+    const transactionId = randomUUID();
+    const storedName = "deposit-" + transactionId + "." + PROOF_EXTENSIONS[proof.contentType];
+    const response = await fetch(proof.url);
+    if (!response.ok) return interaction.editReply("Could not read the uploaded screenshot. Please submit the request again.");
+    const proofBuffer = Buffer.from(await response.arrayBuffer());
+    if (!proofBuffer.length || proofBuffer.length > MAX_PROOF_BYTES) {
+        return interaction.editReply("The screenshot must be no larger than 8 MB.");
+    }
+
+    let transaction = await WalletTransaction.create({
+        _id: transactionId,
+        guildId: interaction.guildId,
+        userId: interaction.user.id,
+        kind: "deposit",
+        amount,
+        payerName,
+        proofFileName: storedName,
+        status: "pending"
+    });
+
+    try {
+        const attachment = new AttachmentBuilder(proofBuffer, { name: storedName });
+        await postStaffReview(interaction.client, transaction, attachment);
+    } catch (error) {
+        await WalletTransaction.updateOne({ _id: transactionId, status: "pending" }, { $set: { status: "rejected" } });
+        console.error("WALLET DEPOSIT REVIEW POST FAILED:", error.message || error);
+        return interaction.editReply("Your deposit request could not be sent to staff. Please try again later.");
+    }
+
+    return interaction.editReply("Deposit request sent. Staff will verify your screenshot before crediting " + amountText(amount) + " to your wallet.");
+}
+
+function validUpiId(value) {
+    return /^[a-zA-Z0-9._-]{2,80}@[a-zA-Z0-9.-]{2,40}$/.test(value);
+}
+
+async function handleWithdrawalSubmit(interaction) {
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    if (interaction.channelId !== config.WALLET_CHANNEL_ID || !interaction.guildId) {
+        return interaction.editReply("Please submit wallet requests from the configured deposit channel.");
+    }
+
+    const amount = parseAmount(interaction.fields.getTextInputValue("amount"));
+    const accountName = interaction.fields.getTextInputValue("account_name").trim();
+    const upiId = interaction.fields.getTextInputValue("upi_id").trim();
+    if (!amount) return interaction.editReply("Enter a whole-rupee withdrawal amount from ₹1 to ₹100,000.");
+    if (!accountName || accountName.length > 80) return interaction.editReply("Enter the account holder name.");
+    if (!validUpiId(upiId)) return interaction.editReply("Enter a valid UPI ID, such as name@upi.");
+
+    const transactionId = randomUUID();
+    const result = await withWalletTransaction(async session => {
+        await ensureWallet(session, interaction.guildId, interaction.user.id);
+        const debit = await debitWallet(session, interaction.guildId, interaction.user.id, amount);
+        if (debit.modifiedCount !== 1) {
+            const wallet = await Wallet.findOne({ guildId: interaction.guildId, userId: interaction.user.id }).session(session);
+            return { ok: false, balance: wallet?.balance || 0 };
+        }
+
+        await WalletTransaction.create([{
+            _id: transactionId,
+            guildId: interaction.guildId,
+            userId: interaction.user.id,
+            kind: "withdrawal",
+            amount,
+            payerName: accountName,
+            upiId,
+            status: "pending"
+        }], { session });
+        return { ok: true };
+    });
+
+    if (!result.ok) {
+        return interaction.editReply("Insufficient wallet balance. Available: " + amountText(result.balance) + ".");
+    }
+
+    let transaction = await WalletTransaction.findById(transactionId);
+    try {
+        await postStaffReview(interaction.client, transaction);
+    } catch (error) {
+        await withWalletTransaction(async session => {
+            const rejected = await WalletTransaction.updateOne(
+                { _id: transactionId, status: "pending" },
+                { $set: { status: "rejected" } },
+                { session }
+            );
+            if (rejected.modifiedCount === 1) {
+                await creditWallet(session, interaction.guildId, interaction.user.id, amount);
+            }
+        });
+        console.error("WALLET WITHDRAWAL REVIEW POST FAILED:", error.message || error);
+        return interaction.editReply("Your withdrawal request could not be sent to staff. The held amount has been returned to your wallet.");
+    }
+
+    return interaction.editReply("Withdrawal request sent. " + amountText(amount) + " is held until staff sends the payout or rejects the request.");
+}
+
+async function handleWalletReview(interaction, parts) {
+    if (!staffAllowed(interaction)) {
+        return interaction.reply({ content: "Only server staff can review wallet requests in the private staff-control channel.", flags: MessageFlags.Ephemeral });
+    }
+
+    const [, , kind, decision, transactionId] = parts;
+    const expectedKind = kind === "withdrawal" ? "withdrawal" : kind === "deposit" ? "deposit" : null;
+    const expectedDecision = expectedKind === "deposit"
+        ? ["approve", "reject"].includes(decision)
+        : expectedKind === "withdrawal" && ["paid", "reject"].includes(decision);
+    if (!expectedKind || !expectedDecision || !transactionId) {
+        return interaction.reply({ content: "This wallet action is invalid.", flags: MessageFlags.Ephemeral });
+    }
+
+    const original = await WalletTransaction.findOne({ _id: transactionId, guildId: interaction.guildId, kind: expectedKind });
+    if (!original || original.reviewMessageId !== interaction.message.id) {
+        return interaction.reply({ content: "This wallet review message is no longer active.", flags: MessageFlags.Ephemeral });
+    }
+
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    const nextStatus = decision === "approve" ? "approved" : decision === "paid" ? "paid" : "rejected";
+    const transaction = await withWalletTransaction(async session => {
+        const pending = await WalletTransaction.findOne({
+            _id: transactionId,
+            guildId: interaction.guildId,
+            kind: expectedKind,
+            status: "pending"
+        }).session(session);
+        if (!pending || pending.reviewMessageId !== interaction.message.id) return null;
+
+        const changed = await WalletTransaction.updateOne(
+            { _id: transactionId, status: "pending" },
+            { $set: { status: nextStatus, reviewedAt: new Date(), reviewedBy: interaction.user.id } },
+            { session }
+        );
+        if (changed.modifiedCount !== 1) return null;
+
+        if (expectedKind === "deposit" && nextStatus === "approved") {
+            await creditWallet(session, pending.guildId, pending.userId, pending.amount);
+        } else if (expectedKind === "withdrawal" && nextStatus === "rejected") {
+            await creditWallet(session, pending.guildId, pending.userId, pending.amount);
+        }
+
+        return WalletTransaction.findById(transactionId).session(session);
+    });
+
+    if (!transaction) {
+        return interaction.editReply("This wallet request has already been processed.");
+    }
+
+    await interaction.message.edit({
+        embeds: [buildWalletReviewEmbed(transaction)],
+        components: buildWalletReviewComponents(transaction)
+    });
+
+    const user = await interaction.client.users.fetch(transaction.userId).catch(() => null);
+    if (user) {
+        const notice = transaction.kind === "deposit"
+            ? nextStatus === "approved"
+                ? "Your deposit of " + amountText(transaction.amount) + " was verified and added to your wallet."
+                : "Your deposit request for " + amountText(transaction.amount) + " was rejected. Contact staff if you need help."
+            : nextStatus === "paid"
+                ? "Your withdrawal of " + amountText(transaction.amount) + " was marked paid by staff."
+                : "Your withdrawal request for " + amountText(transaction.amount) + " was rejected and returned to your wallet.";
+        await user.send({ content: notice, allowedMentions: { parse: [] } }).catch(() => null);
+    }
+
+    return interaction.editReply("Wallet request marked " + nextStatus + ".");
+}
+
+async function handleWalletInteraction(interaction) {
+    if (interaction.isButton()) {
+        if (interaction.customId === "wallet:deposit" || interaction.customId === "wallet:withdraw" || interaction.customId === "wallet:balance") {
+            if (!isWalletPanelInteraction(interaction)) {
+                await interaction.reply({ content: "Use the wallet buttons in the configured deposit channel.", flags: MessageFlags.Ephemeral });
+                return true;
+            }
+
+            if (interaction.customId === "wallet:deposit") {
+                await interaction.showModal(buildDepositModal());
+                return true;
+            }
+            if (interaction.customId === "wallet:withdraw") {
+                await interaction.showModal(buildWithdrawalModal());
+                return true;
+            }
+
+            const wallet = await Wallet.findOne({ guildId: interaction.guildId, userId: interaction.user.id });
+            await interaction.reply({
+                content: "Your available wallet balance is " + amountText(wallet?.balance || 0) + ". Pending deposits are not included; withdrawal and tournament fees are held when requested.",
+                flags: MessageFlags.Ephemeral
+            });
+            return true;
+        }
+
+        if (interaction.customId.startsWith("wallet:review:")) {
+            await handleWalletReview(interaction, interaction.customId.split(":"));
+            return true;
+        }
+    }
+
+    if (interaction.isModalSubmit()) {
+        if (interaction.customId === "wallet:deposit:submit") {
+            await handleDepositSubmit(interaction);
+            return true;
+        }
+        if (interaction.customId === "wallet:withdraw:submit") {
+            await handleWithdrawalSubmit(interaction);
+            return true;
+        }
+    }
+
+    return false;
+}
+
+module.exports = { handleWalletInteraction, ensureWalletPanel };

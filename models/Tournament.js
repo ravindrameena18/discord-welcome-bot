@@ -6,7 +6,8 @@ const participantSchema = new mongoose.Schema({
     joinedAt: { type: Date, required: true },
     reviewedAt: { type: Date, default: null },
     reviewedBy: { type: String, default: null },
-    reviewMessageId: { type: String, default: null }
+    reviewMessageId: { type: String, default: null },
+    walletTransactionId: { type: String, default: null }
 }, { _id: false });
 
 const roomCredentialsSchema = new mongoose.Schema({
