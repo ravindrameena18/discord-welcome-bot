@@ -1,0 +1,38 @@
+const mongoose = require("mongoose");
+
+const participantSchema = new mongoose.Schema({
+    userId: { type: String, required: true },
+    status: { type: String, enum: ["pending", "approved", "rejected"], required: true },
+    joinedAt: { type: Date, required: true },
+    reviewedAt: { type: Date, default: null },
+    reviewedBy: { type: String, default: null },
+    reviewMessageId: { type: String, default: null }
+}, { _id: false });
+
+const roomCredentialsSchema = new mongoose.Schema({
+    roomId: { type: String, required: true },
+    password: { type: String, required: true },
+    recipientIds: { type: [String], default: [] },
+    sentAt: { type: Date, required: true },
+    sentBy: { type: String, required: true }
+}, { _id: false });
+
+const tournamentSchema = new mongoose.Schema({
+    _id: { type: String, required: true },
+    guildId: { type: String, required: true, index: true },
+    name: { type: String, required: true, trim: true },
+    map: { type: String, required: true, trim: true },
+    mode: { type: String, required: true },
+    startsAt: { type: Date, required: true, index: true },
+    capacity: { type: Number, required: true, min: 2, max: 100 },
+    status: { type: String, enum: ["open", "closed"], default: "open", index: true },
+    channelId: { type: String, required: true },
+    messageId: { type: String, default: null },
+    createdBy: { type: String, required: true },
+    participants: { type: [participantSchema], default: [] },
+    roomCredentials: { type: roomCredentialsSchema, default: null }
+}, { timestamps: true });
+
+tournamentSchema.index({ guildId: 1, startsAt: 1, status: 1 });
+
+module.exports = mongoose.models.Tournament || mongoose.model("Tournament", tournamentSchema);

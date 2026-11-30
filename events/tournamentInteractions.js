@@ -1,0 +1,332 @@
+const {
+    ActionRowBuilder,
+    ButtonBuilder,
+    ButtonStyle,
+    EmbedBuilder,
+    MessageFlags,
+    PermissionsBitField
+} = require("discord.js");
+const { randomUUID } = require("node:crypto");
+const config = require("../config/config.json");
+const Tournament = require("../models/Tournament");
+
+function activeSeatCount(tournament) {
+    return tournament.participants.filter(participant => ["pending", "approved"].includes(participant.status)).length;
+}
+
+function buildTournamentEmbed(tournament) {
+    const timestamp = Math.floor(tournament.startsAt.getTime() / 1000);
+    const seats = activeSeatCount(tournament);
+    const status = tournament.status === "closed" ? "RSVP closed" : "RSVP open";
+
+    return new EmbedBuilder()
+        .setColor(tournament.status === "closed" ? "Grey" : "Blue")
+        .setTitle("🏆 " + tournament.name)
+        .setDescription(
+            "Press **Join Now** to request a free seat. Staff approval is required. " +
+            "Custom-room details are sent privately to approved players."
+        )
+        .addFields(
+            { name: "Map", value: tournament.map, inline: true },
+            { name: "Mode", value: tournament.mode, inline: true },
+            { name: "Starts", value: "<t:" + timestamp + ":F> (entered in IST)", inline: false },
+            { name: "Seats reserved", value: seats + " / " + tournament.capacity, inline: true },
+            { name: "Registration", value: status, inline: true },
+            { name: "Entry", value: "Free RSVP", inline: true }
+        )
+        .setFooter({ text: "Tournament ID: " + tournament._id });
+}
+
+function buildJoinComponents(tournament) {
+    const started = tournament.startsAt.getTime() <= Date.now();
+    const full = activeSeatCount(tournament) >= tournament.capacity;
+    const disabled = tournament.status !== "open" || full || started;
+
+    return [new ActionRowBuilder().addComponents(
+        new ButtonBuilder()
+            .setCustomId("tournament:join:" + tournament._id)
+            .setLabel("Join Now")
+            .setStyle(ButtonStyle.Success)
+            .setDisabled(disabled)
+    )];
+}
+
+function buildReviewEmbed(tournament, participant, status) {
+    const resolvedStatus = status || participant.status;
+    const color = resolvedStatus === "approved" ? "Green" : resolvedStatus === "rejected" ? "Red" : "Orange";
+
+    return new EmbedBuilder()
+        .setColor(color)
+        .setTitle("Tournament RSVP review")
+        .setDescription("A player requested a free seat. Approving selects them for the locked tournament roster.")
+        .addFields(
+            { name: "Tournament", value: tournament.name, inline: true },
+            { name: "Player", value: "<@" + participant.userId + ">", inline: true },
+            { name: "Status", value: resolvedStatus }
+        )
+        .setFooter({ text: "Tournament ID: " + tournament._id });
+}
+
+function buildReviewComponents(tournament, participant) {
+    if (participant.status !== "pending") return [];
+
+    return [new ActionRowBuilder().addComponents(
+        new ButtonBuilder()
+            .setCustomId("tournament:review:" + tournament._id + ":" + participant.userId + ":approve")
+            .setLabel("Approve player")
+            .setStyle(ButtonStyle.Success),
+        new ButtonBuilder()
+            .setCustomId("tournament:review:" + tournament._id + ":" + participant.userId + ":reject")
+            .setLabel("Reject")
+            .setStyle(ButtonStyle.Danger)
+    )];
+}
+
+async function refreshTournamentPost(client, tournament) {
+    if (!tournament?.messageId) return;
+    try {
+        const channel = await client.channels.fetch(tournament.channelId);
+        if (!channel?.isTextBased()) return;
+        const message = await channel.messages.fetch(tournament.messageId);
+        await message.edit({ embeds: [buildTournamentEmbed(tournament)], components: buildJoinComponents(tournament) });
+    } catch (error) {
+        console.warn("TOURNAMENT POST REFRESH FAILED:", error.message || error);
+    }
+}
+
+function staffAllowed(interaction) {
+    return Boolean(interaction.guildId &&
+        interaction.channelId === config.TOURNAMENT_STAFF_CHANNEL_ID &&
+        interaction.memberPermissions?.has(PermissionsBitField.Flags.ManageGuild));
+}
+
+function parseIstDateTime(value) {
+    const match = /^(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2})$/.exec(value);
+    if (!match) return null;
+
+    const year = Number(match[1]);
+    const month = Number(match[2]);
+    const day = Number(match[3]);
+    const hour = Number(match[4]);
+    const minute = Number(match[5]);
+    if (year < 2020 || year > 2100 || month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59) return null;
+
+    const wallClock = new Date(Date.UTC(year, month - 1, day, hour, minute));
+    if (wallClock.getUTCFullYear() !== year || wallClock.getUTCMonth() !== month - 1 ||
+        wallClock.getUTCDate() !== day || wallClock.getUTCHours() !== hour || wallClock.getUTCMinutes() !== minute) return null;
+
+    return new Date(wallClock.getTime() - 330 * 60 * 1000);
+}
+
+async function handleTournamentCreate(interaction) {
+    if (!staffAllowed(interaction)) {
+        return interaction.reply({ content: "Create tournaments from the staff-control channel as server staff.", flags: MessageFlags.Ephemeral });
+    }
+
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    const name = interaction.fields.getTextInputValue("name").trim();
+    const map = interaction.fields.getTextInputValue("map").trim();
+    const startsAt = parseIstDateTime(interaction.fields.getTextInputValue("starts_at").trim());
+    const capacity = Number(interaction.fields.getTextInputValue("capacity").trim());
+    const rawMode = interaction.fields.getTextInputValue("mode").trim().toLowerCase();
+    const modes = { solo: "Solo", duo: "Duo", squad: "Squad", custom: "Custom" };
+
+    if (!name || !map) return interaction.editReply("Tournament name and map are required.");
+    if (!startsAt) return interaction.editReply("Enter date/time as YYYY-MM-DD HH:mm using India Standard Time.");
+    if (startsAt.getTime() <= Date.now()) return interaction.editReply("Tournament start time must be in the future.");
+    if (!Number.isInteger(capacity) || capacity < 2 || capacity > 100) return interaction.editReply("Player slots must be a whole number from 2 to 100.");
+    if (!modes[rawMode]) return interaction.editReply("Mode must be Solo, Duo, Squad, or Custom.");
+
+    const infoChannel = await interaction.client.channels.fetch(config.TOURNAMENT_INFO_CHANNEL_ID).catch(() => null);
+    if (!infoChannel?.isTextBased()) return interaction.editReply("The tournament-info channel is unavailable or not text-based.");
+
+    const tournament = await Tournament.create({
+        _id: randomUUID(),
+        guildId: interaction.guildId,
+        name,
+        map,
+        mode: modes[rawMode],
+        startsAt,
+        capacity,
+        status: "open",
+        channelId: config.TOURNAMENT_INFO_CHANNEL_ID,
+        createdBy: interaction.user.id,
+        participants: []
+    });
+
+    let announcement = null;
+    try {
+        announcement = await infoChannel.send({
+            embeds: [buildTournamentEmbed(tournament)],
+            components: buildJoinComponents(tournament),
+            allowedMentions: { parse: [] }
+        });
+        tournament.messageId = announcement.id;
+        await tournament.save();
+    } catch (error) {
+        if (announcement) await announcement.delete().catch(() => null);
+        await Tournament.deleteOne({ _id: tournament._id }).catch(() => null);
+        console.error("TOURNAMENT ANNOUNCEMENT FAILED:", error.message || error);
+        return interaction.editReply("Tournament could not be posted. Check the bot's permissions in tournament-info.");
+    }
+
+    return interaction.editReply("Tournament posted in <#" + config.TOURNAMENT_INFO_CHANNEL_ID + ">. Tournament ID: " + tournament._id);
+}
+
+async function handleTournamentJoin(interaction, tournamentId) {
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    if (interaction.channelId !== config.TOURNAMENT_INFO_CHANNEL_ID) {
+        return interaction.editReply("This Join Now button is not in the configured tournament-info channel.");
+    }
+
+    const tournament = await Tournament.findOne({ _id: tournamentId, guildId: interaction.guildId });
+    if (!tournament || tournament.messageId !== interaction.message.id) {
+        return interaction.editReply("This tournament announcement could not be found.");
+    }
+    if (tournament.status !== "open" || tournament.startsAt.getTime() <= Date.now()) {
+        await refreshTournamentPost(interaction.client, tournament);
+        return interaction.editReply("RSVPs for this tournament are closed.");
+    }
+
+    const staffChannel = await interaction.client.channels.fetch(config.TOURNAMENT_STAFF_CHANNEL_ID).catch(() => null);
+    if (!staffChannel?.isTextBased()) {
+        return interaction.editReply("Staff review is unavailable right now. Please try again later.");
+    }
+
+    const userId = interaction.user.id;
+    const now = new Date();
+    const result = await Tournament.updateOne({
+        _id: tournamentId,
+        guildId: interaction.guildId,
+        status: "open",
+        startsAt: { $gt: now },
+        participants: { $not: { $elemMatch: { userId } } },
+        $expr: {
+            $lt: [
+                { $size: { $filter: {
+                    input: { $ifNull: ["$participants", []] },
+                    as: "participant",
+                    cond: { $in: ["$$participant.status", ["pending", "approved"]] }
+                } } },
+                "$capacity"
+            ]
+        }
+    }, {
+        $push: { participants: { userId, status: "pending", joinedAt: now } }
+    });
+
+    if (result.modifiedCount !== 1) {
+        const latest = await Tournament.findOne({ _id: tournamentId, guildId: interaction.guildId });
+        const existing = latest?.participants.find(entry => entry.userId === userId);
+        if (existing) return interaction.editReply("Your RSVP request is already " + existing.status + ".");
+        if (!latest || latest.status !== "open" || latest.startsAt.getTime() <= Date.now()) {
+            await refreshTournamentPost(interaction.client, latest);
+            return interaction.editReply("RSVPs for this tournament are closed.");
+        }
+        await refreshTournamentPost(interaction.client, latest);
+        return interaction.editReply("All tournament seats are currently reserved.");
+    }
+
+    const updatedTournament = await Tournament.findOne({ _id: tournamentId, guildId: interaction.guildId });
+    const participant = updatedTournament.participants.find(entry => entry.userId === userId);
+    let reviewMessage = null;
+    try {
+        reviewMessage = await staffChannel.send({
+            embeds: [buildReviewEmbed(updatedTournament, participant)],
+            components: buildReviewComponents(updatedTournament, participant),
+            allowedMentions: { users: [userId] }
+        });
+        await Tournament.updateOne(
+            { _id: tournamentId, "participants.userId": userId },
+            { $set: { "participants.$.reviewMessageId": reviewMessage.id } }
+        );
+    } catch (error) {
+        if (reviewMessage) await reviewMessage.delete().catch(() => null);
+        await Tournament.updateOne(
+            { _id: tournamentId },
+            { $pull: { participants: { userId, status: "pending" } } }
+        );
+        await refreshTournamentPost(interaction.client, await Tournament.findOne({ _id: tournamentId }));
+        console.error("TOURNAMENT RSVP REVIEW POST FAILED:", error.message || error);
+        return interaction.editReply("Your RSVP could not be sent to staff. Please try again later.");
+    }
+
+    await refreshTournamentPost(
+        interaction.client,
+        await Tournament.findOne({ _id: tournamentId, guildId: interaction.guildId })
+    );
+    return interaction.editReply("Your free RSVP request was sent to staff. If approved, the custom-room details will be sent privately.");
+}
+
+async function handleTournamentReview(interaction, tournamentId, userId, decision) {
+    if (!staffAllowed(interaction) || !["approve", "reject"].includes(decision)) {
+        return interaction.reply({ content: "Only server staff can review RSVPs in the staff-control channel.", flags: MessageFlags.Ephemeral });
+    }
+
+    const status = decision === "approve" ? "approved" : "rejected";
+    const original = await Tournament.findOne({ _id: tournamentId, guildId: interaction.guildId });
+    const originalParticipant = original?.participants.find(entry => entry.userId === userId);
+    if (!originalParticipant || originalParticipant.reviewMessageId !== interaction.message.id) {
+        return interaction.reply({ content: "This RSVP review message is no longer active.", flags: MessageFlags.Ephemeral });
+    }
+
+    const tournament = await Tournament.findOneAndUpdate({
+        _id: tournamentId,
+        guildId: interaction.guildId,
+        participants: { $elemMatch: { userId, status: "pending" } }
+    }, {
+        $set: {
+            "participants.$.status": status,
+            "participants.$.reviewedAt": new Date(),
+            "participants.$.reviewedBy": interaction.user.id
+        }
+    }, { new: true });
+
+    if (!tournament) {
+        return interaction.reply({ content: "This RSVP was already reviewed or the tournament was not found.", flags: MessageFlags.Ephemeral });
+    }
+
+    const participant = tournament.participants.find(entry => entry.userId === userId);
+    let dmDelivered = true;
+    try {
+        const user = await interaction.client.users.fetch(userId);
+        const notice = status === "approved"
+            ? "Your free RSVP for \"" + tournament.name + "\" was approved. Staff will send the custom-room details privately when they are ready. Tournament ID: " + tournament._id + "."
+            : "Your RSVP request for \"" + tournament.name + "\" was not approved. Tournament ID: " + tournament._id + ".";
+        await user.send({ content: notice, allowedMentions: { parse: [] } });
+    } catch {
+        dmDelivered = false;
+    }
+
+    await interaction.update({ embeds: [buildReviewEmbed(tournament, participant)], components: [] });
+    await refreshTournamentPost(interaction.client, tournament);
+    if (!dmDelivered) {
+        await interaction.followUp({
+            content: "Decision saved, but the player's DM could not be delivered.",
+            flags: MessageFlags.Ephemeral
+        });
+    }
+}
+
+async function handleTournamentInteraction(interaction) {
+    if (interaction.isModalSubmit() && interaction.customId === "tournament:create") {
+        await handleTournamentCreate(interaction);
+        return true;
+    }
+
+    if (!interaction.isButton() || !interaction.customId.startsWith("tournament:")) return false;
+    const parts = interaction.customId.split(":");
+
+    if (parts[1] === "join" && parts.length === 3) {
+        await handleTournamentJoin(interaction, parts[2]);
+        return true;
+    }
+    if (parts[1] === "review" && parts.length === 5) {
+        await handleTournamentReview(interaction, parts[2], parts[3], parts[4]);
+        return true;
+    }
+
+    return false;
+}
+
+module.exports = { handleTournamentInteraction, refreshTournamentPost };

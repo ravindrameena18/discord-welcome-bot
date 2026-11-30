@@ -10,6 +10,7 @@ const {
 const path = require("path");
 const config = require("../config/config.json");
 const VerificationRequest = require("../models/VerificationRequest");
+const { handleTournamentInteraction } = require("./tournamentInteractions");
 
 const gameLabels = {
     minecraft: "Minecraft",
@@ -261,6 +262,10 @@ module.exports = {
 
     async execute(interaction) {
         try {
+            if (interaction.isModalSubmit() || (interaction.isButton() && interaction.customId.startsWith("tournament:"))) {
+                if (await handleTournamentInteraction(interaction)) return;
+            }
+
             if (interaction.isButton() && interaction.customId.startsWith("verification:select:")) {
                 const category = interaction.customId.split(":")[2];
                 const selected = pendingSelections.get(selectionKey(interaction)) || [];

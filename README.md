@@ -40,6 +40,12 @@ A full-featured Discord community bot built with [Discord.js v14](https://discor
   - `/userinfo`: Display detailed information about a user (avatar, ID, join date, account creation date).
   - `/help`: Quick command overview for server members.
   - `/setupverify`: Administrator command to deploy the verification panel in any channel.
+- **Free Tournament RSVP:**
+  - Staff create a tournament announcement with `/tournament-create`; the bot posts its map, mode, IST start time, capacity, and Join Now button in the configured tournament-info channel.
+  - Join Now submits a free RSVP for staff approval. Staff approve or reject requests in the private tournament-control channel.
+  - `/tournament-close` locks the roster. `/tournament-send-room` privately DMs the custom-room ID and password to approved players only.
+  - Approved players can use `/my-room` for a private fallback if Discord blocks the bot's DM.
+  - This flow records free RSVPs; it does not sell tokens or collect entry payments.
 
 ---
 
@@ -204,7 +210,9 @@ The `config/config.json` file contains Discord snowflake IDs for server roles an
   "MEMBER_ROLE_ID": "1534125683976962118",
   "UNVERIFIED_ROLE_ID": "1517399367546437744",
   "VERIFY_CHANNEL_ID": "1517417840737517631",
-  "YOUTUBE_NOTIFICATION_CHANNEL_ID": "1517417805744574505"
+  "YOUTUBE_NOTIFICATION_CHANNEL_ID": "1517417805744574505",
+  "TOURNAMENT_STAFF_CHANNEL_ID": "1576813761283760169",
+  "TOURNAMENT_INFO_CHANNEL_ID": "1576813311159177257"
 }
 ```
 
@@ -214,6 +222,14 @@ The `config/config.json` file contains Discord snowflake IDs for server roles an
 - `UNVERIFIED_ROLE_ID`: Unverified role removed upon clicking verify.
 - `VERIFY_CHANNEL_ID`: Channel designated for the verification prompt.
 - `YOUTUBE_NOTIFICATION_CHANNEL_ID`: Channel where YouTube upload announcements are sent.
+- `TOURNAMENT_STAFF_CHANNEL_ID`: Private channel for tournament creation, RSVP approvals, roster locking, and room delivery.
+- `TOURNAMENT_INFO_CHANNEL_ID`: Public channel where tournament announcements and Join Now buttons are posted.
+
+### Tournament RSVP Commands
+
+Use `/tournament-create` in the staff-control channel and fill in the tournament name, map, date/time (`YYYY-MM-DD HH:mm` in IST), player slots, and mode (`Solo`, `Duo`, `Squad`, or `Custom`). Players press **Join Now** in the tournament-info channel. Each request appears in the staff-control channel for approval. After reviewing requests, run `/tournament-close` with the tournament ID, then `/tournament-send-room` with the tournament ID, custom-room ID, and password. The bot sends those credentials only to approved players; `/my-room` returns them ephemerally to the same selected players.
+
+The bot needs permission to view and send messages in both configured channels, embed links in tournament-info, and send direct messages to players. Staff commands require the Discord **Manage Server** permission. Tournament records and room-delivery authorization are stored in MongoDB.
 
 ---
 

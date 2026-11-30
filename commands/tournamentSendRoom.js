@@ -1,0 +1,95 @@
+const { SlashCommandBuilder, PermissionsBitField, EmbedBuilder } = require("discord.js");
+const config = require("../config/config.json");
+const Tournament = require("../models/Tournament");
+
+module.exports = {
+    data: new SlashCommandBuilder()
+        .setName("tournament-send-room")
+        .setDescription("Privately send custom-room details to approved players")
+        .setDefaultMemberPermissions(PermissionsBitField.Flags.ManageGuild)
+        .addStringOption(option => option
+            .setName("tournament-id")
+            .setDescription("ID shown in the tournament announcement")
+            .setRequired(true)
+            .setMaxLength(36))
+        .addStringOption(option => option
+            .setName("room-id")
+            .setDescription("Free Fire custom-room ID")
+            .setRequired(true)
+            .setMaxLength(100))
+        .addStringOption(option => option
+            .setName("room-password")
+            .setDescription("Free Fire custom-room password")
+            .setRequired(true)
+            .setMaxLength(100)),
+
+    async execute(interaction) {
+        if (!interaction.guildId || !interaction.memberPermissions?.has(PermissionsBitField.Flags.ManageGuild)) {
+            return interaction.reply({ content: "Only server staff can send tournament room details.", ephemeral: true });
+        }
+        if (interaction.channelId !== config.TOURNAMENT_STAFF_CHANNEL_ID) {
+            return interaction.reply({ content: "Use this command in the staff tournament-control channel.", ephemeral: true });
+        }
+
+        await interaction.deferReply({ ephemeral: true });
+        const tournamentId = interaction.options.getString("tournament-id", true).trim();
+        const roomId = interaction.options.getString("room-id", true).trim();
+        const password = interaction.options.getString("room-password", true).trim();
+
+        if (!roomId || !password) {
+            return interaction.editReply("Room ID and password cannot be blank.");
+        }
+
+        const tournament = await Tournament.findOne({ _id: tournamentId, guildId: interaction.guildId });
+        if (!tournament) return interaction.editReply("Tournament not found in this server.");
+        if (tournament.status !== "closed") {
+            return interaction.editReply("Close RSVPs first with /tournament-close so the roster is locked.");
+        }
+
+        const approvedIds = tournament.participants
+            .filter(participant => participant.status === "approved")
+            .map(participant => participant.userId);
+        if (!approvedIds.length) {
+            return interaction.editReply("There are no approved players to receive the room details.");
+        }
+
+        tournament.roomCredentials = {
+            roomId,
+            password,
+            recipientIds: approvedIds,
+            sentAt: new Date(),
+            sentBy: interaction.user.id
+        };
+        await tournament.save();
+
+        let sent = 0;
+        let failed = 0;
+        for (const userId of approvedIds) {
+            try {
+                const user = await interaction.client.users.fetch(userId);
+                await user.send({
+                    embeds: [new EmbedBuilder()
+                        .setColor("Green")
+                        .setTitle("🏆 Tournament room details")
+                        .setDescription("Your RSVP was approved. Keep these custom-room details private.")
+                        .addFields(
+                            { name: "Tournament", value: tournament.name },
+                            { name: "Map / mode", value: tournament.map + " · " + tournament.mode, inline: true },
+                            { name: "Room ID", value: "`" + roomId.replaceAll("`", "ˋ") + "`", inline: true },
+                            { name: "Room password", value: "`" + password.replaceAll("`", "ˋ") + "`", inline: true },
+                            { name: "Starts", value: "<t:" + Math.floor(tournament.startsAt.getTime() / 1000) + ":F>" }
+                        )],
+                    allowedMentions: { parse: [] }
+                });
+                sent += 1;
+            } catch {
+                failed += 1;
+            }
+        }
+
+        return interaction.editReply(
+            "Room details sent privately to " + sent + " of " + approvedIds.length + " approved players. " +
+            failed + " DM(s) could not be delivered; those approved players can use /my-room with tournament ID " + tournament._id + "."
+        );
+    }
+};
