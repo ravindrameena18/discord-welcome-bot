@@ -1,3 +1,5 @@
+const { prizeField } = require("./tournamentPrizes");
+
 function formatGameValue(value) {
     const cleaned = String(value || "").trim().replaceAll("`", "ˋ");
     return cleaned ? "`" + cleaned + "`" : "Not submitted in this RSVP";
@@ -38,6 +40,7 @@ function slotValue(tournament, participant) {
 
 function playerDetailsFields(participant, tournament) {
     return [
+        prizeField(tournament),
         { name: "Gaming ID name", value: formatGameValue(participant?.gameName), inline: true },
         { name: "Gaming UID", value: formatGameValue(participant?.gameUid), inline: true },
         { name: "Assigned slot", value: slotValue(tournament, participant), inline: true }
@@ -47,7 +50,7 @@ function playerDetailsFields(participant, tournament) {
 function playerDetailsSummary(participant, tournament) {
     return "Gaming ID: " + formatGameValue(participant?.gameName) +
         " • UID: " + formatGameValue(participant?.gameUid) +
-        " • Slot: " + slotValue(tournament, participant);
+        " • Slot: " + slotValue(tournament, participant) + " • Prizes: " + prizeField(tournament).value;
 }
 
 module.exports = {

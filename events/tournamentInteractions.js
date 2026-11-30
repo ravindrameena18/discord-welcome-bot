@@ -22,6 +22,9 @@ const {
     playerDetailsFields
 } = require("../services/tournamentPlayerDetails");
 
+const { prizeField, labels } = require("../services/tournamentPrizes");
+const drafts = new Map();
+
 function amountText(amount) {
     return "₹" + Number(amount).toLocaleString("en-IN");
 }
@@ -73,6 +76,7 @@ function buildTournamentEmbed(tournament) {
         .setTitle("🏆 " + tournament.name)
         .setDescription(description)
         .addFields(
+            prizeField(tournament),
             { name: "Map", value: tournament.map, inline: true },
             { name: "Mode", value: tournament.mode, inline: true },
             { name: startsAtField, value: "<t:" + timestamp + ":F> (entered in IST)", inline: false },
@@ -263,7 +267,41 @@ async function handleTournamentCreate(interaction) {
     const parsed = readTournamentDetails(interaction);
     if (parsed.error) return interaction.reply({ content: parsed.error, flags: MessageFlags.Ephemeral });
 
-    return finishTournamentCreation(interaction, parsed.details, parsed.entryType, parsed.entryFee);
+    const id = interaction.id;
+    drafts.set(id, { ...parsed, user: interaction.user.id, guild: interaction.guildId });
+    setTimeout(() => drafts.delete(id), 900000).unref();
+    return interaction.reply({
+        flags: MessageFlags.Ephemeral, content: "Enter the tournament prizes within 15 minutes to publish.",
+        components: [new ActionRowBuilder().addComponents(new ButtonBuilder()
+            .setCustomId("tournament:prizes:" + id).setLabel("Enter prizes").setStyle(ButtonStyle.Primary))]
+    });
+}
+
+async function handlePrizes(interaction) {
+    const id = interaction.customId.split(":")[2];
+    const draft = drafts.get(id);
+    if (!draft || draft.user !== interaction.user.id || draft.guild !== interaction.guildId || !tournamentCommandAllowed(interaction)) {
+        return interaction.reply({ flags: MessageFlags.Ephemeral, content: "Draft unavailable. Start again with /tournament-create." });
+    }
+    if (interaction.isButton()) {
+        const modal = new ModalBuilder().setCustomId(interaction.customId).setTitle("Tournament prizes");
+        for (const [key, label] of Object.entries(labels)) {
+            modal.addLabelComponents(new LabelBuilder().setLabel(label + " (rupees)")
+                .setTextInputComponent(new TextInputBuilder().setCustomId(key).setStyle(TextInputStyle.Short)
+                    .setRequired(true).setMaxLength(9).setPlaceholder("Whole rupees, or 0 for no prize")));
+        }
+        return interaction.showModal(modal);
+    }
+    const prizes = {};
+    for (const [key, label] of Object.entries(labels)) {
+        const value = interaction.fields.getTextInputValue(key).trim();
+        if (!/^[0-9]{1,9}$/.test(value)) {
+            return interaction.reply({ flags: MessageFlags.Ephemeral, content: label + " must be a whole rupee amount. Click Enter prizes to retry." });
+        }
+        prizes[key] = Number(value);
+    }
+    drafts.delete(id);
+    return finishTournamentCreation(interaction, { ...draft.details, prizes }, draft.entryType, draft.entryFee);
 }
 async function handleTournamentJoin(interaction, tournamentId) {
     if (interaction.channelId !== config.TOURNAMENT_INFO_CHANNEL_ID) {
@@ -574,6 +612,10 @@ async function handleTournamentReview(interaction, tournamentId, userId, decisio
 }
 
 async function handleTournamentInteraction(interaction) {
+    if (interaction.customId?.startsWith("tournament:prizes:")) {
+        await handlePrizes(interaction);
+        return true;
+    }
     if (interaction.isModalSubmit()) {
         if (interaction.customId === "tournament:create") {
             await handleTournamentCreate(interaction);
