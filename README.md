@@ -214,7 +214,8 @@ The `config/config.json` file contains Discord snowflake IDs for server roles an
   "YOUTUBE_NOTIFICATION_CHANNEL_ID": "1517417805744574505",
   "TOURNAMENT_STAFF_CHANNEL_ID": "1576813761283760169",
   "TOURNAMENT_INFO_CHANNEL_ID": "1576813311159177257",
-  "WALLET_CHANNEL_ID": "1576813417342181486"
+  "WALLET_CHANNEL_ID": "1576813417342181486",
+  "WALLET_STAFF_CHANNEL_ID": "1576878436641804359"
 }
 ```
 
@@ -227,6 +228,7 @@ The `config/config.json` file contains Discord snowflake IDs for server roles an
 - `TOURNAMENT_STAFF_CHANNEL_ID`: Private channel for tournament creation, RSVP approvals, roster locking, and room delivery.
 - `TOURNAMENT_INFO_CHANNEL_ID`: Public channel where tournament announcements and Join Now buttons are posted.
 - `WALLET_CHANNEL_ID`: Channel where the bot posts the deposit, withdrawal, and balance panel.
+- `WALLET_STAFF_CHANNEL_ID`: Private channel where deposit and withdrawal requests are sent for staff review.
 - `WALLET_ADMIN_CHANNEL_ID`: Channel where the server owner or an Administrator may run `/wallet-balance`.
 - `ROOM_DETAILS_CHANNEL_ID`: Channel where the bot posts the private **My Room Details** button panel.
 - `ESPORT_ROLE_ID`: Role granted after a staff-approved wallet deposit; the bot needs **Manage Roles**, and its highest role must be above this role.
@@ -243,7 +245,7 @@ The bot posts a **My Room Details** button panel in `ROOM_DETAILS_CHANNEL_ID`. A
 
 The owner or an Administrator can run `/delete` in `WALLET_ADMIN_CHANNEL_ID` and confirm to reset all tournament records, RSVP data, room credentials, tracked tournament announcement/review posts, and tournament-entry ledger rows. Pending tournament-entry holds are refunded first. Wallet balance documents and deposit/withdrawal transactions are preserved. Credentials already delivered by DM cannot be recalled.
 
-The bot needs permission to view and send messages in all configured tournament and wallet channels, read message history in the wallet channel to reuse its panel, upload attachments and embed links, and send direct messages to players. Staff commands and wallet reviews require the Discord **Manage Server** permission in the private staff-control channel. Tournament, wallet, and ledger records are stored in MongoDB; wallet changes use MongoDB transactions.
+The bot needs permission to view and send messages in all configured tournament and wallet channels, read message history in the wallet channel to reuse its panel, upload attachments and embed links, and send direct messages to players. Staff commands and tournament RSVP reviews require the Discord **Manage Server** permission in the private staff-control channel. Deposit and withdrawal reviews require **Manage Server** in `WALLET_STAFF_CHANNEL_ID`. Tournament, wallet, and ledger records are stored in MongoDB; wallet changes use MongoDB transactions.
 
 ---
 

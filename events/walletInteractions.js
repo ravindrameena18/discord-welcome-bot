@@ -175,7 +175,7 @@ function isWalletPanelInteraction(interaction) {
 
 function staffAllowed(interaction) {
     return Boolean(interaction.guildId &&
-        interaction.channelId === config.TOURNAMENT_STAFF_CHANNEL_ID &&
+        [config.WALLET_STAFF_CHANNEL_ID, config.TOURNAMENT_STAFF_CHANNEL_ID].includes(interaction.channelId) &&
         interaction.memberPermissions?.has(PermissionsBitField.Flags.ManageGuild));
 }
 
@@ -295,8 +295,8 @@ function buildWalletReviewComponents(transaction) {
 }
 
 async function postStaffReview(client, transaction, proofAttachment = null) {
-    const staffChannel = await client.channels.fetch(config.TOURNAMENT_STAFF_CHANNEL_ID).catch(() => null);
-    if (!staffChannel?.isTextBased()) throw new Error("The private staff-control channel is unavailable.");
+    const staffChannel = await client.channels.fetch(config.WALLET_STAFF_CHANNEL_ID).catch(() => null);
+    if (!staffChannel?.isTextBased()) throw new Error("The private wallet-review channel is unavailable.");
 
     const files = proofAttachment ? [proofAttachment] : [];
     const message = await staffChannel.send({
