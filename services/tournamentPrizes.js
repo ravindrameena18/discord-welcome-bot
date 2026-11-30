@@ -4,7 +4,7 @@ function prizeField(tournament) {
     const value = Object.entries(labels)
         .filter(([key]) => tournament.prizes?.[key] != null)
         .map(([key, label]) => label + " ₹" + tournament.prizes[key].toLocaleString("en-IN"))
-        .join(" · ");
+        .join("\n");
     return { name: "Prizes", value: value || "Not specified" };
 }
 

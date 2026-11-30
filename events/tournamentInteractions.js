@@ -23,7 +23,6 @@ const {
 } = require("../services/tournamentPlayerDetails");
 
 const { prizeField, labels } = require("../services/tournamentPrizes");
-const drafts = new Map();
 
 function amountText(amount) {
     return "₹" + Number(amount).toLocaleString("en-IN");
@@ -183,14 +182,15 @@ function parseIstDateTime(value) {
 }
 
 function readTournamentDetails(interaction) {
-    const name = interaction.fields.getTextInputValue("name").trim();
-    const mapMode = interaction.fields.getTextInputValue("map_mode").trim();
+    const lines = interaction.fields.getTextInputValue("details").trim().split(/\r?\n/).map(line => line.trim());
+    if (lines.length !== 5) return { error: "Enter five lines: name, map and mode, IST date/time, slots, and entry fee." };
+    const [name, mapMode, dateText, slotsText, entryFeeText] = lines;
+    if (name.length > 80 || mapMode.length > 100) return { error: "Use up to 80 characters for the name and 100 for map and mode." };
     const separator = mapMode.lastIndexOf(",");
     const map = separator > 0 ? mapMode.slice(0, separator).trim() : "";
     const rawMode = separator > 0 ? mapMode.slice(separator + 1).trim().toLowerCase() : "";
-    const startsAt = parseIstDateTime(interaction.fields.getTextInputValue("starts_at").trim());
-    const capacity = Number(interaction.fields.getTextInputValue("capacity").trim());
-    const entryFeeText = interaction.fields.getTextInputValue("entry_fee").trim();
+    const startsAt = parseIstDateTime(dateText);
+    const capacity = Number(slotsText);
     const entryFee = Number(entryFeeText);
     const modes = { solo: "Solo", duo: "Duo", squad: "Squad", custom: "Custom" };
 
@@ -267,41 +267,15 @@ async function handleTournamentCreate(interaction) {
     const parsed = readTournamentDetails(interaction);
     if (parsed.error) return interaction.reply({ content: parsed.error, flags: MessageFlags.Ephemeral });
 
-    const id = interaction.id;
-    drafts.set(id, { ...parsed, user: interaction.user.id, guild: interaction.guildId });
-    setTimeout(() => drafts.delete(id), 900000).unref();
-    return interaction.reply({
-        flags: MessageFlags.Ephemeral, content: "Enter the tournament prizes within 15 minutes to publish.",
-        components: [new ActionRowBuilder().addComponents(new ButtonBuilder()
-            .setCustomId("tournament:prizes:" + id).setLabel("Enter prizes").setStyle(ButtonStyle.Primary))]
-    });
-}
-
-async function handlePrizes(interaction) {
-    const id = interaction.customId.split(":")[2];
-    const draft = drafts.get(id);
-    if (!draft || draft.user !== interaction.user.id || draft.guild !== interaction.guildId || !tournamentCommandAllowed(interaction)) {
-        return interaction.reply({ flags: MessageFlags.Ephemeral, content: "Draft unavailable. Start again with /tournament-create." });
-    }
-    if (interaction.isButton()) {
-        const modal = new ModalBuilder().setCustomId(interaction.customId).setTitle("Tournament prizes");
-        for (const [key, label] of Object.entries(labels)) {
-            modal.addLabelComponents(new LabelBuilder().setLabel(label + " (rupees)")
-                .setTextInputComponent(new TextInputBuilder().setCustomId(key).setStyle(TextInputStyle.Short)
-                    .setRequired(true).setMaxLength(9).setPlaceholder("Whole rupees, or 0 for no prize")));
-        }
-        return interaction.showModal(modal);
-    }
     const prizes = {};
     for (const [key, label] of Object.entries(labels)) {
         const value = interaction.fields.getTextInputValue(key).trim();
         if (!/^[0-9]{1,9}$/.test(value)) {
-            return interaction.reply({ flags: MessageFlags.Ephemeral, content: label + " must be a whole rupee amount. Click Enter prizes to retry." });
+            return interaction.reply({ flags: MessageFlags.Ephemeral, content: label + " must be a whole rupee amount." });
         }
         prizes[key] = Number(value);
     }
-    drafts.delete(id);
-    return finishTournamentCreation(interaction, { ...draft.details, prizes }, draft.entryType, draft.entryFee);
+    return finishTournamentCreation(interaction, { ...parsed.details, prizes }, parsed.entryType, parsed.entryFee);
 }
 async function handleTournamentJoin(interaction, tournamentId) {
     if (interaction.channelId !== config.TOURNAMENT_INFO_CHANNEL_ID) {
@@ -613,11 +587,16 @@ async function handleTournamentReview(interaction, tournamentId, userId, decisio
 
 async function handleTournamentInteraction(interaction) {
     if (interaction.customId?.startsWith("tournament:prizes:")) {
-        await handlePrizes(interaction);
+        if (interaction.isButton()) await interaction.update({ content: "Use /tournament-create to enter all details together.", components: [] });
+        else await interaction.reply({ content: "Use /tournament-create to open the updated form.", flags: MessageFlags.Ephemeral });
         return true;
     }
     if (interaction.isModalSubmit()) {
         if (interaction.customId === "tournament:create") {
+            await interaction.reply({ content: "Open /tournament-create again to use the updated form.", flags: MessageFlags.Ephemeral });
+            return true;
+        }
+        if (interaction.customId === "tournament:create-with-prizes") {
             await handleTournamentCreate(interaction);
             return true;
         }

@@ -8,6 +8,8 @@ const {
 } = require("discord.js");
 const config = require("../config/config.json");
 
+const { labels } = require("../services/tournamentPrizes");
+
 function textField(customId, placeholder, maxLength) {
     return new TextInputBuilder()
         .setCustomId(customId)
@@ -19,30 +21,19 @@ function textField(customId, placeholder, maxLength) {
 
 function createTournamentModal() {
     const modal = new ModalBuilder()
-        .setCustomId("tournament:create")
+        .setCustomId("tournament:create-with-prizes")
         .setTitle("Create a tournament");
 
-    modal.addLabelComponents(
-        new LabelBuilder()
-            .setLabel("Tournament / room name")
-            .setTextInputComponent(textField("name", "Example: Friday Squad Cup", 80)),
-        new LabelBuilder()
-            .setLabel("Map and mode")
-            .setDescription("Enter both, separated by a comma. Example: Bermuda, Squad")
-            .setTextInputComponent(textField("map_mode", "Bermuda, Squad", 100)),
-        new LabelBuilder()
-            .setLabel("Date and time in IST")
-            .setDescription("IST, 24-hour time. Can be now or later; staff closes RSVPs.")
-            .setTextInputComponent(textField("starts_at", "2026-12-05 9:30", 40)),
-        new LabelBuilder()
-            .setLabel("Player slots")
-            .setTextInputComponent(textField("capacity", "A number from 2 to 100", 3)),
-        new LabelBuilder()
-            .setLabel("Entry amount in rupees (0 = Free)")
-            .setDescription("Enter 0 for free, or the whole rupee amount to charge.")
-            .setTextInputComponent(textField("entry_fee", "0 for free; e.g. 5 or 10", 6))
-    );
-
+    modal.addLabelComponents(new LabelBuilder()
+        .setLabel("Tournament details")
+        .setDescription("One line each: name, map and mode, date/time (IST), slots, entry fee (₹).")
+        .setTextInputComponent(textField("details", "Friday Cup\nBermuda, Squad\n05/12/2026 19:30\n15\n0", 260)
+            .setStyle(TextInputStyle.Paragraph)));
+    for (const [key, label] of Object.entries(labels)) {
+        modal.addLabelComponents(new LabelBuilder()
+            .setLabel(label + " (₹)")
+            .setTextInputComponent(textField(key, "Whole rupees, or 0 for no prize", 9)));
+    }
     return modal;
 }
 
