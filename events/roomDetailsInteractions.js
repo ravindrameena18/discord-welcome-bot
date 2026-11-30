@@ -11,6 +11,10 @@ const {
     roomCredentialsExpired,
     expireTournamentRoomCredentials
 } = require("../services/roomCredentialExpiry");
+const {
+    playerDetailsFields,
+    playerDetailsSummary
+} = require("../services/tournamentPlayerDetails");
 
 const PANEL_MARKER = "GYRO_ROOM_DETAILS_PANEL_V1";
 const BUTTON_ID = "room-details:my-room";
@@ -92,6 +96,7 @@ async function handleRoomDetailsInteraction(interaction) {
 
     const approved = [];
     const pending = [];
+    const rejected = [];
     const withCredentials = [];
     const expired = [];
     const waiting = [];
@@ -117,11 +122,13 @@ async function handleRoomDetailsInteraction(interaction) {
             }
         } else if (participant?.status === "pending") {
             pending.push(tournament);
+        } else if (participant?.status === "rejected") {
+            rejected.push(tournament);
         }
     }
 
-    if (!approved.length && !pending.length) {
-        await interaction.editReply("I could not find an approved or pending tournament entry for your account.");
+    if (!approved.length && !pending.length && !rejected.length) {
+        await interaction.editReply("I could not find a tournament entry for your account.");
         return true;
     }
 
@@ -130,6 +137,10 @@ async function handleRoomDetailsInteraction(interaction) {
         .setTitle("🏆 " + tournament.name)
         .setDescription("Your seat is approved. Keep these details private.")
         .addFields(
+            ...playerDetailsFields(
+                tournament.participants.find(entry => entry.userId === interaction.user.id),
+                tournament
+            ),
             { name: "Map / mode", value: tournament.map + " · " + tournament.mode, inline: true },
             { name: "Starts", value: startTime(tournament), inline: true },
             { name: "Room ID", value: codeValue(tournament.roomCredentials.roomId), inline: true },
@@ -138,13 +149,20 @@ async function handleRoomDetailsInteraction(interaction) {
 
     const statusLines = [];
     for (const tournament of expired.slice(0, 8)) {
-        statusLines.push("⏰ **" + tournament.name + "** — the 5-minute room-details window has expired. Room ID and password are no longer available. " + startStatus(tournament));
+        const participant = tournament.participants.find(entry => entry.userId === interaction.user.id);
+        statusLines.push("⏰ **" + tournament.name + "** — the 5-minute room-details window has expired. Room ID and password are no longer available. " + playerDetailsSummary(participant, tournament) + ". " + startStatus(tournament));
     }
     for (const tournament of waiting.slice(0, 8)) {
-        statusLines.push("⏳ **" + tournament.name + "** — room ID and password are not available yet. Please wait. " + startStatus(tournament));
+        const participant = tournament.participants.find(entry => entry.userId === interaction.user.id);
+        statusLines.push("⏳ **" + tournament.name + "** — room ID and password are not available yet. Please wait. " + playerDetailsSummary(participant, tournament) + ". " + startStatus(tournament));
     }
     for (const tournament of pending.slice(0, 8)) {
-        statusLines.push("⌛ **" + tournament.name + "** — your join request is waiting for staff approval. " + startStatus(tournament));
+        const participant = tournament.participants.find(entry => entry.userId === interaction.user.id);
+        statusLines.push("⌛ **" + tournament.name + "** — your join request is waiting for staff approval. " + playerDetailsSummary(participant, tournament) + ". " + startStatus(tournament));
+    }
+    for (const tournament of rejected.slice(0, 8)) {
+        const participant = tournament.participants.find(entry => entry.userId === interaction.user.id);
+        statusLines.push("❌ **" + tournament.name + "** — your join request was not approved. " + playerDetailsSummary(participant, tournament) + ". " + startStatus(tournament));
     }
 
     const contentParts = [];

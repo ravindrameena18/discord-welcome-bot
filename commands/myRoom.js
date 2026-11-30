@@ -4,13 +4,14 @@ const {
     roomCredentialsExpired,
     expireTournamentRoomCredentials
 } = require("../services/roomCredentialExpiry");
+const { playerDetailsFields } = require("../services/tournamentPlayerDetails");
 
 function startTime(tournament) {
     const timestamp = Math.floor(new Date(tournament.startsAt).getTime() / 1000);
     return "<t:" + timestamp + ":F> (<t:" + timestamp + ":R>)";
 }
 
-function statusEmbed(title, description, tournament, color = "Orange") {
+function statusEmbed(title, description, tournament, participant, color = "Orange") {
     const startsAt = new Date(tournament.startsAt);
     const started = startsAt.getTime() <= Date.now();
     return new EmbedBuilder()
@@ -19,15 +20,17 @@ function statusEmbed(title, description, tournament, color = "Orange") {
         .setDescription(description)
         .addFields(
             { name: "Tournament", value: tournament.name },
+            ...playerDetailsFields(participant, tournament),
             { name: started ? "Started" : "Starts", value: startTime(tournament) }
         );
 }
 
-function expiredEmbed(tournament) {
+function expiredEmbed(tournament, participant) {
     return statusEmbed(
         "⏰ Room details expired",
         "The 5-minute room-details window has ended. The room ID and password are no longer available here.",
-        tournament
+        tournament,
+        participant
     );
 }
 
@@ -56,12 +59,12 @@ module.exports = {
 
         if (participant.status === "pending") {
             return interaction.editReply({
-                embeds: [statusEmbed("⌛ Waiting for staff approval", "Your tournament entry is still waiting for staff approval.", tournament, "Gold")]
+                embeds: [statusEmbed("⌛ Waiting for staff approval", "Your tournament entry is still waiting for staff approval.", tournament, participant, "Gold")]
             });
         }
         if (participant.status === "rejected") {
             return interaction.editReply({
-                embeds: [statusEmbed("Entry not approved", "Your request to join this tournament was not approved.", tournament, "Red")]
+                embeds: [statusEmbed("Entry not approved", "Your request to join this tournament was not approved.", tournament, participant, "Red")]
             });
         }
 
@@ -69,7 +72,7 @@ module.exports = {
         const selectedForRoom = credentials?.recipientIds?.includes(interaction.user.id);
         if (selectedForRoom && roomCredentialsExpired(credentials)) {
             await expireTournamentRoomCredentials(tournament);
-            return interaction.editReply({ embeds: [expiredEmbed(tournament)] });
+            return interaction.editReply({ embeds: [expiredEmbed(tournament, participant)] });
         }
 
         if (selectedForRoom && credentials) {
@@ -80,6 +83,7 @@ module.exports = {
                     .setDescription("Your room details are available during the 5-minute window. Keep them private.")
                     .addFields(
                         { name: "Tournament", value: tournament.name },
+                        ...playerDetailsFields(participant, tournament),
                         { name: "Map / mode", value: tournament.map + " · " + tournament.mode, inline: true },
                         { name: "Room ID", value: "`" + credentials.roomId.replaceAll("`", "ˋ") + "`", inline: true },
                         { name: "Room password", value: "`" + credentials.password.replaceAll("`", "ˋ") + "`", inline: true },
@@ -90,7 +94,7 @@ module.exports = {
         }
 
         if (tournament.roomCredentialsExpiredAt) {
-            return interaction.editReply({ embeds: [expiredEmbed(tournament)] });
+            return interaction.editReply({ embeds: [expiredEmbed(tournament, participant)] });
         }
 
         return interaction.editReply({
@@ -98,6 +102,7 @@ module.exports = {
                 "⏳ Room details not sent yet",
                 "Your entry is approved, but staff has not sent the room ID and password yet. Please wait.",
                 tournament,
+                participant,
                 "Gold"
             )]
         });

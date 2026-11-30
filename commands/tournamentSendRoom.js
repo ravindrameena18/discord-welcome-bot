@@ -1,6 +1,7 @@
 const { SlashCommandBuilder, PermissionsBitField, EmbedBuilder } = require("discord.js");
 const config = require("../config/config.json");
 const Tournament = require("../models/Tournament");
+const { playerDetailsFields } = require("../services/tournamentPlayerDetails");
 
 module.exports = {
     data: new SlashCommandBuilder()
@@ -70,6 +71,7 @@ module.exports = {
         for (const userId of approvedIds) {
             try {
                 const user = await interaction.client.users.fetch(userId);
+                const participant = tournament.participants.find(entry => entry.userId === userId && entry.status === "approved");
                 await user.send({
                     embeds: [new EmbedBuilder()
                         .setColor("Green")
@@ -77,6 +79,7 @@ module.exports = {
                         .setDescription("Your RSVP was approved. Keep these custom-room details private.")
                         .addFields(
                             { name: "Tournament", value: tournament.name },
+                            ...playerDetailsFields(participant, tournament),
                             { name: "Map / mode", value: tournament.map + " · " + tournament.mode, inline: true },
                             { name: "Room ID", value: "`" + roomId.replaceAll("`", "ˋ") + "`", inline: true },
                             { name: "Room password", value: "`" + password.replaceAll("`", "ˋ") + "`", inline: true },

@@ -16,6 +16,11 @@ const Tournament = require("../models/Tournament");
 const Wallet = require("../models/Wallet");
 const WalletTransaction = require("../models/WalletTransaction");
 const { withWalletTransaction, ensureWallet, debitWallet, creditWallet } = require("../services/wallet");
+const {
+    assignedSlotNumber,
+    formatGameValue,
+    playerDetailsFields
+} = require("../services/tournamentPlayerDetails");
 
 function amountText(amount) {
     return "₹" + Number(amount).toLocaleString("en-IN");
@@ -50,8 +55,7 @@ function buildJoinModal(tournamentId, announcementMessageId) {
 }
 
 function codeField(value) {
-    const cleaned = String(value || "Not provided").trim().replaceAll("`", "ˋ");
-    return cleaned ? "`" + cleaned + "`" : "Not provided";
+    return formatGameValue(value);
 }
 
 function buildTournamentEmbed(tournament) {
@@ -108,9 +112,7 @@ function buildReviewEmbed(tournament, participant, status) {
             { name: "Tournament", value: tournament.name, inline: true },
             { name: "Entry", value: tournament.entryType === "paid" ? "₹" + tournament.entryFee : "Free", inline: true },
             { name: "Player", value: "<@" + participant.userId + ">", inline: true },
-            { name: "Gaming ID name", value: codeField(participant.gameName), inline: true },
-            { name: "Gaming UID", value: codeField(participant.gameUid), inline: true },
-            ...(participant.slotNumber ? [{ name: "Assigned slot", value: "#" + participant.slotNumber + " / " + tournament.capacity, inline: true }] : []),
+            ...playerDetailsFields(participant, tournament),
             { name: "Status", value: resolvedStatus }
         )
         .setFooter({ text: "Tournament ID: " + tournament._id });
@@ -534,8 +536,9 @@ async function handleTournamentReview(interaction, tournamentId, userId, decisio
     try {
         const user = await interaction.client.users.fetch(userId);
         const approved = status === "approved";
+        const slotNumber = assignedSlotNumber(tournament, participant);
         const description = approved
-            ? "Your seat is confirmed as **slot #" + participant.slotNumber + " / " + tournament.capacity + "**. Join using this exact Gaming ID and UID; incorrect details may result in removal. Staff will send the custom-room ID and password privately when they are ready."
+            ? "Your seat is confirmed as **slot #" + slotNumber + " / " + tournament.capacity + "**. Join using this exact Gaming ID and UID; incorrect details may result in removal. Staff will send the custom-room ID and password privately when they are ready."
             : participant.walletTransactionId
                 ? "Your entry was not approved. " + amountText(original.entryFee) + " has been refunded to your wallet."
                 : "Your entry request was not approved. Contact staff if you need help.";
@@ -546,9 +549,7 @@ async function handleTournamentReview(interaction, tournamentId, userId, decisio
                 .setDescription(description)
                 .addFields(
                     { name: "Tournament", value: tournament.name },
-                    { name: "Gaming ID name", value: codeField(participant.gameName), inline: true },
-                    { name: "Gaming UID", value: codeField(participant.gameUid), inline: true },
-                    ...(approved ? [{ name: "Assigned slot", value: "#" + participant.slotNumber + " / " + tournament.capacity, inline: true }] : []),
+                    ...playerDetailsFields(participant, tournament),
                     { name: "Map / mode", value: tournament.map + " · " + tournament.mode, inline: true },
                     { name: "Starts", value: "<t:" + Math.floor(tournament.startsAt.getTime() / 1000) + ":F>", inline: true },
                     { name: "Entry fee", value: tournament.entryType === "paid" ? amountText(tournament.entryFee) : "Free", inline: true },
