@@ -179,6 +179,63 @@ function staffAllowed(interaction) {
         interaction.memberPermissions?.has(PermissionsBitField.Flags.ManageGuild));
 }
 
+async function addEsportsRole(guild, userId, role = null, reason = "First verified wallet deposit") {
+    const roleId = String(config.ESPORT_ROLE_ID || "").trim();
+    if (!roleId) throw new Error("ESPORT_ROLE_ID is not configured.");
+
+    const targetRole = role || await guild.roles.fetch(roleId).catch(() => null);
+    if (!targetRole) throw new Error("The configured E-Sports role was not found in this server.");
+
+    const member = await guild.members.fetch(userId).catch(() => null);
+    if (!member) throw new Error("The depositor is no longer a member of this server.");
+    if (member.roles.cache.has(targetRole.id)) return false;
+    if (!targetRole.editable) {
+        throw new Error("The bot needs Manage Roles, and its highest role must be above the E-Sports role.");
+    }
+
+    await member.roles.add(targetRole, reason);
+    return true;
+}
+
+async function syncApprovedDepositRoles(guild) {
+    const roleId = String(config.ESPORT_ROLE_ID || "").trim();
+    if (!roleId) {
+        console.warn("ESPORT_ROLE_ID is missing; approved deposit role sync was skipped.");
+        return;
+    }
+
+    const role = await guild.roles.fetch(roleId).catch(() => null);
+    if (!role) {
+        console.warn("Configured E-Sports role was not found; approved deposit role sync was skipped.");
+        return;
+    }
+    if (!role.editable) {
+        console.warn("The bot cannot assign the E-Sports role. Give it Manage Roles and move its highest role above E-Sports.");
+        return;
+    }
+
+    const userIds = await WalletTransaction.distinct("userId", {
+        guildId: guild.id,
+        kind: "deposit",
+        status: "approved"
+    });
+    let added = 0;
+    let alreadyHadRole = 0;
+    let failed = 0;
+
+    for (const userId of userIds) {
+        try {
+            if (await addEsportsRole(guild, userId, role, "Previously verified wallet deposit")) added++;
+            else alreadyHadRole++;
+        } catch (error) {
+            failed++;
+            console.warn("E-SPORTS ROLE SYNC FAILED FOR " + userId + ":", error.message || error);
+        }
+    }
+
+    console.log("E-Sports deposit role sync complete: " + added + " added, " + alreadyHadRole + " already present, " + failed + " failed.");
+}
+
 function buildWalletReviewEmbed(transaction, status = transaction.status, proofUrl = transaction.proofUrl) {
     const color = status === "approved" || status === "paid" ? "Green" : status === "rejected" ? "Red" : "Orange";
     const title = transaction.kind === "deposit"
@@ -429,6 +486,22 @@ async function handleWalletReview(interaction, parts) {
         return interaction.editReply("This wallet request has already been processed.");
     }
 
+    let esportsRoleAdded = false;
+    let esportsRoleIssue = null;
+    if (transaction.kind === "deposit" && nextStatus === "approved") {
+        try {
+            esportsRoleAdded = await addEsportsRole(
+                interaction.guild,
+                transaction.userId,
+                null,
+                "Wallet deposit verified by " + interaction.user.tag
+            );
+        } catch (error) {
+            esportsRoleIssue = error.message || "Unknown role assignment error.";
+            console.error("E-SPORTS ROLE ASSIGNMENT FAILED:", esportsRoleIssue);
+        }
+    }
+
     await interaction.message.edit({
         embeds: [buildWalletReviewEmbed(transaction)],
         components: buildWalletReviewComponents(transaction)
@@ -438,7 +511,8 @@ async function handleWalletReview(interaction, parts) {
     if (user) {
         const notice = transaction.kind === "deposit"
             ? nextStatus === "approved"
-                ? "Your deposit of " + amountText(transaction.amount) + " was verified and added to your wallet."
+                ? "Your deposit of " + amountText(transaction.amount) + " was verified and added to your wallet." +
+                    (esportsRoleIssue ? " Staff may need to add your E-Sports role after checking bot permissions." : " You have also received the E-Sports role.")
                 : "Your deposit request for " + amountText(transaction.amount) + " was rejected. Contact staff if you need help."
             : nextStatus === "paid"
                 ? "Your withdrawal of " + amountText(transaction.amount) + " was marked paid by staff."
@@ -446,7 +520,12 @@ async function handleWalletReview(interaction, parts) {
         await user.send({ content: notice, allowedMentions: { parse: [] } }).catch(() => null);
     }
 
-    return interaction.editReply("Wallet request marked " + nextStatus + ".");
+    const roleResult = esportsRoleIssue
+        ? " Deposit was credited, but the E-Sports role could not be added: " + esportsRoleIssue
+        : transaction.kind === "deposit" && nextStatus === "approved"
+            ? esportsRoleAdded ? " E-Sports role added." : " Member already had the E-Sports role."
+            : "";
+    return interaction.editReply("Wallet request marked " + nextStatus + "." + roleResult);
 }
 
 async function handleWalletInteraction(interaction) {
@@ -494,4 +573,4 @@ async function handleWalletInteraction(interaction) {
     return false;
 }
 
-module.exports = { handleWalletInteraction, ensureWalletPanel };
+module.exports = { handleWalletInteraction, ensureWalletPanel, syncApprovedDepositRoles };
