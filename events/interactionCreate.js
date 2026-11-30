@@ -12,6 +12,7 @@ const config = require("../config/config.json");
 const VerificationRequest = require("../models/VerificationRequest");
 const { handleTournamentInteraction } = require("./tournamentInteractions");
 const { handleWalletInteraction } = require("./walletInteractions");
+const { handleRoomDetailsInteraction } = require("./roomDetailsInteractions");
 
 const gameLabels = {
     minecraft: "Minecraft",
@@ -263,6 +264,10 @@ module.exports = {
 
     async execute(interaction) {
         try {
+            if (interaction.isButton() && interaction.customId.startsWith("room-details:")) {
+                if (await handleRoomDetailsInteraction(interaction)) return;
+            }
+
             if ((interaction.isModalSubmit() && interaction.customId.startsWith("wallet:")) ||
                 (interaction.isButton() && interaction.customId.startsWith("wallet:"))) {
                 if (await handleWalletInteraction(interaction)) return;

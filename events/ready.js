@@ -10,6 +10,11 @@ module.exports = {
             console.error("WALLET PANEL SETUP FAILED:", error.message || error);
         });
 
+        const { ensureRoomDetailsPanel } = require("./roomDetailsInteractions");
+        await ensureRoomDetailsPanel(client).catch(error => {
+            console.error("ROOM DETAILS PANEL SETUP FAILED:", error.message || error);
+        });
+
         const config = require("../config/config.json");
         const staffChannel = await client.channels.fetch(config.TOURNAMENT_STAFF_CHANNEL_ID).catch(() => null);
         if (staffChannel?.guild) {
