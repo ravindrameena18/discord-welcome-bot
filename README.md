@@ -41,7 +41,8 @@ A full-featured Discord community bot built with [Discord.js v14](https://discor
   - `/help`: Quick command overview for server members.
   - `/setupverify`: Administrator command to deploy the verification panel in any channel.
 - **Tournament RSVP:**
-  - Staff create a tournament announcement with `/tournament-create`, choose Free or Paid entry, and set an optional rupee fee for paid events. The bot posts the fee with the map, mode, IST start time, capacity, and Join Now button in the configured tournament-info channel.
+  - Staff create a tournament announcement with `/tournament-create`. The details form has a Free/Paid selector; Free posts after submit, while Paid asks for the fee in a follow-up form. Enter map and mode together (for example, `Bermuda, Squad`).
+  - The bot posts the fee with the map, mode, IST start time, capacity, and Join Now button in the configured tournament-info channel.
   - Join Now submits an entry request for staff approval in the private tournament-control channel. For paid events, staff must verify payment outside the bot before approving.
   - `/tournament-close` locks the roster. `/tournament-send-room` privately DMs the custom-room ID and password to approved players only.
   - Approved players can use `/my-room` for a private fallback if Discord blocks the bot's DM.
@@ -227,7 +228,7 @@ The `config/config.json` file contains Discord snowflake IDs for server roles an
 
 ### Tournament RSVP Commands
 
-Use `/tournament-create` in the staff-control channel. Choose `entry-type` as Free or Paid; for Paid, enter `entry-fee` in whole rupees. Then fill in the tournament name, map, date/time (`YYYY-MM-DD HH:mm` in IST), player slots, and mode (`Solo`, `Duo`, `Squad`, or `Custom`). The fee is displayed on the tournament post. The bot does not collect or verify payment; staff must verify paid entries before approval. Players press **Join Now** in the tournament-info channel, and each request appears in the staff-control channel. After reviewing requests, run `/tournament-close` with the tournament ID, then `/tournament-send-room` with the tournament ID, custom-room ID, and password. The bot sends those credentials only to approved players; `/my-room` returns them ephemerally to the same selected players.
+Use `/tournament-create` in the staff-control channel. Fill the tournament name, map and mode together (for example, `Bermuda, Squad`), date/time (`YYYY-MM-DD HH:mm` in IST), and player slots. Choose Free or Paid in the form. Free posts directly after submit; Paid opens a follow-up form for a whole-rupee fee from ₹1 to ₹100,000. The fee is displayed on the tournament post. The bot does not collect or verify payment; staff must verify paid entries before approval. Players press **Join Now** in the tournament-info channel, and each request appears in the staff-control channel. After reviewing requests, run `/tournament-close` with the tournament ID, then `/tournament-send-room` with the tournament ID, custom-room ID, and password. The bot sends those credentials only to approved players; `/my-room` returns them ephemerally to the same selected players.
 
 The bot needs permission to view and send messages in both configured channels, embed links in tournament-info, and send direct messages to players. Staff commands require the Discord **Manage Server** permission. Tournament records and room-delivery authorization are stored in MongoDB.
 

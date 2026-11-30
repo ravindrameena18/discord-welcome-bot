@@ -1,24 +1,64 @@
-const { SlashCommandBuilder, PermissionsBitField, ModalBuilder, ActionRowBuilder, TextInputBuilder, TextInputStyle } = require("discord.js");
+const {
+    LabelBuilder,
+    ModalBuilder,
+    PermissionsBitField,
+    SlashCommandBuilder,
+    StringSelectMenuBuilder,
+    TextInputBuilder,
+    TextInputStyle
+} = require("discord.js");
 const config = require("../config/config.json");
+
+function textField(customId, placeholder, maxLength) {
+    return new TextInputBuilder()
+        .setCustomId(customId)
+        .setStyle(TextInputStyle.Short)
+        .setRequired(true)
+        .setMaxLength(maxLength)
+        .setPlaceholder(placeholder);
+}
+
+function createTournamentModal() {
+    const modal = new ModalBuilder()
+        .setCustomId("tournament:create")
+        .setTitle("Create a tournament");
+
+    modal.addLabelComponents(
+        new LabelBuilder()
+            .setLabel("Tournament / room name")
+            .setTextInputComponent(textField("name", "Example: Friday Squad Cup", 80)),
+        new LabelBuilder()
+            .setLabel("Map and mode")
+            .setDescription("Enter both, separated by a comma. Example: Bermuda, Squad")
+            .setTextInputComponent(textField("map_mode", "Bermuda, Squad", 100)),
+        new LabelBuilder()
+            .setLabel("Date and time in IST")
+            .setTextInputComponent(textField("starts_at", "YYYY-MM-DD HH:mm, e.g. 2026-12-05 19:30", 20)),
+        new LabelBuilder()
+            .setLabel("Player slots")
+            .setTextInputComponent(textField("capacity", "A number from 2 to 100", 3)),
+        new LabelBuilder()
+            .setLabel("Entry type")
+            .setDescription("Free posts directly. Paid will ask for the fee after you submit.")
+            .setStringSelectMenuComponent(
+                new StringSelectMenuBuilder()
+                    .setCustomId("entry_type")
+                    .setPlaceholder("Choose Free or Paid")
+                    .addOptions(
+                        { label: "Free", value: "free", description: "No entry fee" },
+                        { label: "Paid", value: "paid", description: "Enter the amount after this form" }
+                    )
+            )
+    );
+
+    return modal;
+}
 
 module.exports = {
     data: new SlashCommandBuilder()
         .setName("tournament-create")
-        .setDescription("Create a tournament announcement with free or paid entry")
-        .setDefaultMemberPermissions(PermissionsBitField.Flags.ManageGuild)
-        .addStringOption(option => option
-            .setName("entry-type")
-            .setDescription("Choose whether this tournament is free or paid")
-            .setRequired(true)
-            .addChoices(
-                { name: "Free", value: "free" },
-                { name: "Paid", value: "paid" }
-            ))
-        .addNumberOption(option => option
-            .setName("entry-fee")
-            .setDescription("Entry fee in whole Indian rupees; required for Paid")
-            .setMinValue(1)
-            .setMaxValue(100000)),
+        .setDescription("Create a free or paid tournament announcement")
+        .setDefaultMemberPermissions(PermissionsBitField.Flags.ManageGuild),
 
     async execute(interaction) {
         if (!interaction.guildId || !interaction.memberPermissions?.has(PermissionsBitField.Flags.ManageGuild)) {
@@ -32,38 +72,6 @@ module.exports = {
             });
         }
 
-        const entryType = interaction.options.getString("entry-type", true);
-        const entryFee = interaction.options.getNumber("entry-fee");
-        if (entryType === "paid" && (!Number.isInteger(entryFee) || entryFee <= 0)) {
-            return interaction.reply({ content: "For Paid entry, set a whole-rupee amount in the entry-fee option.", ephemeral: true });
-        }
-        if (entryType === "free" && entryFee != null) {
-            return interaction.reply({ content: "For Free entry, leave the entry-fee option empty.", ephemeral: true });
-        }
-
-        const modal = new ModalBuilder()
-            .setCustomId("tournament:create:" + entryType + ":" + (entryFee || 0))
-            .setTitle("Create a tournament");
-
-        const fields = [
-            ["name", "Tournament / room name", "Example: Friday Squad Cup", 80],
-            ["map", "Map", "Example: Bermuda", 60],
-            ["starts_at", "Date and time in IST", "YYYY-MM-DD HH:mm, e.g. 2026-12-05 19:30", 20],
-            ["capacity", "Player slots", "A number from 2 to 100", 3],
-            ["mode", "Mode", "Solo, Duo, Squad, or Custom", 20]
-        ];
-
-        for (const [id, label, placeholder, maxLength] of fields) {
-            const input = new TextInputBuilder()
-                .setCustomId(id)
-                .setLabel(label)
-                .setStyle(TextInputStyle.Short)
-                .setRequired(true)
-                .setMaxLength(maxLength)
-                .setPlaceholder(placeholder);
-            modal.addComponents(new ActionRowBuilder().addComponents(input));
-        }
-
-        return interaction.showModal(modal);
+        return interaction.showModal(createTournamentModal());
     }
 };
