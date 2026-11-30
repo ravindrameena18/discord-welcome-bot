@@ -7,6 +7,10 @@ const {
 } = require("discord.js");
 const config = require("../config/config.json");
 const Tournament = require("../models/Tournament");
+const {
+    roomCredentialsExpired,
+    expireTournamentRoomCredentials
+} = require("../services/roomCredentialExpiry");
 
 const PANEL_MARKER = "GYRO_ROOM_DETAILS_PANEL_V1";
 const BUTTON_ID = "room-details:my-room";
@@ -19,7 +23,7 @@ function buildRoomDetailsPanel() {
             .setDescription([
                 "Need your custom-room ID and password? Click the button below.",
                 "",
-                "Only you can see your room details. If staff has not sent them yet, the bot will show the tournament start time and ask you to wait."
+                "Only you can see your room details. They are available for 5 minutes after staff sends them. If they expire, the bot will show the tournament start time."
             ].join("\n"))
             .setFooter({ text: PANEL_MARKER })],
         components: [new ActionRowBuilder().addComponents(
@@ -85,12 +89,27 @@ async function handleRoomDetailsInteraction(interaction) {
     const approved = [];
     const pending = [];
     const withCredentials = [];
+    const expired = [];
+    const waiting = [];
     for (const tournament of tournaments) {
         const participant = tournament.participants.find(entry => entry.userId === interaction.user.id);
         if (participant?.status === "approved") {
             approved.push(tournament);
-            if (tournament.roomCredentials?.recipientIds?.includes(interaction.user.id)) {
-                withCredentials.push(tournament);
+            const credentials = tournament.roomCredentials;
+            if (credentials?.recipientIds?.includes(interaction.user.id)) {
+                if (roomCredentialsExpired(credentials)) {
+                    await expireTournamentRoomCredentials(tournament);
+                }
+                if (tournament.roomCredentials?.recipientIds?.includes(interaction.user.id) &&
+                    !roomCredentialsExpired(tournament.roomCredentials)) {
+                    withCredentials.push(tournament);
+                } else {
+                    expired.push(tournament);
+                }
+            } else if (tournament.roomCredentialsExpiredAt) {
+                expired.push(tournament);
+            } else {
+                waiting.push(tournament);
             }
         } else if (participant?.status === "pending") {
             pending.push(tournament);
@@ -114,18 +133,22 @@ async function handleRoomDetailsInteraction(interaction) {
         ));
 
     const statusLines = [];
-    for (const tournament of approved.filter(item => !item.roomCredentials?.recipientIds?.includes(interaction.user.id)).slice(0, 8)) {
+    for (const tournament of expired.slice(0, 8)) {
+        statusLines.push("⏰ **" + tournament.name + "** — the 5-minute room-details window has expired. Room ID and password are no longer available. Tournament starts " + startTime(tournament) + ".");
+    }
+    for (const tournament of waiting.slice(0, 8)) {
         statusLines.push("⏳ **" + tournament.name + "** — room ID and password are not available yet. Please wait. Starts " + startTime(tournament) + ".");
     }
     for (const tournament of pending.slice(0, 8)) {
         statusLines.push("⌛ **" + tournament.name + "** — your join request is waiting for staff approval. Starts " + startTime(tournament) + ".");
     }
 
-    const content = statusLines.length
-        ? statusLines.join("\n").slice(0, 1900)
-        : withCredentials.length
-            ? "Your approved tournament room details are below."
-            : "No room details are available yet.";
+    const contentParts = [];
+    if (withCredentials.length) contentParts.push("Your approved tournament room details are below.");
+    if (statusLines.length) contentParts.push(statusLines.join("\n"));
+    const content = contentParts.length
+        ? contentParts.join("\n\n").slice(0, 1900)
+        : "No room details are available yet.";
     await interaction.editReply({ content, embeds, allowedMentions: { parse: [] } });
     return true;
 }

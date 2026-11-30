@@ -33,7 +33,8 @@ const tournamentSchema = new mongoose.Schema({
     messageId: { type: String, default: null },
     createdBy: { type: String, required: true },
     participants: { type: [participantSchema], default: [] },
-    roomCredentials: { type: roomCredentialsSchema, default: null }
+    roomCredentials: { type: roomCredentialsSchema, default: null },
+    roomCredentialsExpiredAt: { type: Date, default: null }
 }, { timestamps: true });
 
 tournamentSchema.index({ guildId: 1, startsAt: 1, status: 1 });

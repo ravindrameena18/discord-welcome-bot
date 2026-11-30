@@ -60,7 +60,10 @@ module.exports = {
             sentAt: new Date(),
             sentBy: interaction.user.id
         };
+        tournament.roomCredentialsExpiredAt = null;
         await tournament.save();
+        const { scheduleRoomCredentialExpiry } = require("../services/roomCredentialExpiry");
+        scheduleRoomCredentialExpiry(tournament);
 
         let sent = 0;
         let failed = 0;

@@ -5,6 +5,19 @@ module.exports = {
     async execute(client) {
         console.log(`✅ ${client.user.tag} is online!`);
 
+        const {
+            expireExpiredRoomCredentials,
+            scheduleActiveRoomCredentialExpiries
+        } = require("../services/roomCredentialExpiry");
+        try {
+            const cleaned = await expireExpiredRoomCredentials();
+            if (cleaned) console.log(`Expired room credentials cleared for ${cleaned} tournament(s).`);
+            const scheduled = await scheduleActiveRoomCredentialExpiries();
+            if (scheduled) console.log(`Scheduled expiry for ${scheduled} active tournament room credential set(s).`);
+        } catch (error) {
+            console.error("ROOM CREDENTIAL EXPIRY SETUP FAILED:", error.message || error);
+        }
+
         const { ensureWalletPanel } = require("./walletInteractions");
         await ensureWalletPanel(client).catch(error => {
             console.error("WALLET PANEL SETUP FAILED:", error.message || error);
