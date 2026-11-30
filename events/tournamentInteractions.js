@@ -110,12 +110,15 @@ function staffAllowed(interaction) {
 }
 
 function parseIstDateTime(value) {
-    const match = /^(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2})$/.exec(value);
+    const input = String(value || "").trim();
+    const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})[\sT]+(\d{1,2}):(\d{1,2})$/i.exec(input);
+    const indian = /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})[\sT]+(\d{1,2}):(\d{1,2})$/i.exec(input);
+    const match = iso || indian;
     if (!match) return null;
 
-    const year = Number(match[1]);
+    const year = Number(iso ? match[1] : match[3]);
     const month = Number(match[2]);
-    const day = Number(match[3]);
+    const day = Number(iso ? match[3] : match[1]);
     const hour = Number(match[4]);
     const minute = Number(match[5]);
     if (year < 2020 || year > 2100 || month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59) return null;
@@ -141,7 +144,7 @@ function readTournamentDetails(interaction) {
 
     if (!name) return { error: "Tournament name is required." };
     if (!map || !modes[rawMode]) return { error: "Enter Map and Mode like this: Bermuda, Squad. Modes: Solo, Duo, Squad, or Custom." };
-    if (!startsAt) return { error: "Enter date/time as YYYY-MM-DD HH:mm using India Standard Time." };
+    if (!startsAt) return { error: "Use YYYY-MM-DD H:mm (e.g. 2026-12-05 9:30) or DD/MM/YYYY H:mm (e.g. 05/12/2026 21:30), in IST." };
     if (startsAt.getTime() <= Date.now()) return { error: "Tournament start time must be in the future." };
     if (!Number.isInteger(capacity) || capacity < 2 || capacity > 100) return { error: "Player slots must be a whole number from 2 to 100." };
     if (!/^\d+$/.test(entryFeeText) || !Number.isInteger(entryFee) || entryFee < 0 || entryFee > 100000) {
