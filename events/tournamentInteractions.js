@@ -18,21 +18,22 @@ function buildTournamentEmbed(tournament) {
     const timestamp = Math.floor(tournament.startsAt.getTime() / 1000);
     const seats = activeSeatCount(tournament);
     const status = tournament.status === "closed" ? "RSVP closed" : "RSVP open";
+    const entryText = tournament.entryType === "paid" ? "₹" + tournament.entryFee : "Free";
+    const description = tournament.entryType === "paid"
+        ? "Press **Join Now** to request a seat. Staff approval is required. The fee is displayed only; this bot does not collect or verify payments."
+        : "Press **Join Now** to request a free seat. Staff approval is required. Custom-room details are sent privately to approved players.";
 
     return new EmbedBuilder()
         .setColor(tournament.status === "closed" ? "Grey" : "Blue")
         .setTitle("🏆 " + tournament.name)
-        .setDescription(
-            "Press **Join Now** to request a free seat. Staff approval is required. " +
-            "Custom-room details are sent privately to approved players."
-        )
+        .setDescription(description)
         .addFields(
             { name: "Map", value: tournament.map, inline: true },
             { name: "Mode", value: tournament.mode, inline: true },
             { name: "Starts", value: "<t:" + timestamp + ":F> (entered in IST)", inline: false },
             { name: "Seats reserved", value: seats + " / " + tournament.capacity, inline: true },
             { name: "Registration", value: status, inline: true },
-            { name: "Entry", value: "Free RSVP", inline: true }
+            { name: "Entry", value: entryText, inline: true }
         )
         .setFooter({ text: "Tournament ID: " + tournament._id });
 }
@@ -58,9 +59,14 @@ function buildReviewEmbed(tournament, participant, status) {
     return new EmbedBuilder()
         .setColor(color)
         .setTitle("Tournament RSVP review")
-        .setDescription("A player requested a free seat. Approving selects them for the locked tournament roster.")
+        .setDescription(
+            tournament.entryType === "paid"
+                ? "A player requested entry. Check payment outside the bot before approving them for the roster."
+                : "A player requested a free seat. Approving selects them for the locked tournament roster."
+        )
         .addFields(
             { name: "Tournament", value: tournament.name, inline: true },
+            { name: "Entry", value: tournament.entryType === "paid" ? "₹" + tournament.entryFee : "Free", inline: true },
             { name: "Player", value: "<@" + participant.userId + ">", inline: true },
             { name: "Status", value: resolvedStatus }
         )
@@ -129,6 +135,8 @@ async function handleTournamentCreate(interaction) {
     const startsAt = parseIstDateTime(interaction.fields.getTextInputValue("starts_at").trim());
     const capacity = Number(interaction.fields.getTextInputValue("capacity").trim());
     const rawMode = interaction.fields.getTextInputValue("mode").trim().toLowerCase();
+    const [, , entryType, feeText] = interaction.customId.split(":");
+    const entryFee = Number(feeText);
     const modes = { solo: "Solo", duo: "Duo", squad: "Squad", custom: "Custom" };
 
     if (!name || !map) return interaction.editReply("Tournament name and map are required.");
@@ -136,6 +144,10 @@ async function handleTournamentCreate(interaction) {
     if (startsAt.getTime() <= Date.now()) return interaction.editReply("Tournament start time must be in the future.");
     if (!Number.isInteger(capacity) || capacity < 2 || capacity > 100) return interaction.editReply("Player slots must be a whole number from 2 to 100.");
     if (!modes[rawMode]) return interaction.editReply("Mode must be Solo, Duo, Squad, or Custom.");
+    if (!(["free", "paid"].includes(entryType)) || !Number.isInteger(entryFee) || entryFee < 0 ||
+        (entryType === "free" && entryFee !== 0) || (entryType === "paid" && entryFee === 0)) {
+        return interaction.editReply("Entry type or fee was invalid. Run /tournament-create again and choose Free or Paid with a valid fee.");
+    }
 
     const infoChannel = await interaction.client.channels.fetch(config.TOURNAMENT_INFO_CHANNEL_ID).catch(() => null);
     if (!infoChannel?.isTextBased()) return interaction.editReply("The tournament-info channel is unavailable or not text-based.");
@@ -146,6 +158,8 @@ async function handleTournamentCreate(interaction) {
         name,
         map,
         mode: modes[rawMode],
+        entryType,
+        entryFee,
         startsAt,
         capacity,
         status: "open",
@@ -255,7 +269,7 @@ async function handleTournamentJoin(interaction, tournamentId) {
         interaction.client,
         await Tournament.findOne({ _id: tournamentId, guildId: interaction.guildId })
     );
-    return interaction.editReply("Your free RSVP request was sent to staff. If approved, the custom-room details will be sent privately.");
+    return interaction.editReply("Your entry request was sent to staff. If approved, the custom-room details will be sent privately.");
 }
 
 async function handleTournamentReview(interaction, tournamentId, userId, decision) {
@@ -291,7 +305,7 @@ async function handleTournamentReview(interaction, tournamentId, userId, decisio
     try {
         const user = await interaction.client.users.fetch(userId);
         const notice = status === "approved"
-            ? "Your free RSVP for \"" + tournament.name + "\" was approved. Staff will send the custom-room details privately when they are ready. Tournament ID: " + tournament._id + "."
+            ? "Your entry request for \"" + tournament.name + "\" was approved. Staff will send the custom-room details privately when they are ready. Tournament ID: " + tournament._id + "."
             : "Your RSVP request for \"" + tournament.name + "\" was not approved. Tournament ID: " + tournament._id + ".";
         await user.send({ content: notice, allowedMentions: { parse: [] } });
     } catch {
@@ -309,7 +323,7 @@ async function handleTournamentReview(interaction, tournamentId, userId, decisio
 }
 
 async function handleTournamentInteraction(interaction) {
-    if (interaction.isModalSubmit() && interaction.customId === "tournament:create") {
+    if (interaction.isModalSubmit() && interaction.customId.startsWith("tournament:create:")) {
         await handleTournamentCreate(interaction);
         return true;
     }

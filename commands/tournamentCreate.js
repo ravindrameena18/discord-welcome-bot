@@ -4,8 +4,21 @@ const config = require("../config/config.json");
 module.exports = {
     data: new SlashCommandBuilder()
         .setName("tournament-create")
-        .setDescription("Create a free RSVP tournament announcement")
-        .setDefaultMemberPermissions(PermissionsBitField.Flags.ManageGuild),
+        .setDescription("Create a tournament announcement with free or paid entry")
+        .setDefaultMemberPermissions(PermissionsBitField.Flags.ManageGuild)
+        .addStringOption(option => option
+            .setName("entry-type")
+            .setDescription("Choose whether this tournament is free or paid")
+            .setRequired(true)
+            .addChoices(
+                { name: "Free", value: "free" },
+                { name: "Paid", value: "paid" }
+            ))
+        .addNumberOption(option => option
+            .setName("entry-fee")
+            .setDescription("Entry fee in whole Indian rupees; required for Paid")
+            .setMinValue(1)
+            .setMaxValue(100000)),
 
     async execute(interaction) {
         if (!interaction.guildId || !interaction.memberPermissions?.has(PermissionsBitField.Flags.ManageGuild)) {
@@ -19,8 +32,17 @@ module.exports = {
             });
         }
 
+        const entryType = interaction.options.getString("entry-type", true);
+        const entryFee = interaction.options.getNumber("entry-fee");
+        if (entryType === "paid" && (!Number.isInteger(entryFee) || entryFee <= 0)) {
+            return interaction.reply({ content: "For Paid entry, set a whole-rupee amount in the entry-fee option.", ephemeral: true });
+        }
+        if (entryType === "free" && entryFee != null) {
+            return interaction.reply({ content: "For Free entry, leave the entry-fee option empty.", ephemeral: true });
+        }
+
         const modal = new ModalBuilder()
-            .setCustomId("tournament:create")
+            .setCustomId("tournament:create:" + entryType + ":" + (entryFee || 0))
             .setTitle("Create a tournament");
 
         const fields = [

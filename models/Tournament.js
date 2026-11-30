@@ -23,6 +23,8 @@ const tournamentSchema = new mongoose.Schema({
     name: { type: String, required: true, trim: true },
     map: { type: String, required: true, trim: true },
     mode: { type: String, required: true },
+    entryType: { type: String, enum: ["free", "paid"], default: "free" },
+    entryFee: { type: Number, min: 0, default: 0 },
     startsAt: { type: Date, required: true, index: true },
     capacity: { type: Number, required: true, min: 2, max: 100 },
     status: { type: String, enum: ["open", "closed"], default: "open", index: true },
