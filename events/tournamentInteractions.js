@@ -181,40 +181,6 @@ function parseIstDateTime(value) {
     return new Date(wallClock.getTime() - 330 * 60 * 1000);
 }
 
-function readTournamentDetails(interaction) {
-    const lines = interaction.fields.getTextInputValue("details").trim().split(/\r?\n/).map(line => line.trim());
-    if (lines.length !== 5) return { error: "Enter five lines: name, map and mode, IST date/time, slots, and entry fee." };
-    const [name, mapMode, dateText, slotsText, entryFeeText] = lines;
-    if (name.length > 80 || mapMode.length > 100) return { error: "Use up to 80 characters for the name and 100 for map and mode." };
-    const separator = mapMode.lastIndexOf(",");
-    const map = separator > 0 ? mapMode.slice(0, separator).trim() : "";
-    const rawMode = separator > 0 ? mapMode.slice(separator + 1).trim().toLowerCase() : "";
-    const startsAt = parseIstDateTime(dateText);
-    const capacity = Number(slotsText);
-    const entryFee = Number(entryFeeText);
-    const modes = { solo: "Solo", duo: "Duo", squad: "Squad", custom: "Custom" };
-
-    if (!name) return { error: "Tournament name is required." };
-    if (!map || !modes[rawMode]) return { error: "Enter Map and Mode like this: Bermuda, Squad. Modes: Solo, Duo, Squad, or Custom." };
-    if (!startsAt) return { error: "Use YYYY-MM-DD H:mm (e.g. 2026-12-05 9:30) or DD/MM/YYYY H:mm (e.g. 05/12/2026 21:30), in IST." };
-    if (!Number.isInteger(capacity) || capacity < 2 || capacity > 100) return { error: "Player slots must be a whole number from 2 to 100." };
-    if (!/^\d+$/.test(entryFeeText) || !Number.isInteger(entryFee) || entryFee < 0 || entryFee > 100000) {
-        return { error: "Enter a whole-rupee entry amount from ₹0 to ₹100,000. Use 0 for a free tournament." };
-    }
-
-    return {
-        details: {
-            name,
-            map,
-            mode: modes[rawMode],
-            startsAt,
-            capacity
-        },
-        entryType: entryFee === 0 ? "free" : "paid",
-        entryFee
-    };
-}
-
 async function createTournamentAnnouncement(interaction, details, entryType, entryFee) {
     const infoChannel = await interaction.client.channels.fetch(config.TOURNAMENT_INFO_CHANNEL_ID).catch(() => null);
     if (!infoChannel?.isTextBased()) {
@@ -264,18 +230,23 @@ async function handleTournamentCreate(interaction) {
         return interaction.reply({ content: "Create tournaments from the admin commands channel as server staff.", flags: MessageFlags.Ephemeral });
     }
 
-    const parsed = readTournamentDetails(interaction);
-    if (parsed.error) return interaction.reply({ content: parsed.error, flags: MessageFlags.Ephemeral });
-
-    const prizes = {};
-    for (const [key, label] of Object.entries(labels)) {
-        const value = interaction.fields.getTextInputValue(key).trim();
-        if (!/^[0-9]{1,9}$/.test(value)) {
-            return interaction.reply({ flags: MessageFlags.Ephemeral, content: label + " must be a whole rupee amount." });
-        }
-        prizes[key] = Number(value);
+    const options = interaction.options;
+    if (!options.getString("name")) {
+        return interaction.reply({ content: "Reopen /tournament-create to load its new fields.", flags: MessageFlags.Ephemeral });
     }
-    return finishTournamentCreation(interaction, { ...parsed.details, prizes }, parsed.entryType, parsed.entryFee);
+    const name = options.getString("name", true).trim();
+    const map = options.getString("map", true).trim();
+    const startsAt = parseIstDateTime(options.getString("date", true).trim() + " " + options.getString("time", true).trim());
+    if (!name || !map || !startsAt) {
+        return interaction.reply({ content: "Enter a name, map, and valid IST date and time (e.g. 05/12/2026 and 19:30).", flags: MessageFlags.Ephemeral });
+    }
+    const prizes = {};
+    for (const key of Object.keys(labels)) {
+        prizes[key] = options.getInteger(key === "perKill" ? "per-kill" : key, true);
+    }
+    const fee = options.getInteger("entry-fee", true);
+    const details = { name, map, startsAt, prizes, mode: options.getString("mode", true), capacity: options.getInteger("slots", true) };
+    return finishTournamentCreation(interaction, details, fee ? "paid" : "free", fee);
 }
 async function handleTournamentJoin(interaction, tournamentId) {
     if (interaction.channelId !== config.TOURNAMENT_INFO_CHANNEL_ID) {
@@ -592,12 +563,8 @@ async function handleTournamentInteraction(interaction) {
         return true;
     }
     if (interaction.isModalSubmit()) {
-        if (interaction.customId === "tournament:create") {
+        if (["tournament:create", "tournament:create-with-prizes"].includes(interaction.customId)) {
             await interaction.reply({ content: "Open /tournament-create again to use the updated form.", flags: MessageFlags.Ephemeral });
-            return true;
-        }
-        if (interaction.customId === "tournament:create-with-prizes") {
-            await handleTournamentCreate(interaction);
             return true;
         }
         if (interaction.customId.startsWith("tournament:join-form:")) {
@@ -623,4 +590,4 @@ async function handleTournamentInteraction(interaction) {
     return false;
 }
 
-module.exports = { handleTournamentInteraction, refreshTournamentPost };
+module.exports = { handleTournamentCreate, handleTournamentInteraction, refreshTournamentPost };
