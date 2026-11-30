@@ -227,6 +227,7 @@ The `config/config.json` file contains Discord snowflake IDs for server roles an
 - `TOURNAMENT_STAFF_CHANNEL_ID`: Private channel for tournament creation, RSVP approvals, roster locking, and room delivery.
 - `TOURNAMENT_INFO_CHANNEL_ID`: Public channel where tournament announcements and Join Now buttons are posted.
 - `WALLET_CHANNEL_ID`: Channel where the bot posts the deposit, withdrawal, and balance panel.
+- `WALLET_ADMIN_CHANNEL_ID`: Channel where the server owner or an Administrator may run `/wallet-balance`.
 - `ESPORT_ROLE_ID`: Role granted after a staff-approved wallet deposit; the bot needs **Manage Roles**, and its highest role must be above this role.
 
 ### Tournament RSVP Commands
@@ -234,6 +235,8 @@ The `config/config.json` file contains Discord snowflake IDs for server roles an
 Use `/tournament-create` in the staff-control channel. Fill the tournament name, map and mode together (for example, `Bermuda, Squad`), date/time (`YYYY-MM-DD HH:mm` in IST), and player slots. Enter `0` for a free tournament or a whole-rupee amount from ₹1 to ₹100,000 for a paid tournament. Players press **Join Now** in the tournament-info channel. For a paid tournament, the bot checks and holds the fee from the player's available wallet balance before sending the RSVP to staff. Staff approval confirms the seat; rejection refunds the held fee.
 
 The bot posts a wallet panel in `WALLET_CHANNEL_ID` when it starts. Set `WALLET_UPI_ID` and `WALLET_QR_IMAGE_BASE64` in Render to show the deposit UPI ID and QR in the panel. The QR variable must contain Base64-encoded PNG bytes; keep the payment image in Render configuration rather than this public repository. Players submit a deposit amount, payer name, and screenshot; staff must verify the payment before approving and crediting funds. On approval, the bot grants `ESPORT_ROLE_ID` to the depositor; at startup it also syncs this role to current members with a previously approved deposit. Players submit a withdrawal amount, account name, and UPI ID; staff pay it manually and mark it complete, or reject it to return the held balance. The bot does not initiate UPI payments or payouts. After reviewing tournament requests, run `/tournament-close` with the tournament ID, then `/tournament-send-room` with the tournament ID, custom-room ID, and password. The bot sends those credentials only to approved players; `/my-room` returns them ephemerally to the same selected players.
+
+The server owner and Administrators can check a player's available balance with `/wallet-balance player:@member` in `WALLET_ADMIN_CHANNEL_ID`. The result is ephemeral and visible only to the person who ran the command. Pending deposits are excluded, and fees already held for tournament entries or withdrawals are deducted from the available balance.
 
 The bot needs permission to view and send messages in all configured tournament and wallet channels, read message history in the wallet channel to reuse its panel, upload attachments and embed links, and send direct messages to players. Staff commands and wallet reviews require the Discord **Manage Server** permission in the private staff-control channel. Tournament, wallet, and ledger records are stored in MongoDB; wallet changes use MongoDB transactions.
 
