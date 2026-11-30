@@ -21,24 +21,40 @@ const { withWalletTransaction, ensureWallet, debitWallet, creditWallet } = requi
 const MAX_AMOUNT = 100000;
 const MAX_PROOF_BYTES = 8 * 1024 * 1024;
 const PANEL_MARKER = "GYRO_WALLET_PANEL_V1";
+const QR_FILE_NAME = "wallet-payment-qr.png";
 const PROOF_EXTENSIONS = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
 
 function amountText(amount) {
     return "₹" + Number(amount).toLocaleString("en-IN");
 }
 
-function buildWalletPanel() {
+function walletQrBuffer() {
+    const encoded = String(process.env.WALLET_QR_IMAGE_BASE64 || "").replace(/\s/g, "");
+    if (!encoded) return null;
+
+    const buffer = Buffer.from(encoded, "base64");
+    const pngSignature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+    return buffer.length > pngSignature.length && buffer.subarray(0, pngSignature.length).equals(pngSignature)
+        ? buffer
+        : null;
+}
+
+function buildWalletPanel(qrImageUrl = null) {
+    const upiId = String(process.env.WALLET_UPI_ID || "").trim();
     const embed = new EmbedBuilder()
         .setColor("Gold")
         .setTitle("💰 Player Wallet")
         .setDescription([
             "Use the buttons below to manage your tournament wallet.",
             "",
-            "**Deposit:** Enter the amount and payer name, then upload a payment screenshot. Staff will verify the proof before adding funds. Ask staff for the current UPI details before paying.",
+            "**Deposit:** " + (qrImageUrl ? "Pay using the QR code below" : "Ask staff for the payment QR") +
+                (upiId ? " or UPI ID `" + upiId + "`" : "") +
+                ". Enter the amount and payer name, then upload the payment screenshot. Staff will verify the payment before adding funds.",
             "**Withdraw:** Enter the amount, name, and UPI ID. Staff will send the payout manually; rejected requests return to your wallet.",
             "**Tournament entry:** Paid tournament fees are reserved from your available balance when you request a seat. If staff rejects the request, the fee is refunded."
         ].join("\n"))
         .setFooter({ text: PANEL_MARKER });
+    if (qrImageUrl) embed.setImage(qrImageUrl);
 
     const row = new ActionRowBuilder().addComponents(
         new ButtonBuilder().setCustomId("wallet:deposit").setLabel("Deposit").setStyle(ButtonStyle.Success),
@@ -60,18 +76,22 @@ async function ensureWalletPanel(client) {
         return;
     }
 
-    const panel = buildWalletPanel();
     const recentMessages = await channel.messages.fetch({ limit: 50 }).catch(() => null);
     const existing = recentMessages?.find(message =>
         message.author.id === client.user.id && message.embeds.some(embed => embed.footer?.text === PANEL_MARKER)
     );
+    const qrBuffer = walletQrBuffer();
+    const existingQr = existing?.attachments.find(attachment => attachment.name === QR_FILE_NAME);
+    const qrImageUrl = existingQr?.url || (qrBuffer ? "attachment://" + QR_FILE_NAME : null);
+    const panel = buildWalletPanel(qrImageUrl);
+    const qrFile = qrBuffer && !existingQr ? new AttachmentBuilder(qrBuffer, { name: QR_FILE_NAME }) : null;
 
     if (existing) {
-        await existing.edit(panel);
+        await existing.edit({ ...panel, ...(qrFile ? { files: [qrFile] } : {}) });
         return;
     }
 
-    await channel.send(panel);
+    await channel.send({ ...panel, ...(qrFile ? { files: [qrFile] } : {}) });
 }
 
 function buildDepositModal() {
