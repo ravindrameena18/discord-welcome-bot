@@ -32,7 +32,7 @@ function createTournamentModal() {
             .setTextInputComponent(textField("map_mode", "Bermuda, Squad", 100)),
         new LabelBuilder()
             .setLabel("Date and time in IST")
-            .setDescription("IST; 24-hour time. Examples: 2026-12-05 9:30 or 05/12/2026 21:30.")
+            .setDescription("IST; 24-hour time. Enter today's time to start now, or set a future time. RSVPs stay open until staff closes them.")
             .setTextInputComponent(textField("starts_at", "2026-12-05 9:30", 40)),
         new LabelBuilder()
             .setLabel("Player slots")

@@ -23,12 +23,13 @@ function activeSeatCount(tournament) {
 
 function buildTournamentEmbed(tournament) {
     const timestamp = Math.floor(tournament.startsAt.getTime() / 1000);
+    const startsAtField = tournament.startsAt.getTime() <= Date.now() ? "Started" : "Starts";
     const seats = activeSeatCount(tournament);
     const status = tournament.status === "closed" ? "RSVP closed" : "RSVP open";
     const entryText = tournament.entryType === "paid" ? "₹" + tournament.entryFee : "Free";
     const description = tournament.entryType === "paid"
-        ? "Press **Join Now** to reserve a seat. The entry fee is held from your wallet balance and refunded if staff rejects your request. Staff approval is required."
-        : "Press **Join Now** to request a free seat. Staff approval is required. Custom-room details are sent privately to approved players.";
+        ? "Press **Join Now** to reserve a seat. The entry fee is held from your wallet balance and refunded if staff rejects your request. Staff approval is required; RSVPs stay open until staff closes them."
+        : "Press **Join Now** to request a free seat. Staff approval is required. RSVPs stay open until staff closes them; custom-room details are sent privately to approved players.";
 
     return new EmbedBuilder()
         .setColor(tournament.status === "closed" ? "Grey" : "Blue")
@@ -37,7 +38,7 @@ function buildTournamentEmbed(tournament) {
         .addFields(
             { name: "Map", value: tournament.map, inline: true },
             { name: "Mode", value: tournament.mode, inline: true },
-            { name: "Starts", value: "<t:" + timestamp + ":F> (entered in IST)", inline: false },
+            { name: startsAtField, value: "<t:" + timestamp + ":F> (entered in IST)", inline: false },
             { name: "Seats reserved", value: seats + " / " + tournament.capacity, inline: true },
             { name: "Registration", value: status, inline: true },
             { name: "Entry", value: entryText, inline: true }
@@ -46,9 +47,8 @@ function buildTournamentEmbed(tournament) {
 }
 
 function buildJoinComponents(tournament) {
-    const started = tournament.startsAt.getTime() <= Date.now();
     const full = activeSeatCount(tournament) >= tournament.capacity;
-    const disabled = tournament.status !== "open" || full || started;
+    const disabled = tournament.status !== "open" || full;
 
     return [new ActionRowBuilder().addComponents(
         new ButtonBuilder()
@@ -155,7 +155,6 @@ function readTournamentDetails(interaction) {
     if (!name) return { error: "Tournament name is required." };
     if (!map || !modes[rawMode]) return { error: "Enter Map and Mode like this: Bermuda, Squad. Modes: Solo, Duo, Squad, or Custom." };
     if (!startsAt) return { error: "Use YYYY-MM-DD H:mm (e.g. 2026-12-05 9:30) or DD/MM/YYYY H:mm (e.g. 05/12/2026 21:30), in IST." };
-    if (startsAt.getTime() <= Date.now()) return { error: "Tournament start time must be in the future." };
     if (!Number.isInteger(capacity) || capacity < 2 || capacity > 100) return { error: "Player slots must be a whole number from 2 to 100." };
     if (!/^\d+$/.test(entryFeeText) || !Number.isInteger(entryFee) || entryFee < 0 || entryFee > 100000) {
         return { error: "Enter a whole-rupee entry amount from ₹0 to ₹100,000. Use 0 for a free tournament." };
@@ -238,7 +237,7 @@ async function handleTournamentJoin(interaction, tournamentId) {
     if (!tournament || tournament.messageId !== interaction.message.id) {
         return interaction.editReply("This tournament announcement could not be found.");
     }
-    if (tournament.status !== "open" || tournament.startsAt.getTime() <= Date.now()) {
+    if (tournament.status !== "open") {
         await refreshTournamentPost(interaction.client, tournament);
         return interaction.editReply("RSVPs for this tournament are closed.");
     }
@@ -255,7 +254,6 @@ async function handleTournamentJoin(interaction, tournamentId) {
         _id: tournamentId,
         guildId: interaction.guildId,
         status: "open",
-        startsAt: { $gt: now },
         participants: { $not: { $elemMatch: { userId, status: { $in: ["pending", "approved"] } } } },
         $expr: {
             $lt: [
@@ -321,7 +319,7 @@ async function handleTournamentJoin(interaction, tournamentId) {
         const latest = await Tournament.findOne({ _id: tournamentId, guildId: interaction.guildId });
         const existing = latest?.participants.find(entry => entry.userId === userId && ["pending", "approved"].includes(entry.status));
         if (existing) return interaction.editReply("Your RSVP request is already " + existing.status + ".");
-        if (!latest || latest.status !== "open" || latest.startsAt.getTime() <= Date.now()) {
+        if (!latest || latest.status !== "open") {
             await refreshTournamentPost(interaction.client, latest);
             return interaction.editReply("RSVPs for this tournament are closed.");
         }

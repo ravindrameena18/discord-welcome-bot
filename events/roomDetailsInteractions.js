@@ -68,6 +68,10 @@ function startTime(tournament) {
     return "<t:" + Math.floor(tournament.startsAt.getTime() / 1000) + ":F>";
 }
 
+function startStatus(tournament) {
+    return (tournament.startsAt.getTime() <= Date.now() ? "Tournament started " : "Tournament starts ") + startTime(tournament) + ".";
+}
+
 function codeValue(value) {
     return "`" + String(value || "").replaceAll("`", "ˋ") + "`";
 }
@@ -134,13 +138,13 @@ async function handleRoomDetailsInteraction(interaction) {
 
     const statusLines = [];
     for (const tournament of expired.slice(0, 8)) {
-        statusLines.push("⏰ **" + tournament.name + "** — the 5-minute room-details window has expired. Room ID and password are no longer available. Tournament starts " + startTime(tournament) + ".");
+        statusLines.push("⏰ **" + tournament.name + "** — the 5-minute room-details window has expired. Room ID and password are no longer available. " + startStatus(tournament));
     }
     for (const tournament of waiting.slice(0, 8)) {
-        statusLines.push("⏳ **" + tournament.name + "** — room ID and password are not available yet. Please wait. Starts " + startTime(tournament) + ".");
+        statusLines.push("⏳ **" + tournament.name + "** — room ID and password are not available yet. Please wait. " + startStatus(tournament));
     }
     for (const tournament of pending.slice(0, 8)) {
-        statusLines.push("⌛ **" + tournament.name + "** — your join request is waiting for staff approval. Starts " + startTime(tournament) + ".");
+        statusLines.push("⌛ **" + tournament.name + "** — your join request is waiting for staff approval. " + startStatus(tournament));
     }
 
     const contentParts = [];

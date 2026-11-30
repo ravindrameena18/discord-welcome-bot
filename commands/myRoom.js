@@ -11,13 +11,15 @@ function startTime(tournament) {
 }
 
 function statusEmbed(title, description, tournament, color = "Orange") {
+    const startsAt = new Date(tournament.startsAt);
+    const started = startsAt.getTime() <= Date.now();
     return new EmbedBuilder()
         .setColor(color)
         .setTitle(title)
         .setDescription(description)
         .addFields(
             { name: "Tournament", value: tournament.name },
-            { name: "Starts", value: startTime(tournament) }
+            { name: started ? "Started" : "Starts", value: startTime(tournament) }
         );
 }
 
@@ -81,7 +83,7 @@ module.exports = {
                         { name: "Map / mode", value: tournament.map + " · " + tournament.mode, inline: true },
                         { name: "Room ID", value: "`" + credentials.roomId.replaceAll("`", "ˋ") + "`", inline: true },
                         { name: "Room password", value: "`" + credentials.password.replaceAll("`", "ˋ") + "`", inline: true },
-                        { name: "Starts", value: startTime(tournament) }
+                        { name: new Date(tournament.startsAt).getTime() <= Date.now() ? "Started" : "Starts", value: startTime(tournament) }
                     )],
                 allowedMentions: { parse: [] }
             });
