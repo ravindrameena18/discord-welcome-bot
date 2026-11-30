@@ -3,7 +3,6 @@ const {
     ModalBuilder,
     PermissionsBitField,
     SlashCommandBuilder,
-    StringSelectMenuBuilder,
     TextInputBuilder,
     TextInputStyle
 } = require("discord.js");
@@ -38,17 +37,9 @@ function createTournamentModal() {
             .setLabel("Player slots")
             .setTextInputComponent(textField("capacity", "A number from 2 to 100", 3)),
         new LabelBuilder()
-            .setLabel("Entry type")
-            .setDescription("Free posts directly. Paid will ask for the fee after you submit.")
-            .setStringSelectMenuComponent(
-                new StringSelectMenuBuilder()
-                    .setCustomId("entry_type")
-                    .setPlaceholder("Choose Free or Paid")
-                    .addOptions(
-                        { label: "Free", value: "free", description: "No entry fee" },
-                        { label: "Paid", value: "paid", description: "Enter the amount after this form" }
-                    )
-            )
+            .setLabel("Entry amount in rupees (0 = Free)")
+            .setDescription("Enter 0 for free, or the whole rupee amount to charge.")
+            .setTextInputComponent(textField("entry_fee", "0 for free; e.g. 5 or 10", 6))
     );
 
     return modal;

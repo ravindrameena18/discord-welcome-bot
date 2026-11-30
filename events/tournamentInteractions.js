@@ -3,18 +3,12 @@ const {
     ButtonBuilder,
     ButtonStyle,
     EmbedBuilder,
-    LabelBuilder,
-    ModalBuilder,
     MessageFlags,
-    PermissionsBitField,
-    TextInputBuilder,
-    TextInputStyle
+    PermissionsBitField
 } = require("discord.js");
 const { randomUUID } = require("node:crypto");
 const config = require("../config/config.json");
 const Tournament = require("../models/Tournament");
-const pendingPaidDrafts = new Map();
-const PAID_DRAFT_TTL_MS = 15 * 60 * 1000;
 
 function activeSeatCount(tournament) {
     return tournament.participants.filter(participant => ["pending", "approved"].includes(participant.status)).length;
@@ -138,7 +132,8 @@ function readTournamentDetails(interaction) {
     const rawMode = separator > 0 ? mapMode.slice(separator + 1).trim().toLowerCase() : "";
     const startsAt = parseIstDateTime(interaction.fields.getTextInputValue("starts_at").trim());
     const capacity = Number(interaction.fields.getTextInputValue("capacity").trim());
-    const entryType = interaction.fields.getStringSelectValues("entry_type")[0];
+    const entryFeeText = interaction.fields.getTextInputValue("entry_fee").trim();
+    const entryFee = Number(entryFeeText);
     const modes = { solo: "Solo", duo: "Duo", squad: "Squad", custom: "Custom" };
 
     if (!name) return { error: "Tournament name is required." };
@@ -146,7 +141,9 @@ function readTournamentDetails(interaction) {
     if (!startsAt) return { error: "Enter date/time as YYYY-MM-DD HH:mm using India Standard Time." };
     if (startsAt.getTime() <= Date.now()) return { error: "Tournament start time must be in the future." };
     if (!Number.isInteger(capacity) || capacity < 2 || capacity > 100) return { error: "Player slots must be a whole number from 2 to 100." };
-    if (!["free", "paid"].includes(entryType)) return { error: "Choose Free or Paid for the entry type." };
+    if (!/^\d+$/.test(entryFeeText) || !Number.isInteger(entryFee) || entryFee < 0 || entryFee > 100000) {
+        return { error: "Enter a whole-rupee entry amount from ₹0 to ₹100,000. Use 0 for a free tournament." };
+    }
 
     return {
         details: {
@@ -156,63 +153,9 @@ function readTournamentDetails(interaction) {
             startsAt,
             capacity
         },
-        entryType
+        entryType: entryFee === 0 ? "free" : "paid",
+        entryFee
     };
-}
-
-function buildPaidFeeModal(draftId) {
-    const feeInput = new TextInputBuilder()
-        .setCustomId("entry_fee")
-        .setStyle(TextInputStyle.Short)
-        .setRequired(true)
-        .setMaxLength(6)
-        .setPlaceholder("For example: 100");
-
-    return new ModalBuilder()
-        .setCustomId("tournament:paid-fee-submit:" + draftId)
-        .setTitle("Set tournament entry fee")
-        .setLabelComponents(new LabelBuilder()
-            .setLabel("Entry fee in rupees")
-            .setDescription("Enter a whole amount from ₹1 to ₹100,000.")
-            .setTextInputComponent(feeInput));
-}
-
-function paidFeeButton(draftId) {
-    return new ActionRowBuilder().addComponents(
-        new ButtonBuilder()
-            .setCustomId("tournament:paid-fee-open:" + draftId)
-            .setLabel("Enter entry fee")
-            .setStyle(ButtonStyle.Primary)
-    );
-}
-
-function savePaidDraft(interaction, details) {
-    const draftId = randomUUID();
-    const draft = {
-        ownerId: interaction.user.id,
-        guildId: interaction.guildId,
-        channelId: interaction.channelId,
-        details,
-        processing: false,
-        expiresAt: Date.now() + PAID_DRAFT_TTL_MS
-    };
-    pendingPaidDrafts.set(draftId, draft);
-
-    const expiryTimer = setTimeout(() => pendingPaidDrafts.delete(draftId), PAID_DRAFT_TTL_MS);
-    expiryTimer.unref?.();
-    return draftId;
-}
-
-function getPaidDraft(interaction, draftId) {
-    const draft = pendingPaidDrafts.get(draftId);
-    if (!draft || draft.expiresAt <= Date.now()) {
-        pendingPaidDrafts.delete(draftId);
-        return null;
-    }
-    if (draft.ownerId !== interaction.user.id || draft.guildId !== interaction.guildId || draft.channelId !== interaction.channelId) {
-        return null;
-    }
-    return draft;
 }
 
 async function createTournamentAnnouncement(interaction, details, entryType, entryFee) {
@@ -267,61 +210,7 @@ async function handleTournamentCreate(interaction) {
     const parsed = readTournamentDetails(interaction);
     if (parsed.error) return interaction.reply({ content: parsed.error, flags: MessageFlags.Ephemeral });
 
-    if (parsed.entryType === "free") {
-        return finishTournamentCreation(interaction, parsed.details, "free", 0);
-    }
-
-    const draftId = savePaidDraft(interaction, parsed.details);
-    return interaction.reply({
-        content: "Paid entry selected. Enter the fee to post this tournament.",
-        components: [paidFeeButton(draftId)],
-        flags: MessageFlags.Ephemeral
-    });
-}
-
-async function handlePaidFeeOpen(interaction, draftId) {
-    if (!staffAllowed(interaction)) {
-        return interaction.reply({ content: "Only server staff can set a tournament entry fee.", flags: MessageFlags.Ephemeral });
-    }
-    if (!getPaidDraft(interaction, draftId)) {
-        return interaction.reply({ content: "This paid tournament form expired. Run /tournament-create again.", flags: MessageFlags.Ephemeral });
-    }
-    return interaction.showModal(buildPaidFeeModal(draftId));
-}
-
-async function handlePaidFeeSubmit(interaction, draftId) {
-    if (!staffAllowed(interaction)) {
-        return interaction.reply({ content: "Only server staff can set a tournament entry fee.", flags: MessageFlags.Ephemeral });
-    }
-
-    const draft = getPaidDraft(interaction, draftId);
-    if (!draft) {
-        return interaction.reply({ content: "This paid tournament form expired. Run /tournament-create again.", flags: MessageFlags.Ephemeral });
-    }
-    if (draft.processing) {
-        return interaction.reply({ content: "This tournament is already being posted.", flags: MessageFlags.Ephemeral });
-    }
-
-    const feeText = interaction.fields.getTextInputValue("entry_fee").trim();
-    const entryFee = Number(feeText);
-    if (!/^\d+$/.test(feeText) || !Number.isInteger(entryFee) || entryFee < 1 || entryFee > 100000) {
-        return interaction.reply({
-            content: "Enter a whole-rupee fee from ₹1 to ₹100,000.",
-            components: [paidFeeButton(draftId)],
-            flags: MessageFlags.Ephemeral
-        });
-    }
-
-    draft.processing = true;
-    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-    const result = await createTournamentAnnouncement(interaction, draft.details, "paid", entryFee);
-    if (result.error) {
-        draft.processing = false;
-        return interaction.editReply({ content: result.error, components: [paidFeeButton(draftId)] });
-    }
-
-    pendingPaidDrafts.delete(draftId);
-    return interaction.editReply("Tournament posted in <#" + config.TOURNAMENT_INFO_CHANNEL_ID + ">. Tournament ID: " + result.tournamentId);
+    return finishTournamentCreation(interaction, parsed.details, parsed.entryType, parsed.entryFee);
 }
 async function handleTournamentJoin(interaction, tournamentId) {
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
@@ -464,10 +353,6 @@ async function handleTournamentInteraction(interaction) {
             await handleTournamentCreate(interaction);
             return true;
         }
-        if (interaction.customId.startsWith("tournament:paid-fee-submit:")) {
-            await handlePaidFeeSubmit(interaction, interaction.customId.slice("tournament:paid-fee-submit:".length));
-            return true;
-        }
     }
 
     if (!interaction.isButton() || !interaction.customId.startsWith("tournament:")) return false;
@@ -481,11 +366,6 @@ async function handleTournamentInteraction(interaction) {
         await handleTournamentReview(interaction, parts[2], parts[3], parts[4]);
         return true;
     }
-    if (parts[1] === "paid-fee-open" && parts.length === 3) {
-        await handlePaidFeeOpen(interaction, parts[2]);
-        return true;
-    }
-
     return false;
 }
 
