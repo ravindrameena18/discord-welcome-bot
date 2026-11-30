@@ -27,8 +27,9 @@ module.exports = {
         if (!interaction.guildId || !interaction.memberPermissions?.has(PermissionsBitField.Flags.ManageGuild)) {
             return interaction.reply({ content: "Only server staff can send tournament room details.", ephemeral: true });
         }
-        if (interaction.channelId !== config.TOURNAMENT_STAFF_CHANNEL_ID) {
-            return interaction.reply({ content: "Use this command in the staff tournament-control channel.", ephemeral: true });
+        const allowedChannels = [config.TOURNAMENT_STAFF_CHANNEL_ID, config.WALLET_ADMIN_CHANNEL_ID].filter(Boolean);
+        if (!allowedChannels.includes(interaction.channelId)) {
+            return interaction.reply({ content: "Use this command in the staff-control or admin commands channel.", ephemeral: true });
         }
 
         await interaction.deferReply({ ephemeral: true });
