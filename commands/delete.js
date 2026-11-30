@@ -38,7 +38,9 @@ function uniqueMessageRefs(tournaments) {
     };
 
     for (const tournament of tournaments) {
-        add(tournament.channelId, tournament.messageId);
+        if (tournament.channelId !== String(config.TOURNAMENT_INFO_CHANNEL_ID || "").trim()) {
+            add(tournament.channelId, tournament.messageId);
+        }
         for (const participant of tournament.participants || []) {
             add(config.TOURNAMENT_STAFF_CHANNEL_ID, participant.reviewMessageId);
         }
@@ -129,7 +131,7 @@ async function deleteTournamentMessages(client, refs) {
 module.exports = {
     data: new SlashCommandBuilder()
         .setName("delete")
-        .setDescription("Clear this server's tournament data and old tournament posts")
+        .setDescription("Clear this server's tournament data and staff review posts")
         .setDefaultMemberPermissions(PermissionsBitField.Flags.Administrator),
 
     async execute(interaction) {
@@ -155,7 +157,7 @@ module.exports = {
         );
 
         return interaction.reply({
-            content: "⚠️ Confirm tournament reset? This removes all tournament/player RSVP and room details, tournament announcements and review posts, and tournament-entry ledger rows. Any pending tournament-entry fee holds are returned to players. Wallet balances and all deposit/withdrawal records stay intact. Room details already delivered in DMs cannot be recalled.",
+            content: "⚠️ Confirm tournament reset? This removes tournament/player RSVP and room data, staff review posts, and tournament-entry ledger rows. Announcement boxes in <#" + config.TOURNAMENT_INFO_CHANNEL_ID + "> will remain visible, but their old Join Now buttons will no longer find a tournament after the records are reset. Pending tournament-entry fee holds are returned. Wallet balances and deposit/withdrawal records stay intact. Room details already delivered in DMs cannot be recalled.",
             components: [row],
             flags: MessageFlags.Ephemeral,
             allowedMentions: { parse: [] }
@@ -207,7 +209,8 @@ module.exports = {
                 "Tournament records deleted: " + result.tournamentsDeleted,
                 "Tournament-entry ledger rows deleted: " + result.tournamentLedgerDeleted,
                 "Pending entry fees returned: " + result.refundedCount + " (" + formatRupees(result.refundedAmount) + ").",
-                "Tournament announcement/review posts deleted: " + messages.deleted + "; not found: " + messages.notFound + "; could not delete: " + messages.failed + ".",
+                "Staff review posts deleted: " + messages.deleted + "; not found: " + messages.notFound + "; could not delete: " + messages.failed + ".",
+                "Tournament announcements in <#" + config.TOURNAMENT_INFO_CHANNEL_ID + "> were kept. Create a fresh tournament post for new registrations.",
                 "Wallet balances and deposit/withdrawal records were preserved. Already delivered room-detail DMs remain in players' inboxes."
             ].join("\n"),
             components: []
