@@ -110,7 +110,7 @@ async function ensureWalletChannelPanel(client, channelId) {
     await channel.send(panel);
 }
 
-function buildDepositModal(firstDeposit) {
+function buildDepositModal(includeReferral) {
     const modal = new ModalBuilder()
         .setCustomId("wallet:deposit:submit")
         .setTitle("Request a wallet deposit")
@@ -141,7 +141,8 @@ function buildDepositModal(firstDeposit) {
                     .setMaxValues(1)
                     .setRequired(true))
         );
-    if (firstDeposit) modal.addLabelComponents(new LabelBuilder().setLabel("Referral code (optional)")
+    if (includeReferral) modal.addLabelComponents(new LabelBuilder().setLabel("Referral code (optional)")
+        .setDescription("For your first approved deposit only. Otherwise, leave blank.")
         .setTextInputComponent(new TextInputBuilder().setCustomId("referral_code").setPlaceholder("Example: A7K2").setStyle(TextInputStyle.Short).setRequired(false).setMaxLength(16)));
     return modal;
 }
@@ -595,8 +596,7 @@ async function handleWalletInteraction(interaction) {
     if (interaction.isButton()) {
         if (interaction.customId === "wallet:deposit:proof") {
             if (!isWalletChannel(interaction.channelId)) return false;
-            const approved = await WalletTransaction.exists({guildId:interaction.guildId,userId:interaction.user.id,kind:"deposit",status:"approved"});
-            await interaction.showModal(buildDepositModal(interaction.channelId === config.REFERRAL_WALLET_CHANNEL_ID && !approved));
+            await interaction.showModal(buildDepositModal(interaction.channelId === config.REFERRAL_WALLET_CHANNEL_ID));
             return true;
         }
         if (/^wallet:history(?::\d+)?$/.test(interaction.customId)) {
