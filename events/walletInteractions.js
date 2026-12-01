@@ -41,22 +41,27 @@ function walletQrBuffer() {
         : null;
 }
 
-function buildWalletPanel(qrImageUrl = null) {
-    const upiId = String(process.env.WALLET_UPI_ID || "").trim();
-    const embed = new EmbedBuilder()
-        .setColor("Gold")
-        .setTitle("💰 Player Wallet")
+function depositInstructions() {
+    const qr = walletQrBuffer();
+    const upi = String(process.env.WALLET_UPI_ID || "").trim();
+    const embed = new EmbedBuilder().setColor("Gold").setTitle("📲 UPI wallet deposit")
         .setDescription([
-            "Use the buttons below to manage your tournament wallet.",
-            "",
-            "**Deposit (minimum ₹10):** " + (qrImageUrl ? "Pay using the QR code below" : "Ask staff for the payment QR") +
-                (upiId ? " or UPI ID `" + upiId + "`" : "") +
-                ". Enter the amount and payer name, then upload the payment screenshot. Staff will verify the payment before adding funds.",
-            "**Withdraw (minimum ₹15):** Enter the amount, name, and UPI ID. Staff will send the payout manually; rejected requests return to your wallet.",
-            "**Tournament entry:** Paid tournament fees are reserved from your available balance when you request a seat. If staff rejects the request, the fee is refunded."
-        ].join("\n"))
+            "Minimum deposit: **" + amountText(MIN_DEPOSIT) + "**",
+            qr ? "Scan the QR code to pay." : "",
+            upi ? "UPI ID: `" + upi + "`" : "",
+            qr || upi ? "After paying, submit your screenshot below. Staff will verify the payment and credit your wallet." : "Ask staff for the payment details before making a deposit."
+        ].filter(Boolean).join("\n"));
+    if (qr) embed.setImage("attachment://" + QR_FILE_NAME);
+    const button = new ButtonBuilder().setCustomId("wallet:deposit:proof")
+        .setLabel("Submit payment screenshot").setStyle(ButtonStyle.Primary);
+    return { flags: MessageFlags.Ephemeral, embeds: [embed], components: [new ActionRowBuilder().addComponents(button)],
+        files: qr ? [new AttachmentBuilder(qr, {name: QR_FILE_NAME})] : [] };
+}
+
+function buildWalletPanel() {
+    const embed = new EmbedBuilder().setColor("Gold").setTitle("💰 GYRO Esports Wallet")
+        .setDescription("Minimum deposit **" + amountText(MIN_DEPOSIT) + "** · Minimum withdrawal **" + amountText(MIN_WITHDRAWAL) + "**")
         .setFooter({ text: PANEL_MARKER });
-    if (qrImageUrl) embed.setImage(qrImageUrl);
 
     const row = new ActionRowBuilder().addComponents(
         new ButtonBuilder().setCustomId("wallet:deposit").setLabel("Deposit").setStyle(ButtonStyle.Success),
@@ -83,18 +88,12 @@ async function ensureWalletPanel(client) {
     const existing = recentMessages?.find(message =>
         message.author.id === client.user.id && message.embeds.some(embed => embed.footer?.text === PANEL_MARKER)
     );
-    const qrBuffer = walletQrBuffer();
-    const existingQr = existing?.attachments.find(attachment => attachment.name === QR_FILE_NAME);
-    const qrImageUrl = existingQr?.url || (qrBuffer ? "attachment://" + QR_FILE_NAME : null);
-    const panel = buildWalletPanel(qrImageUrl);
-    const qrFile = qrBuffer && !existingQr ? new AttachmentBuilder(qrBuffer, { name: QR_FILE_NAME }) : null;
-
+    const panel = buildWalletPanel();
     if (existing) {
-        await existing.edit({ ...panel, ...(qrFile ? { files: [qrFile] } : {}) });
+        await existing.edit({ ...panel, attachments: [] });
         return;
     }
-
-    await channel.send({ ...panel, ...(qrFile ? { files: [qrFile] } : {}) });
+    await channel.send(panel);
 }
 
 function buildDepositModal() {
@@ -561,6 +560,11 @@ async function handleWalletReview(interaction, parts) {
 
 async function handleWalletInteraction(interaction) {
     if (interaction.isButton()) {
+        if (interaction.customId === "wallet:deposit:proof") {
+            if (interaction.channelId !== config.WALLET_CHANNEL_ID) return false;
+            await interaction.showModal(buildDepositModal());
+            return true;
+        }
         if (/^wallet:history(?::\d+)?$/.test(interaction.customId)) {
             if (interaction.channelId !== config.WALLET_CHANNEL_ID) return false;
             await require("../services/walletHistory")(interaction);
@@ -573,7 +577,7 @@ async function handleWalletInteraction(interaction) {
             }
 
             if (interaction.customId === "wallet:deposit") {
-                await interaction.showModal(buildDepositModal());
+                await interaction.reply(depositInstructions());
                 return true;
             }
             if (interaction.customId === "wallet:withdraw") {
