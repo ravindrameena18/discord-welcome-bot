@@ -59,8 +59,13 @@ function depositInstructions() {
 }
 
 function buildWalletPanel() {
-    const embed = new EmbedBuilder().setColor("Gold").setTitle("💰 GYRO Esports Wallet")
-        .setDescription("Minimum deposit **" + amountText(MIN_DEPOSIT) + "** · Minimum withdrawal **" + amountText(MIN_WITHDRAWAL) + "**")
+    const embed = new EmbedBuilder().setColor("Gold").setTitle("🎮 GYRO Esports Wallet")
+        .setDescription([
+            "Agla match khelna hai? 🏆 <#" + config.TOURNAMENT_INFO_CHANNEL_ID + "> me apna tournament choose karo aur entry fee dekh lo.",
+            "",
+            "💰 **My Balance** pe tap karke dekho wallet me kitne paise hain. Entry ke liye aur chahiye toh **Deposit** se add kar lo.",
+            "📜 Kis match me kitne lage aur kitne jeete, sab **My History** me mil jayega."
+        ].join("\n"))
         .setFooter({ text: PANEL_MARKER });
 
     const row = new ActionRowBuilder().addComponents(
