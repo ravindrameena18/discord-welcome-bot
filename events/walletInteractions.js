@@ -72,13 +72,27 @@ function buildWalletPanel() {
     return { embeds: [embed], components: [row], allowedMentions: { parse: [] } };
 }
 
+function isWalletChannel(channelId) {
+    return Boolean(channelId) &&
+        [config.WALLET_CHANNEL_ID, config.REFERRAL_WALLET_CHANNEL_ID].includes(channelId);
+}
+
 async function ensureWalletPanel(client) {
+    const channelIds = [...new Set([config.WALLET_CHANNEL_ID, config.REFERRAL_WALLET_CHANNEL_ID].filter(Boolean))];
+    for (const channelId of channelIds) {
+        await ensureWalletChannelPanel(client, channelId).catch(error => {
+            console.error("WALLET PANEL SETUP FAILED for " + channelId + ":", error.message || error);
+        });
+    }
+}
+
+async function ensureWalletChannelPanel(client, channelId) {
     if (!config.WALLET_CHANNEL_ID) {
         console.warn("WALLET_CHANNEL_ID is missing; wallet panel was not posted.");
         return;
     }
 
-    const channel = await client.channels.fetch(config.WALLET_CHANNEL_ID).catch(() => null);
+    const channel = await client.channels.fetch(channelId).catch(() => null);
     if (!channel?.isTextBased() || !channel.messages?.fetch) {
         console.warn("Wallet channel is unavailable or is not a text channel.");
         return;
@@ -174,7 +188,7 @@ function parseAmount(value, minimum) {
 }
 
 function isWalletPanelInteraction(interaction) {
-    return interaction.channelId === config.WALLET_CHANNEL_ID &&
+    return isWalletChannel(interaction.channelId) &&
         interaction.message?.embeds?.some(embed => embed.footer?.text === PANEL_MARKER);
 }
 
@@ -329,7 +343,7 @@ async function postStaffReview(client, transaction, proofAttachment = null) {
 
 async function handleDepositSubmit(interaction) {
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-    if (interaction.channelId !== config.WALLET_CHANNEL_ID || !interaction.guildId) {
+    if (!isWalletChannel(interaction.channelId) || !interaction.guildId) {
         return interaction.editReply("Please submit wallet requests from the configured deposit channel.");
     }
 
@@ -341,6 +355,13 @@ async function handleDepositSubmit(interaction) {
     const code = interaction.fields.fields.has("referral_code") ? interaction.fields.getTextInputValue("referral_code").trim().toUpperCase() : "";
     let referrerId;
     if (code) {
+        if (interaction.channelId !== config.REFERRAL_WALLET_CHANNEL_ID) {
+            return interaction.editReply("Referral codes can only be entered in the new wallet channel.");
+        }
+        const approved = await WalletTransaction.exists({
+            guildId: interaction.guildId, userId: interaction.user.id, kind: "deposit", status: "approved"
+        });
+        if (approved) return interaction.editReply("Referral codes are available only before your first approved deposit. Reopen the deposit form to continue.");
         const owner = await require("../services/referrals").referralOwner(interaction.guildId,code);
         if (!owner || owner.userId === interaction.user.id) return interaction.editReply("Enter a valid referral code from another player, or leave it blank. Reopen the deposit form to retry.");
         referrerId = owner.userId;
@@ -391,7 +412,7 @@ function validUpiId(value) {
 
 async function handleWithdrawalSubmit(interaction) {
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-    if (interaction.channelId !== config.WALLET_CHANNEL_ID || !interaction.guildId) {
+    if (!isWalletChannel(interaction.channelId) || !interaction.guildId) {
         return interaction.editReply("Please submit wallet requests from the configured deposit channel.");
     }
 
@@ -573,13 +594,13 @@ async function handleWalletReview(interaction, parts) {
 async function handleWalletInteraction(interaction) {
     if (interaction.isButton()) {
         if (interaction.customId === "wallet:deposit:proof") {
-            if (interaction.channelId !== config.WALLET_CHANNEL_ID) return false;
+            if (!isWalletChannel(interaction.channelId)) return false;
             const approved = await WalletTransaction.exists({guildId:interaction.guildId,userId:interaction.user.id,kind:"deposit",status:"approved"});
-            await interaction.showModal(buildDepositModal(!approved));
+            await interaction.showModal(buildDepositModal(interaction.channelId === config.REFERRAL_WALLET_CHANNEL_ID && !approved));
             return true;
         }
         if (/^wallet:history(?::\d+)?$/.test(interaction.customId)) {
-            if (interaction.channelId !== config.WALLET_CHANNEL_ID) return false;
+            if (!isWalletChannel(interaction.channelId)) return false;
             await require("../services/walletHistory")(interaction);
             return true;
         }
