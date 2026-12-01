@@ -169,7 +169,9 @@ async function handleVerificationButton(interaction) {
     }
 
     // Basic verification happens immediately. Game/content roles still require staff approval.
-    await member.roles.add([verifiedRole, memberRole, inviteRole]);
+    const verificationRoles = [verifiedRole, memberRole];
+    if (!member.roles.cache.has(config.ESPORT_ROLE_ID)) verificationRoles.push(inviteRole);
+    await member.roles.add(verificationRoles);
     if (unverifiedRole) await member.roles.remove(unverifiedRole);
 
     const requestId = `${interaction.guildId}-${interaction.user.id}-${Date.now()}`;

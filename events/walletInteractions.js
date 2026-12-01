@@ -208,13 +208,16 @@ async function addEsportsRole(guild, userId, role = null, reason = "First verifi
 
     const member = await guild.members.fetch(userId).catch(() => null);
     if (!member) throw new Error("The depositor is no longer a member of this server.");
-    if (member.roles.cache.has(targetRole.id)) return false;
-    if (!targetRole.editable) {
+    const alreadyHasRole = member.roles.cache.has(targetRole.id);
+    if (!alreadyHasRole && !targetRole.editable) {
         throw new Error("The bot needs Manage Roles, and its highest role must be above the E-Sports role.");
     }
 
-    await member.roles.add(targetRole, reason);
-    return true;
+    if (!alreadyHasRole) await member.roles.add(targetRole, reason);
+    if (config.INVITE_ROLE_ID && member.roles.cache.has(config.INVITE_ROLE_ID)) {
+        await member.roles.remove(config.INVITE_ROLE_ID, "E-Sports access replaces Invite access");
+    }
+    return !alreadyHasRole;
 }
 
 async function syncApprovedDepositRoles(guild) {
