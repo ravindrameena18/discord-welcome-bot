@@ -128,7 +128,7 @@ function buildDepositModal(firstDeposit) {
                     .setRequired(true))
         );
     if (firstDeposit) modal.addLabelComponents(new LabelBuilder().setLabel("Referral code (optional)")
-        .setTextInputComponent(new TextInputBuilder().setCustomId("referral_code").setStyle(TextInputStyle.Short).setRequired(false).setMaxLength(16)));
+        .setTextInputComponent(new TextInputBuilder().setCustomId("referral_code").setPlaceholder("Example: A7K2").setStyle(TextInputStyle.Short).setRequired(false).setMaxLength(16)));
     return modal;
 }
 

@@ -1,5 +1,5 @@
 const mongoose = require("mongoose");
-const { randomBytes } = require("node:crypto");
+const { randomInt } = require("node:crypto");
 const { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, MessageFlags } = require("discord.js");
 const config = require("../config/config.json");
 const Ledger = require("../models/WalletTransaction");
@@ -7,6 +7,7 @@ const { creditWallet } = require("./wallet");
 
 const schema = new mongoose.Schema({
     _id: String, guildId: String, userId: String, code: { type: String, unique: true },
+    legacyCode: String,
     qualified: { type: Number, default: 0 }
 });
 const Profile = mongoose.models.ReferralProfile || mongoose.model("ReferralProfile", schema);
@@ -26,19 +27,46 @@ async function ensureReferralPanel(client) {
     if (panel) await panel.edit(payload);
     else await channel.send(payload);
 }
+const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+const shortCode = /^(?=.*[A-Z])(?=.*[0-9])[A-Z0-9]{4}$/;
+
+function generateCode() {
+    let code;
+    do {
+        code = Array.from({length: 4}, () => alphabet[randomInt(alphabet.length)]).join("");
+    } while (!shortCode.test(code));
+    return code;
+}
+
+async function getReferralProfile(guildId, userId) {
+    const id = guildId + ":" + userId;
+    for (let attempt = 0; attempt < 20; attempt++) {
+        const existing = await Profile.findById(id);
+        if (existing && shortCode.test(existing.code)) return existing;
+        const code = generateCode();
+        try {
+            if (!existing) return await Profile.create({_id: id, guildId, userId, code});
+            const updated = await Profile.findOneAndUpdate({_id: id, code: existing.code},
+                {$set: {code, legacyCode: existing.code}}, {new: true});
+            if (updated) return updated;
+        } catch (error) {
+            if (error.code !== 11000) throw error;
+        }
+    }
+    throw new Error("Unable to allocate a unique referral code.");
+}
+
 async function showReferral(i) {
     const privateReply = { flags: MessageFlags.Ephemeral };
     if (i.channelId !== config.REFERRAL_CHANNEL_ID || !i.guildId) return i.reply({...privateReply,content:"Use the referral channel."});
     if (i.customId === "referral:link") return i.reply({...privateReply,content:"Copy this invite link:\n\u0060\u0060\u0060\n"+config.REFERRAL_INVITE_URL+"\n\u0060\u0060\u0060"});
     await i.deferReply(privateReply);
-    const id = i.guildId + ":" + i.user.id;
-    const profile = await Profile.findOneAndUpdate({_id:id},{$setOnInsert:{
-        guildId:i.guildId,userId:i.user.id,code:randomBytes(8).toString("hex").toUpperCase()
-    }},{upsert:true,new:true});
+    const profile = await getReferralProfile(i.guildId, i.user.id);
     await i.editReply("Your referral code: \u0060"+profile.code+"\u0060\nQualified friends: "+profile.qualified+" · Earned ₹"+Math.floor(profile.qualified/4));
 }
 async function referralOwner(guildId,code) {
-    return Profile.findOne({guildId,code}).select("userId").lean();
+    if (!shortCode.test(code) && !/^[A-F0-9]{16}$/.test(code)) return null;
+    return Profile.findOne({guildId, $or: [{code}, {legacyCode: code}]}).select("userId").lean();
 }
 async function settleReferral(session, deposit) {
     const {guildId,userId,referrerId} = deposit;
