@@ -18,6 +18,7 @@ module.exports = {
             console.error("ROOM CREDENTIAL EXPIRY SETUP FAILED:", error.message || error);
         }
 
+        await require("../services/referrals").ensureReferralPanel(client).catch(error => console.error("Referral panel:", error.message));
         const { ensureWalletPanel } = require("./walletInteractions");
         await ensureWalletPanel(client).catch(error => {
             console.error("WALLET PANEL SETUP FAILED:", error.message || error);

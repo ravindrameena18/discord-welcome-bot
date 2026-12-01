@@ -1,0 +1,57 @@
+const mongoose = require("mongoose");
+const { randomBytes } = require("node:crypto");
+const { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, MessageFlags } = require("discord.js");
+const config = require("../config/config.json");
+const Ledger = require("../models/WalletTransaction");
+const { creditWallet } = require("./wallet");
+
+const schema = new mongoose.Schema({
+    _id: String, guildId: String, userId: String, code: { type: String, unique: true },
+    qualified: { type: Number, default: 0 }
+});
+const Profile = mongoose.models.ReferralProfile || mongoose.model("ReferralProfile", schema);
+const marker = "GYRO_REFERRALS_V1";
+async function ensureReferralPanel(client) {
+    const channel = await client.channels.fetch(config.REFERRAL_CHANNEL_ID);
+    const messages = await channel.messages.fetch({ limit: 100 });
+    const panel = messages.find(m => m.author.id === client.user.id && m.embeds.some(e => e.footer?.text === marker));
+    const payload = {
+        embeds: [new EmbedBuilder().setColor("Gold").setTitle("🎟️ GYRO Referrals")
+            .setDescription("Invite link copy karo aur dost ko apna code bhejo. Pehle deposit ke approval par dost ko ₹1 aur har 4 qualified doston par tumhe ₹1 milega.\n\n" + config.REFERRAL_INVITE_URL)
+            .setFooter({ text: marker })],
+        components: [new ActionRowBuilder().addComponents(
+            new ButtonBuilder().setCustomId("referral:link").setLabel("Copy invite link").setStyle(ButtonStyle.Secondary),
+            new ButtonBuilder().setCustomId("referral:code").setLabel("Referral Code").setStyle(ButtonStyle.Primary))]
+    };
+    if (panel) await panel.edit(payload);
+    else await channel.send(payload);
+}
+async function showReferral(i) {
+    const privateReply = { flags: MessageFlags.Ephemeral };
+    if (i.channelId !== config.REFERRAL_CHANNEL_ID || !i.guildId) return i.reply({...privateReply,content:"Use the referral channel."});
+    if (i.customId === "referral:link") return i.reply({...privateReply,content:"Copy this invite link:\n\u0060\u0060\u0060\n"+config.REFERRAL_INVITE_URL+"\n\u0060\u0060\u0060"});
+    await i.deferReply(privateReply);
+    const id = i.guildId + ":" + i.user.id;
+    const profile = await Profile.findOneAndUpdate({_id:id},{$setOnInsert:{
+        guildId:i.guildId,userId:i.user.id,code:randomBytes(8).toString("hex").toUpperCase()
+    }},{upsert:true,new:true});
+    await i.editReply("Your referral code: \u0060"+profile.code+"\u0060\nQualified friends: "+profile.qualified+" · Earned ₹"+Math.floor(profile.qualified/4));
+}
+async function referralOwner(guildId,code) {
+    return Profile.findOne({guildId,code}).select("userId").lean();
+}
+async function settleReferral(session, deposit) {
+    const {guildId,userId,referrerId} = deposit;
+    if (!referrerId || referrerId === userId) return;
+    const earlier = await Ledger.exists({_id:{$ne:deposit._id},guildId,userId,kind:"deposit",status:"approved"}).session(session);
+    if (earlier) return;
+    const profile = await Profile.findOneAndUpdate({_id:guildId+":"+referrerId},{$inc:{qualified:1}},{new:true,session});
+    if (!profile) throw Error("Referral profile missing");
+    async function reward(recipient, key) {
+        await Ledger.create([{_id:key,guildId,userId:recipient,kind:"referral_reward",amount:1,status:"paid"}],{session});
+        await creditWallet(session,guildId,recipient,1);
+    }
+    await reward(userId,"welcome:"+guildId+":"+userId);
+    if (profile.qualified % 4 === 0) await reward(referrerId,"referral:"+profile._id+":"+profile.qualified);
+}
+module.exports = { ensureReferralPanel, showReferral, referralOwner, settleReferral };

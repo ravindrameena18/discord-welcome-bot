@@ -96,8 +96,8 @@ async function ensureWalletPanel(client) {
     await channel.send(panel);
 }
 
-function buildDepositModal() {
-    return new ModalBuilder()
+function buildDepositModal(firstDeposit) {
+    const modal = new ModalBuilder()
         .setCustomId("wallet:deposit:submit")
         .setTitle("Request a wallet deposit")
         .addLabelComponents(
@@ -127,6 +127,9 @@ function buildDepositModal() {
                     .setMaxValues(1)
                     .setRequired(true))
         );
+    if (firstDeposit) modal.addLabelComponents(new LabelBuilder().setLabel("Referral code (optional)")
+        .setTextInputComponent(new TextInputBuilder().setCustomId("referral_code").setStyle(TextInputStyle.Short).setRequired(false).setMaxLength(16)));
+    return modal;
 }
 
 function buildWithdrawalModal() {
@@ -335,6 +338,13 @@ async function handleDepositSubmit(interaction) {
     if (!amount) return interaction.editReply("Enter a whole-rupee deposit amount from ₹10 to ₹100,000.");
     if (!payerName || payerName.length > 80) return interaction.editReply("Enter the name shown on your payment.");
 
+    const code = interaction.fields.fields.has("referral_code") ? interaction.fields.getTextInputValue("referral_code").trim().toUpperCase() : "";
+    let referrerId;
+    if (code) {
+        const owner = await require("../services/referrals").referralOwner(interaction.guildId,code);
+        if (!owner || owner.userId === interaction.user.id) return interaction.editReply("Enter a valid referral code from another player, or leave it blank. Reopen the deposit form to retry.");
+        referrerId = owner.userId;
+    }
     const uploadedFiles = interaction.fields.getUploadedFiles("proof", true);
     const proof = uploadedFiles?.first();
     const allowedTypes = new Set(["image/png", "image/jpeg", "image/webp"]);
@@ -358,6 +368,7 @@ async function handleDepositSubmit(interaction) {
         kind: "deposit",
         amount,
         payerName,
+        referrerId,
         proofFileName: storedName,
         status: "pending"
     });
@@ -477,6 +488,7 @@ async function handleWalletReview(interaction, parts) {
 
         if (expectedKind === "deposit" && nextStatus === "approved") {
             await creditWallet(session, pending.guildId, pending.userId, pending.amount);
+            await require("../services/referrals").settleReferral(session,pending);
         } else if (expectedKind === "withdrawal" && nextStatus === "rejected") {
             await creditWallet(session, pending.guildId, pending.userId, pending.amount);
         }
@@ -562,7 +574,8 @@ async function handleWalletInteraction(interaction) {
     if (interaction.isButton()) {
         if (interaction.customId === "wallet:deposit:proof") {
             if (interaction.channelId !== config.WALLET_CHANNEL_ID) return false;
-            await interaction.showModal(buildDepositModal());
+            const approved = await WalletTransaction.exists({guildId:interaction.guildId,userId:interaction.user.id,kind:"deposit",status:"approved"});
+            await interaction.showModal(buildDepositModal(!approved));
             return true;
         }
         if (/^wallet:history(?::\d+)?$/.test(interaction.customId)) {

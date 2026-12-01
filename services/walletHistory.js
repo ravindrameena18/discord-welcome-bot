@@ -19,7 +19,7 @@ module.exports=async function history(i) {
     const games=await Tournament.find({_id:{$in:rows.filter(r=>r.tournamentId&&!r.tournamentName).map(r=>r.tournamentId)},guildId:i.guildId}).select("name").lean();
     const lines=rows.slice(0,8).map(r=>{
         const name=r.tournamentName||games.find(g=>g._id===r.tournamentId)?.name||r.tournamentId;
-        const label={deposit:"Deposit",withdrawal:"Withdrawal",tournament_win:"Winnings",tournament_entry:"Match entry fee"}[r.kind];
+        const label={referral_reward:"Referral reward",deposit:"Deposit",withdrawal:"Withdrawal",tournament_win:"Winnings",tournament_entry:"Match entry fee"}[r.kind];
         const status=r.status==="rejected" && ["withdrawal","tournament_entry"].includes(r.kind) ? "rejected / returned" : r.status;
         return "<t:"+Math.floor(new Date(r.createdAt)/1000)+":f> · "+label+(name?" · "+name:"")+" · ₹"+r.amount+" · "+status;
     });

@@ -265,6 +265,7 @@ module.exports = {
 
     async execute(interaction) {
         try {
+            if (interaction.isButton() && ["referral:link","referral:code"].includes(interaction.customId)) return await require("../services/referrals").showReferral(interaction);
             if (interaction.customId?.startsWith("award:")) return await require("../commands/add").interact(interaction);
             if (interaction.isButton() && interaction.customId.startsWith("tournament-delete:")) {
                 if (await deleteCommand.handleConfirmation(interaction)) return;
