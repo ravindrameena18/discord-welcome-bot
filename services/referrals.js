@@ -17,8 +17,14 @@ async function ensureReferralPanel(client) {
     const messages = await channel.messages.fetch({ limit: 100 });
     const panel = messages.find(m => m.author.id === client.user.id && m.embeds.some(e => e.footer?.text === marker));
     const payload = {
-        embeds: [new EmbedBuilder().setColor("Gold").setTitle("🎟️ GYRO Referrals")
-            .setDescription("Invite link copy karo aur dost ko apna code bhejo. Pehle deposit ke approval par dost ko ₹1 aur har 4 qualified doston par tumhe ₹1 milega.\n\n" + config.REFERRAL_INVITE_URL)
+        embeds: [new EmbedBuilder().setColor("Gold").setTitle("🎮 GYRO Refer & Earn")
+            .setDescription([
+                "Bro, agli lobby apni squad ke saath? 👀🔥",
+                "Apna invite link aur code squad ke group mein drop kar. Jo dost tera code use karega, uska pehla deposit approve hote hi uske wallet mein **₹1 welcome bonus** 💸",
+                "🎁 Aise **4 doston ke pehle deposit approve** hue toh **tere wallet mein bhi ₹1**. Agle 4 pe phir ₹1!",
+                "👇 **Referral Code** pe tap kar aur squad ko bula.",
+                config.REFERRAL_INVITE_URL
+            ].join("\n\n"))
             .setFooter({ text: marker })],
         components: [new ActionRowBuilder().addComponents(
             new ButtonBuilder().setCustomId("referral:link").setLabel("Copy invite link").setStyle(ButtonStyle.Secondary),
