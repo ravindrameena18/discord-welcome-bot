@@ -157,18 +157,19 @@ async function handleVerificationButton(interaction) {
     const member = await interaction.guild.members.fetch(interaction.user.id);
     const memberRole = await interaction.guild.roles.fetch(config.MEMBER_ROLE_ID).catch(() => null);
     const verifiedRole = await interaction.guild.roles.fetch(config.VERIFIED_ROLE_ID).catch(() => null);
+    const inviteRole = await interaction.guild.roles.fetch(config.INVITE_ROLE_ID).catch(() => null);
     const unverifiedRole = await interaction.guild.roles.fetch(config.UNVERIFIED_ROLE_ID).catch(() => null);
 
-    if (!memberRole || !verifiedRole) {
+    if (!memberRole || !verifiedRole || !inviteRole) {
         const payload = {
-            content: "❌ The Verified or Member role was not found. Please ask staff to check the role configuration.",
+            content: "❌ The Verified, Member, or Invite role was not found. Please ask staff to check the role configuration.",
             ...(privatePanel ? { components: buildSelectionComponents(selected) } : { ephemeral: true })
         };
         return privatePanel ? interaction.update(payload) : interaction.reply(payload);
     }
 
     // Basic verification happens immediately. Game/content roles still require staff approval.
-    await member.roles.add([verifiedRole, memberRole]);
+    await member.roles.add([verifiedRole, memberRole, inviteRole]);
     if (unverifiedRole) await member.roles.remove(unverifiedRole);
 
     const requestId = `${interaction.guildId}-${interaction.user.id}-${Date.now()}`;
