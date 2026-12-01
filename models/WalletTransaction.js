@@ -11,6 +11,8 @@ const walletTransactionSchema = new mongoose.Schema({
     upiId: { type: String, default: null },
     proofUrl: { type: String, default: null },
     proofFileName: { type: String, default: null },
+    proofBatch: String,
+    proofPosted: Boolean,
     tournamentName: String,
     tournamentId: { type: String, default: null },
     reviewMessageId: { type: String, default: null },

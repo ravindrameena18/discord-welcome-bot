@@ -5,6 +5,41 @@ const Ledger = require("../models/WalletTransaction");
 const config = require("../config/config.json");
 const { creditWallet, withWalletTransaction } = require("../services/wallet");
 
+async function publishProofs(guild, tournament) {
+    const pending = { guildId: guild.id, tournamentId: tournament.id, kind: "tournament_win", status: "paid", proofBatch: { $exists: true }, proofPosted: false };
+    const batches = await Ledger.distinct("proofBatch", pending);
+    if (!batches.length) return "";
+    const room = tournament.payoutRoomId || tournament.roomCredentials?.roomId;
+    if (!room) return "Proof pending. Open /add with the original custom room ID.";
+    const channels = await guild.channels.fetch();
+    const matches = channels.filter(c => c?.isTextBased() && !c.isThread() && c.name?.replace(/^[^a-z0-9]+/i, "") === "winner-payout-proof");
+    if (matches.size !== 1) return "Proof pending. Check the winner-payout-proof channel and reopen /add.";
+    for (const batch of batches) {
+        const rows = await Ledger.find({ ...pending, proofBatch: batch }).select("userId").lean();
+        if (!rows.length) continue;
+        const names = rows.map(({userId}) => {
+            const player = tournament.participants.find(p => p.userId === userId && p.status === "approved");
+            return player?.gameName ? "• " + player.gameName : "• <@" + userId + ">";
+        });
+        await matches.first().send({
+            embeds: [{title: "🏆 Winnings credited", color: 0x2ecc71, fields: [
+                {name: "Custom room ID", value: room},
+                {name: "Players credited", value: names.join("\n")}
+            ]}],
+            nonce: batch, enforceNonce: true, allowedMentions: {parse: []}
+        });
+        await Ledger.updateMany({...pending, proofBatch: batch}, { $set: { proofPosted: true } });
+    }
+    return "Payout confirmation posted.";
+}
+async function proofNotice(guild, tournament) {
+    try { return await publishProofs(guild, tournament); }
+    catch (error) {
+        console.warn("Payout proof delivery failed:", error.message);
+        return "Wallet credits are saved. Reopen /add to retry the proof post.";
+    }
+}
+
 const privateReply = { flags: MessageFlags.Ephemeral };
 function authorized(i) {
     return i.guildId && i.channelId === config.WALLET_ADMIN_CHANNEL_ID && i.memberPermissions?.has(PermissionsBitField.Flags.Administrator);
@@ -38,7 +73,12 @@ module.exports = {
         const id=i.options.getString("room-id",true).trim();
         const matches=await Tournament.find({guildId:i.guildId,status:"closed",$or:[{_id:id},{roomLookup:createHash("sha256").update(id).digest("hex")},{"roomCredentials.roomId":id}]}).limit(2);
         if(matches.length!==1) return i.editReply(matches.length ? "This room ID was reused. Use the tournament ID." : "Closed tournament not found. Try its tournament ID.");
-        return page(i,matches[0],0);
+        const tournament = matches[0];
+        if (!tournament.payoutRoomId && tournament.roomLookup === createHash("sha256").update(id).digest("hex")) {
+            tournament.payoutRoomId = id;
+            await Tournament.updateOne({_id:tournament.id, roomLookup:tournament.roomLookup}, {$set:{payoutRoomId:id}});
+        }
+        return page(i,tournament,0,await proofNotice(i.guild,tournament));
     },
     async interact(i) {
         const [,action,id,n,owner]=i.customId.split(":");
@@ -76,12 +116,13 @@ module.exports = {
             for(const award of awards){
                 const key="win:"+id+":"+award.userId;
                 if(await Ledger.exists({_id:key}).session(session)) continue;
-                await Ledger.create([{_id:key,guildId:i.guildId,...award,kind:"tournament_win",status:"paid",tournamentId:id,tournamentName:t.name,reviewedBy:i.user.id,reviewedAt:new Date()}],{session});
+                await Ledger.create([{_id:key,guildId:i.guildId,...award,kind:"tournament_win",status:"paid",proofBatch:i.id,proofPosted:false,tournamentId:id,tournamentName:t.name,reviewedBy:i.user.id,reviewedAt:new Date()}],{session});
                 await creditWallet(session,i.guildId,award.userId,award.amount);
                 credited++;
             }
             return credited;
         });
-        return page(i,t,Number(n),"Players credited: "+count+".");
+        const notice = await proofNotice(i.guild,t);
+        return page(i,t,Number(n),"Players credited: "+count+". "+notice);
     }
 };

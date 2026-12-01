@@ -37,6 +37,7 @@ const tournamentSchema = new mongoose.Schema({
     messageId: { type: String, default: null },
     createdBy: { type: String, required: true },
     participants: { type: [participantSchema], default: [] },
+    payoutRoomId: String,
     roomLookup: String,
     roomCredentials: { type: roomCredentialsSchema, default: null },
     roomCredentialsExpiredAt: { type: Date, default: null }
