@@ -18,6 +18,8 @@ const Wallet = require("../models/Wallet");
 const WalletTransaction = require("../models/WalletTransaction");
 const { withWalletTransaction, ensureWallet, debitWallet, creditWallet } = require("../services/wallet");
 
+const MIN_DEPOSIT = 10;
+const MIN_WITHDRAWAL = 15;
 const MAX_AMOUNT = 100000;
 const MAX_PROOF_BYTES = 8 * 1024 * 1024;
 const PANEL_MARKER = "GYRO_WALLET_PANEL_V1";
@@ -47,10 +49,10 @@ function buildWalletPanel(qrImageUrl = null) {
         .setDescription([
             "Use the buttons below to manage your tournament wallet.",
             "",
-            "**Deposit:** " + (qrImageUrl ? "Pay using the QR code below" : "Ask staff for the payment QR") +
+            "**Deposit (minimum ₹10):** " + (qrImageUrl ? "Pay using the QR code below" : "Ask staff for the payment QR") +
                 (upiId ? " or UPI ID `" + upiId + "`" : "") +
                 ". Enter the amount and payer name, then upload the payment screenshot. Staff will verify the payment before adding funds.",
-            "**Withdraw:** Enter the amount, name, and UPI ID. Staff will send the payout manually; rejected requests return to your wallet.",
+            "**Withdraw (minimum ₹15):** Enter the amount, name, and UPI ID. Staff will send the payout manually; rejected requests return to your wallet.",
             "**Tournament entry:** Paid tournament fees are reserved from your available balance when you request a seat. If staff rejects the request, the fee is refunded."
         ].join("\n"))
         .setFooter({ text: PANEL_MARKER });
@@ -101,7 +103,7 @@ function buildDepositModal() {
         .addLabelComponents(
             new LabelBuilder()
                 .setLabel("Amount in rupees")
-                .setDescription("Whole amount from ₹1 to ₹100,000")
+                .setDescription("Whole amount from ₹" + MIN_DEPOSIT + " to ₹100,000")
                 .setTextInputComponent(new TextInputBuilder()
                     .setCustomId("amount")
                     .setStyle(TextInputStyle.Short)
@@ -134,7 +136,7 @@ function buildWithdrawalModal() {
         .addLabelComponents(
             new LabelBuilder()
                 .setLabel("Amount in rupees")
-                .setDescription("Whole amount from ₹1 to ₹100,000")
+                .setDescription("Whole amount from ₹" + MIN_WITHDRAWAL + " to ₹100,000")
                 .setTextInputComponent(new TextInputBuilder()
                     .setCustomId("amount")
                     .setStyle(TextInputStyle.Short)
@@ -161,11 +163,11 @@ function buildWithdrawalModal() {
         );
 }
 
-function parseAmount(value) {
+function parseAmount(value, minimum) {
     const raw = String(value || "").trim();
     if (!/^\d{1,6}$/.test(raw)) return null;
     const amount = Number(raw);
-    return Number.isInteger(amount) && amount >= 1 && amount <= MAX_AMOUNT ? amount : null;
+    return Number.isInteger(amount) && amount >= minimum && amount <= MAX_AMOUNT ? amount : null;
 }
 
 function isWalletPanelInteraction(interaction) {
@@ -328,9 +330,9 @@ async function handleDepositSubmit(interaction) {
         return interaction.editReply("Please submit wallet requests from the configured deposit channel.");
     }
 
-    const amount = parseAmount(interaction.fields.getTextInputValue("amount"));
+    const amount = parseAmount(interaction.fields.getTextInputValue("amount"), MIN_DEPOSIT);
     const payerName = interaction.fields.getTextInputValue("payer_name").trim();
-    if (!amount) return interaction.editReply("Enter a whole-rupee deposit amount from ₹1 to ₹100,000.");
+    if (!amount) return interaction.editReply("Enter a whole-rupee deposit amount from ₹10 to ₹100,000.");
     if (!payerName || payerName.length > 80) return interaction.editReply("Enter the name shown on your payment.");
 
     const uploadedFiles = interaction.fields.getUploadedFiles("proof", true);
@@ -382,10 +384,10 @@ async function handleWithdrawalSubmit(interaction) {
         return interaction.editReply("Please submit wallet requests from the configured deposit channel.");
     }
 
-    const amount = parseAmount(interaction.fields.getTextInputValue("amount"));
+    const amount = parseAmount(interaction.fields.getTextInputValue("amount"), MIN_WITHDRAWAL);
     const accountName = interaction.fields.getTextInputValue("account_name").trim();
     const upiId = interaction.fields.getTextInputValue("upi_id").trim();
-    if (!amount) return interaction.editReply("Enter a whole-rupee withdrawal amount from ₹1 to ₹100,000.");
+    if (!amount) return interaction.editReply("Enter a whole-rupee withdrawal amount from ₹15 to ₹100,000.");
     if (!accountName || accountName.length > 80) return interaction.editReply("Enter the account holder name.");
     if (!validUpiId(upiId)) return interaction.editReply("Enter a valid UPI ID, such as name@upi.");
 
