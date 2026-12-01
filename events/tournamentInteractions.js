@@ -345,6 +345,7 @@ async function handleTournamentJoinSubmit(interaction, tournamentId, announcemen
                     kind: "tournament_entry",
                     amount: tournament.entryFee,
                     status: "pending",
+                    tournamentName: tournament.name,
                     tournamentId
                 }], { session });
             }
@@ -484,6 +485,9 @@ async function handleTournamentReview(interaction, tournamentId, userId, decisio
                 participant.slotNumber = slotNumber;
             }
 
+            if (status === "approved" && !participant.walletTransactionId && !original.entryFee) {
+                await WalletTransaction.create([{_id:"free:"+tournamentId+":"+userId,guildId:interaction.guildId,userId,kind:"tournament_entry",status,amount:0,tournamentId,tournamentName:original.name}],{session});
+            }
             if (participant?.walletTransactionId) {
                 const transactionUpdate = await WalletTransaction.updateOne({
                     _id: participant.walletTransactionId,

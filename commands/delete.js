@@ -80,12 +80,12 @@ async function purgeTournamentData(guildId, adminId) {
         }
 
         const tournamentDeletion = await Tournament.deleteMany({ guildId }, { session });
-        const ledgerDeletion = await WalletTransaction.deleteMany({ guildId, kind: "tournament_entry" }, { session });
+        // Keep the financial history after room and RSVP data are cleared.
 
         return {
             messageRefs,
             tournamentsDeleted: tournamentDeletion.deletedCount || 0,
-            tournamentLedgerDeleted: ledgerDeletion.deletedCount || 0,
+
             refundedCount,
             refundedAmount
         };
@@ -157,7 +157,7 @@ module.exports = {
         );
 
         return interaction.reply({
-            content: "⚠️ Confirm tournament reset? This removes tournament/player RSVP and room data, staff review posts, and tournament-entry ledger rows. Announcement boxes in <#" + config.TOURNAMENT_INFO_CHANNEL_ID + "> will remain visible, but their old Join Now buttons will no longer find a tournament after the records are reset. Pending tournament-entry fee holds are returned. Wallet balances and deposit/withdrawal records stay intact. Room details already delivered in DMs cannot be recalled.",
+            content: "⚠️ Confirm tournament reset? This removes tournament/player RSVP and room data, staff review posts. Wallet history is kept. Announcement boxes in <#" + config.TOURNAMENT_INFO_CHANNEL_ID + "> will remain visible, but their old Join Now buttons will no longer find a tournament after the records are reset. Pending tournament-entry fee holds are returned. Wallet balances and deposit/withdrawal records stay intact. Room details already delivered in DMs cannot be recalled.",
             components: [row],
             flags: MessageFlags.Ephemeral,
             allowedMentions: { parse: [] }
@@ -207,7 +207,7 @@ module.exports = {
             content: [
                 "✅ Tournament reset complete.",
                 "Tournament records deleted: " + result.tournamentsDeleted,
-                "Tournament-entry ledger rows deleted: " + result.tournamentLedgerDeleted,
+                "Wallet history preserved.",
                 "Pending entry fees returned: " + result.refundedCount + " (" + formatRupees(result.refundedAmount) + ").",
                 "Staff review posts deleted: " + messages.deleted + "; not found: " + messages.notFound + "; could not delete: " + messages.failed + ".",
                 "Tournament announcements in <#" + config.TOURNAMENT_INFO_CHANNEL_ID + "> were kept. Create a fresh tournament post for new registrations.",

@@ -61,6 +61,7 @@ function buildWalletPanel(qrImageUrl = null) {
     const row = new ActionRowBuilder().addComponents(
         new ButtonBuilder().setCustomId("wallet:deposit").setLabel("Deposit").setStyle(ButtonStyle.Success),
         new ButtonBuilder().setCustomId("wallet:withdraw").setLabel("Withdraw").setStyle(ButtonStyle.Primary),
+        new ButtonBuilder().setCustomId("wallet:history").setLabel("My History").setStyle(ButtonStyle.Secondary),
         new ButtonBuilder().setCustomId("wallet:balance").setLabel("My balance").setStyle(ButtonStyle.Secondary)
     );
     return { embeds: [embed], components: [row], allowedMentions: { parse: [] } };
@@ -560,6 +561,11 @@ async function handleWalletReview(interaction, parts) {
 
 async function handleWalletInteraction(interaction) {
     if (interaction.isButton()) {
+        if (/^wallet:history(?::\d+)?$/.test(interaction.customId)) {
+            if (interaction.channelId !== config.WALLET_CHANNEL_ID) return false;
+            await require("../services/walletHistory")(interaction);
+            return true;
+        }
         if (interaction.customId === "wallet:deposit" || interaction.customId === "wallet:withdraw" || interaction.customId === "wallet:balance") {
             if (!isWalletPanelInteraction(interaction)) {
                 await interaction.reply({ content: "Use the wallet buttons in the configured deposit channel.", flags: MessageFlags.Ephemeral });

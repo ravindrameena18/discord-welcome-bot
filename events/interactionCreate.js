@@ -265,6 +265,7 @@ module.exports = {
 
     async execute(interaction) {
         try {
+            if (interaction.customId?.startsWith("award:")) return await require("../commands/add").interact(interaction);
             if (interaction.isButton() && interaction.customId.startsWith("tournament-delete:")) {
                 if (await deleteCommand.handleConfirmation(interaction)) return;
             }
