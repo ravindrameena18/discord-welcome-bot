@@ -9,8 +9,6 @@ async function publishProofs(guild, tournament) {
     const pending = { guildId: guild.id, tournamentId: tournament.id, kind: "tournament_win", status: "paid", proofBatch: { $exists: true }, proofPosted: false };
     const batches = await Ledger.distinct("proofBatch", pending);
     if (!batches.length) return "";
-    const room = tournament.payoutRoomId || tournament.roomCredentials?.roomId;
-    if (!room) return "Proof pending. Open /add with the original custom room ID.";
     const channels = await guild.channels.fetch();
     const matches = channels.filter(c => c?.isTextBased() && !c.isThread() && c.name?.replace(/^[^a-z0-9]+/i, "") === "winner-payout-proof");
     if (matches.size !== 1) return "Proof pending. Check the winner-payout-proof channel and reopen /add.";
@@ -23,7 +21,7 @@ async function publishProofs(guild, tournament) {
         });
         await matches.first().send({
             embeds: [{title: "🏆 Winnings credited", color: 0x2ecc71, fields: [
-                {name: "Custom room ID", value: room},
+                {name: "Tournament ID", value: tournament.id},
                 {name: "Players credited", value: names.join("\n")}
             ]}],
             nonce: batch, enforceNonce: true, allowedMentions: {parse: []}
@@ -74,10 +72,6 @@ module.exports = {
         const matches=await Tournament.find({guildId:i.guildId,status:"closed",$or:[{_id:id},{roomLookup:createHash("sha256").update(id).digest("hex")},{"roomCredentials.roomId":id}]}).limit(2);
         if(matches.length!==1) return i.editReply(matches.length ? "This room ID was reused. Use the tournament ID." : "Closed tournament not found. Try its tournament ID.");
         const tournament = matches[0];
-        if (!tournament.payoutRoomId && tournament.roomLookup === createHash("sha256").update(id).digest("hex")) {
-            tournament.payoutRoomId = id;
-            await Tournament.updateOne({_id:tournament.id, roomLookup:tournament.roomLookup}, {$set:{payoutRoomId:id}});
-        }
         return page(i,tournament,0,await proofNotice(i.guild,tournament));
     },
     async interact(i) {

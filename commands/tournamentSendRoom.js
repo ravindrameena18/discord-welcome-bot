@@ -54,7 +54,6 @@ module.exports = {
             return interaction.editReply("There are no approved players to receive the room details.");
         }
 
-        tournament.payoutRoomId = roomId;
         tournament.roomLookup = require("node:crypto").createHash("sha256").update(roomId).digest("hex");
         tournament.roomCredentials = {
             roomId,
