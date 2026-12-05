@@ -303,13 +303,11 @@ async function submitTournamentJoin(client, tournament, userId, gameName, gameUi
     }
 
     const now = new Date();
-    if (fromGyro && tournament.startsAt <= now) return reply("This tournament has already started.");
     const walletTransactionId = tournament.entryType === "paid" ? randomUUID() : null;
     const reservationFilter = {
         _id: tournamentId,
         guildId,
         status: "open",
-        ...(fromGyro ? { startsAt: { $gt: now } } : {}),
         participants: { $not: { $elemMatch: { userId, status: { $in: ["pending", "approved"] } } } },
         $expr: {
             $lt: [

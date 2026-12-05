@@ -154,7 +154,7 @@ function depositDialog() {
 }
 
 function joinable(match) {
-    return match.status === "open" && new Date(match.startsAt) > new Date() && match.reserved < match.capacity;
+    return match.status === "open" && match.reserved < match.capacity;
 }
 
 function matchCard(match) {
@@ -180,7 +180,7 @@ function matchCard(match) {
     }
     if (joinable(match) && (!match.entry || match.entry.status === "rejected")) {
         article.append(button(match.entry ? "Request again" : "Join tournament", () => joinDialog(match)));
-    } else if (match.status === "closed" || new Date(match.startsAt) <= new Date()) {
+    } else if (match.status === "closed") {
         article.append(element("p", "Entries closed"));
     } else if (!joinable(match)) {
         article.append(element("p", "All seats reserved"));
@@ -203,7 +203,11 @@ function renderDashboard(next) {
         const priority = Number(joinable(right)) - Number(joinable(left));
         if (priority) return priority;
         const difference = new Date(left.startsAt) - new Date(right.startsAt);
-        return joinable(left) ? difference : -difference;
+        if (!joinable(left)) return -difference;
+        const now = Date.now();
+        const leftStarted = new Date(left.startsAt).getTime() <= now;
+        const rightStarted = new Date(right.startsAt).getTime() <= now;
+        return Number(leftStarted) - Number(rightStarted) || (leftStarted ? -difference : difference);
     });
     select("tournament-list").replaceChildren(...(sorted.length ? sorted.map(matchCard) : [element("p", "No tournaments to show yet.")]));
     const activity = next.activity.map(item => {
@@ -282,6 +286,9 @@ if (discordResult) {
 }
 refreshDashboard();
 refreshAnnouncements();
+document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && !dialog.open) refreshDashboard();
+});
 setInterval(() => {
     if (document.hidden || dialog.open) return;
     refreshDashboard();
