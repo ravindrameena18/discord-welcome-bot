@@ -1,11 +1,13 @@
-const { app, BrowserWindow, Menu, Notification, dialog, shell, session } = require("electron");
+const { app, BrowserWindow, Menu, Notification, shell, session, ipcMain } = require("electron");
+const path = require("node:path");
 const { autoUpdater } = require("electron-updater");
 const config = require("./config.json");
 
 const origin = new URL(config.origin);
 let window;
-let pendingUpdate = false;
-let downloadedUpdate = false;
+let updateWindow;
+let updateState = { phase: "checking", version: "", percent: 0 };
+let downloading = false;
 let checking = false;
 const notifications = new Set();
 let seenRooms = new Set();
@@ -33,6 +35,9 @@ function openLink(url, event) {
 function createWindow() {
     window = new BrowserWindow({
         width: 1140, height: 820, minWidth: 460, minHeight: 600,
+        title: "Gyro Esports",
+        titleBarStyle: "hidden",
+        titleBarOverlay: { color: "#10121a", symbolColor: "#f6f7fb", height: 32 },
         backgroundColor: "#10121a",
         webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true }
     });
@@ -42,6 +47,7 @@ function createWindow() {
     });
     window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
     window.webContents.on("will-attach-webview", event => event.preventDefault());
+    window.on("page-title-updated", event => event.preventDefault());
     window.webContents.setUserAgent(window.webContents.getUserAgent() + " GyroWindows");
     window.loadURL(new URL("/gyro/app.html", origin).href).catch(console.error);
     window.on("closed", () => { window = null; });
@@ -93,24 +99,49 @@ async function checkRooms() {
     }
 }
 
-async function checkForUpdates(interactive = false) {
-    if (!app.isPackaged || checking) return;
-    if (downloadedUpdate) {
-        if (interactive) autoUpdater.quitAndInstall();
+function setUpdate(phase, changes = {}) {
+    updateState = { ...updateState, ...changes, phase };
+    updateWindow?.webContents.send("gyro-update:state", updateState);
+    window?.setProgressBar(phase === "downloading" ? updateState.percent / 100 : -1);
+}
+
+function showUpdate() {
+    if (updateWindow) {
+        updateWindow.show();
+        updateWindow.focus();
         return;
     }
-    if (pendingUpdate) {
-        if (interactive) dialog.showMessageBox(window, { message: "Gyro is downloading an update." });
-        return;
-    }
+    updateWindow = new BrowserWindow({
+        width: 430, height: 260, resizable: false, maximizable: false,
+        title: "Gyro Esports", parent: window, backgroundColor: "#10121a",
+        titleBarStyle: "hidden",
+        titleBarOverlay: { color: "#10121a", symbolColor: "#f6f7fb", height: 32 },
+        webPreferences: { preload: path.join(__dirname, "update-preload.js"), sandbox: true, contextIsolation: true }
+    });
+    updateWindow.webContents.on("will-navigate", event => event.preventDefault());
+    updateWindow.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+    updateWindow.on("closed", () => { updateWindow = null; });
+    updateWindow.loadFile("update.html").catch(console.error);
+}
+
+function downloadUpdate() {
+    if (downloading || !["available", "download-error"].includes(updateState.phase)) return;
+    downloading = true;
+    setUpdate("downloading", { percent: 0 });
+    autoUpdater.downloadUpdate().catch(() => {
+        setUpdate("download-error");
+    }).finally(() => { downloading = false; });
+}
+
+async function checkForUpdates() {
+    if (!app.isPackaged || checking || downloading || updateState.phase === "ready") return;
     checking = true;
+    setUpdate("checking");
     try {
         const update = await autoUpdater.checkForUpdates();
-        if (interactive && !update?.isUpdateAvailable) {
-            dialog.showMessageBox(window, { message: "Gyro is up to date." });
-        }
+        if (!update?.isUpdateAvailable) setUpdate("current");
     } catch {
-        if (interactive) dialog.showMessageBox(window, { type: "warning", message: "Update check failed. Try again later." });
+        setUpdate("check-error");
     } finally {
         checking = false;
     }
@@ -128,31 +159,33 @@ if (!app.requestSingleInstanceLock()) {
         app.setAppUserModelId("com.gyro.esports");
         session.defaultSession.setPermissionRequestHandler((contents, permission, callback) => callback(false));
         session.defaultSession.setPermissionCheckHandler(() => false);
-        Menu.setApplicationMenu(Menu.buildFromTemplate([
-            { label: "Gyro", submenu: [
-                { label: "Check for updates", click: () => checkForUpdates(true) },
-                { role: "reload" },
-                { role: "quit" }
-            ] },
-            { role: "editMenu" }
-        ]));
+        Menu.setApplicationMenu(null);
+        ipcMain.handle("gyro-update:state", event => event.sender === updateWindow?.webContents ? updateState : null);
+        ipcMain.on("gyro-update:action", (event, action) => {
+            if (event.sender !== updateWindow?.webContents) return;
+            if (action === "download") downloadUpdate();
+            if (action === "check") checkForUpdates();
+            if (action === "install" && updateState.phase === "ready") autoUpdater.quitAndInstall();
+        });
         createWindow();
         checkRooms();
         setInterval(checkRooms, 15000).unref();
-        autoUpdater.autoDownload = true;
+        autoUpdater.autoDownload = false;
         autoUpdater.autoInstallOnAppQuit = true;
         autoUpdater.on("update-available", info => {
-            pendingUpdate = true;
-            notify("Gyro " + info.version + " is available", "The update is downloading.");
+            setUpdate("available", { version: info.version });
+            showUpdate();
+            notify("Gyro " + info.version + " is available", "The update will download automatically.", showUpdate);
+            setTimeout(downloadUpdate, 1500).unref();
+        });
+        autoUpdater.on("download-progress", progress => {
+            setUpdate("downloading", { percent: Math.min(100, Math.max(0, progress.percent || 0)) });
         });
         autoUpdater.on("update-downloaded", info => {
-            pendingUpdate = false;
-            downloadedUpdate = true;
-            notify("Gyro " + info.version + " is ready", "Click to restart and install, or close Gyro to install automatically.",
-                () => autoUpdater.quitAndInstall());
+            setUpdate("ready", { version: info.version, percent: 100 });
+            notify("Gyro " + info.version + " is ready", "Open Gyro Updates to install it.", showUpdate);
         });
         autoUpdater.on("error", error => {
-            pendingUpdate = false;
             console.error("Gyro update failed:", error.message);
         });
         checkForUpdates();

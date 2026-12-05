@@ -1,4 +1,5 @@
 const select = id => document.getElementById(id);
+document.documentElement.classList.toggle("gyro-windows", navigator.userAgent.includes("GyroWindows"));
 const dialog = select("action-dialog");
 const money = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 });
 const date = new Intl.DateTimeFormat("en-IN", {
@@ -178,7 +179,7 @@ function withdrawalDialog() {
     content.append(element("p", "Staff will review your request and send the payout to your UPI ID. The amount is held while they review it."));
     content.append(form([
         field("Amount in rupees", "amount", { type: "number", min: 15, max: 100000, step: 1 }),
-        field("UPI account holder", "accountName", { maxLength: 80 }),
+        field("UPI account holder name", "accountName", { maxLength: 80, autocomplete: "name" }),
         field("UPI ID", "upiId", { maxLength: 121 })
     ], "Request withdrawal", async data => {
         const result = await api("/withdrawal", { method: "POST", body: Object.fromEntries(data) });
