@@ -8,6 +8,8 @@ let pendingUpdate = false;
 let downloadedUpdate = false;
 let checking = false;
 const notifications = new Set();
+let seenRooms = new Set();
+let checkingRooms = false;
 
 function allowed(url) {
     try {
@@ -55,6 +57,42 @@ function notify(title, body, action) {
     notice.show();
 }
 
+async function checkRooms() {
+    if (checkingRooms) return;
+    checkingRooms = true;
+    try {
+        const endpoint = new URL("/gyro/api/room-alerts", origin).href;
+        const [cookie] = await session.defaultSession.cookies.get({ url: endpoint, name: "gyro_session" });
+        if (!cookie) {
+            seenRooms.clear();
+            return;
+        }
+        const response = await fetch(endpoint, {
+            headers: { Cookie: "gyro_session=" + cookie.value },
+            redirect: "error", signal: AbortSignal.timeout(8000)
+        });
+        if (response.status === 401) seenRooms.clear();
+        if (!response.ok) return;
+        const rooms = await response.json();
+        const active = new Set();
+        for (const room of rooms) {
+            active.add(room.id);
+            if (seenRooms.has(room.id)) continue;
+            notify("Gyro room is ready", "Open Room information to view your room details.", () => {
+                if (!window) return;
+                window.show();
+                window.focus();
+                window.loadURL(new URL("/gyro/app.html#rooms", origin).href).catch(console.error);
+            });
+        }
+        seenRooms = active;
+    } catch {
+        // Retry on the next poll.
+    } finally {
+        checkingRooms = false;
+    }
+}
+
 async function checkForUpdates(interactive = false) {
     if (!app.isPackaged || checking) return;
     if (downloadedUpdate) {
@@ -99,6 +137,8 @@ if (!app.requestSingleInstanceLock()) {
             { role: "editMenu" }
         ]));
         createWindow();
+        checkRooms();
+        setInterval(checkRooms, 15000).unref();
         autoUpdater.autoDownload = true;
         autoUpdater.autoInstallOnAppQuit = true;
         autoUpdater.on("update-available", info => {

@@ -16,7 +16,11 @@ function showSection() {
         if (link === active) link.setAttribute("aria-current", "page");
         else link.removeAttribute("aria-current");
     }
-    if (active.hash === "#announcements") refreshAnnouncements();
+    if (active.hash === "#announcements") {
+        refreshAnnouncements();
+        refreshPayouts();
+    }
+    if (active.hash === "#rooms") refreshDashboard();
 }
 
 function element(tag, value, className) {
@@ -168,6 +172,46 @@ function joinable(match) {
     return match.status === "open" && match.reserved < match.capacity;
 }
 
+function withdrawalDialog() {
+    if (!dashboard?.username) return authDialog(false, withdrawalDialog);
+    const content = element("div", undefined, "stack");
+    content.append(element("p", "Staff will review your request and send the payout to your UPI ID. The amount is held while they review it."));
+    content.append(form([
+        field("Amount in rupees", "amount", { type: "number", min: 15, max: 100000, step: 1 }),
+        field("UPI account holder", "accountName", { maxLength: 80 }),
+        field("UPI ID", "upiId", { maxLength: 121 })
+    ], "Request withdrawal", async data => {
+        const result = await api("/withdrawal", { method: "POST", body: Object.fromEntries(data) });
+        dialog.close();
+        message("feedback", result.message);
+        await refreshDashboard();
+    }));
+    showDialog("Withdraw funds", content);
+}
+
+function roomDetails(match) {
+    const room = element("div", undefined, "room");
+    room.append(element("p", "Room ID · " + match.room.id), element("p", "Password · " + match.room.password),
+        element("p", "Available until " + date.format(new Date(match.room.expiresAt)) + " IST"));
+    setTimeout(() => room.replaceChildren(element("p", "Room details expired.")), Math.max(0, new Date(match.room.expiresAt) - Date.now()));
+    return room;
+}
+
+function renderRooms(next) {
+    const approved = next.tournaments.filter(match => match.entry?.status === "approved");
+    select("room-ready").hidden = !approved.some(match => match.room);
+    const rooms = approved.map(match => {
+        const card = element("article", undefined, "record");
+        card.append(element("h3", match.name), match.room
+            ? roomDetails(match)
+            : element("p", match.roomExpired ? "Room details expired." : "Waiting for staff to release room details."));
+        return card;
+    });
+    const content = rooms.length ? rooms : [element("p", next.username ? "Your approved tournament rooms will appear here." : "Sign in to view your approved tournament rooms.")];
+    if (!next.username) content.push(button("Sign in", () => authDialog()));
+    select("room-list").replaceChildren(...content);
+}
+
 function matchCard(match) {
     const article = element("article", undefined, "match");
     const header = element("div", undefined, "match-header");
@@ -184,10 +228,7 @@ function matchCard(match) {
         }[match.entry.status]));
     }
     if (match.room && new Date(match.room.expiresAt) > new Date()) {
-        const room = element("div", undefined, "room");
-        room.append(element("strong", "Private room"), element("p", "Room ID · " + match.room.id), element("p", "Password · " + match.room.password));
-        article.append(room);
-        setTimeout(() => room.remove(), Math.max(0, new Date(match.room.expiresAt) - Date.now()));
+        article.append(roomDetails(match));
     }
     if (joinable(match) && (!match.entry || match.entry.status === "rejected")) {
         article.append(button(match.entry ? "Request again" : "Join tournament", () => joinDialog(match)));
@@ -227,6 +268,7 @@ function renderDashboard(next) {
         return element("p", title + " · " + money.format(item.amount) + " · " + item.status, "record");
     });
     select("activity").replaceChildren(...(activity.length ? activity : [element("p", next.username ? "No wallet activity yet." : "Sign in to see your wallet activity.")]));
+    renderRooms(next);
 }
 
 async function refreshDashboard() {
@@ -266,10 +308,14 @@ dialog.addEventListener("cancel", event => {
     if (select("close-dialog").disabled) event.preventDefault();
 });
 select("add-funds").addEventListener("click", depositDialog);
+select("withdraw").addEventListener("click", withdrawalDialog);
 select("refresh").addEventListener("click", () => {
     message("feedback", "");
     refreshDashboard();
-    if (location.hash === "#announcements") refreshAnnouncements();
+    if (location.hash === "#announcements") {
+        refreshAnnouncements();
+        refreshPayouts();
+    }
 });
 select("account").addEventListener("click", () => authDialog());
 select("sign-out").addEventListener("click", async () => {
@@ -299,6 +345,22 @@ if (discordResult) {
     message("feedback", resultMessages[discordResult] || "");
     history.replaceState(null, "", location.pathname + location.hash);
 }
+async function refreshPayouts() {
+    const list = select("payout-list");
+    try {
+        const payouts = await api("/payouts");
+        list.replaceChildren(...(payouts.length ? payouts.map(payout => {
+            const row = element("article", undefined, "record");
+            row.append(element("strong", payout.name || "Tournament payout"),
+                element("p", "Winnings credited to " + payout.count + (payout.count === 1 ? " player" : " players")),
+                element("p", date.format(new Date(payout.publishedAt)) + " IST"));
+            return row;
+        }) : [element("p", "No payout announcements yet.")]));
+    } catch (error) {
+        list.replaceChildren(element("p", error.message));
+    }
+}
+
 refreshDashboard();
 showSection();
 window.addEventListener("hashchange", showSection);
@@ -308,5 +370,8 @@ document.addEventListener("visibilitychange", () => {
 setInterval(() => {
     if (document.hidden || dialog.open) return;
     refreshDashboard();
-    if (location.hash === "#announcements") refreshAnnouncements();
+    if (location.hash === "#announcements") {
+        refreshAnnouncements();
+        refreshPayouts();
+    }
 }, 30000);

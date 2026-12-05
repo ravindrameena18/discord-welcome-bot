@@ -9,7 +9,7 @@ const WalletTransaction = require("../models/WalletTransaction");
 const { assignedSlotNumber } = require("../services/tournamentPlayerDetails");
 const { roomCredentialsExpired, ROOM_CREDENTIAL_TTL_MS } = require("../services/roomCredentialExpiry");
 const { submitTournamentJoin } = require("../events/tournamentInteractions");
-const { submitWalletDeposit, walletQrBuffer, MIN_DEPOSIT, MAX_AMOUNT, MAX_PROOF_BYTES } = require("../events/walletInteractions");
+const { submitWalletDeposit, submitWalletWithdrawal, validUpiId, walletQrBuffer, MIN_DEPOSIT, MIN_WITHDRAWAL, MAX_AMOUNT, MAX_PROOF_BYTES } = require("../events/walletInteractions");
 const { mountAuth, requireAccount, limitRequests } = require("./auth");
 const { mountDiscordAuth } = require("./discordAuth");
 
@@ -35,6 +35,7 @@ function tournamentView(tournament, userId) {
         : null;
     return {
         id, name, map, mode, entryType, entryFee, prizes, startsAt, capacity, status, room,
+        roomExpired: entry?.status === "approved" && Boolean(tournament.roomCredentialsExpiredAt),
         reserved: participants.filter(active).length,
         entry: entry ? { status: entry.status, slot: assignedSlotNumber(tournament, entry) } : null
     };
@@ -97,6 +98,33 @@ function mountGyro(app, client) {
         res.type("png").send(qr);
     });
 
+    api.get("/room-alerts", requireAccount, async (req, res) => {
+        const userId = req.gyroUser._id;
+        const rooms = await Tournament.find({
+            guildId,
+            "roomCredentials.recipientIds": userId,
+            "roomCredentials.sentAt": { $gt: new Date(Date.now() - ROOM_CREDENTIAL_TTL_MS) },
+            participants: { $elemMatch: { userId, status: "approved" } }
+        }).select("_id name roomCredentials.sentAt").lean();
+        res.json(rooms.map(room => ({
+            id: room._id + ":" + room.roomCredentials.sentAt.toISOString(), name: room.name
+        })));
+    });
+
+    api.get("/payouts", async (req, res) => {
+        const payouts = await WalletTransaction.aggregate([
+            { $match: { guildId, kind: "tournament_win", status: "paid", proofPosted: true } },
+            { $group: {
+                _id: { tournamentId: "$tournamentId", batch: "$proofBatch" },
+                name: { $first: "$tournamentName" }, count: { $sum: 1 }, publishedAt: { $max: "$reviewedAt" }
+            } },
+            { $sort: { publishedAt: -1 } },
+            { $limit: 20 },
+            { $project: { _id: 0, name: 1, count: 1, publishedAt: 1 } }
+        ]);
+        res.json(payouts);
+    });
+
     api.get("/announcements", async (req, res) => {
         if (!announcementChannelId) return res.json([]);
         if (announcementCache.until > Date.now()) return res.json(announcementCache.notices);
@@ -144,6 +172,20 @@ function mountGyro(app, client) {
         }
         if (!sent) return res.status(503).json({ error: "Discord staff could not receive your request. Please try again." });
         res.status(201).json({ message: "Deposit request sent for approval." });
+    });
+
+    api.post("/withdrawal", requireAccount, limitRequests(8, 10 * 60 * 1000), async (req, res) => {
+        if (!client.isReady()) return res.status(503).json({ error: "Withdrawals are temporarily unavailable." });
+        const raw = text(req.body?.amount, 6);
+        const amount = Number(raw);
+        const accountName = text(req.body?.accountName, 80);
+        const upiId = text(req.body?.upiId, 121);
+        if (!/^\d+$/.test(raw) || amount < MIN_WITHDRAWAL || amount > MAX_AMOUNT || !accountName || !validUpiId(upiId)) {
+            return res.status(400).json({ error: "Enter a whole-rupee amount from ₹15 to ₹100,000, the account holder name and a valid UPI ID." });
+        }
+        const result = await submitWalletWithdrawal(client, guildId, req.gyroUser._id, { amount, accountName, upiId });
+        if (!result.ok) return res.status(result.status).json({ error: result.message });
+        res.status(201).json({ message: result.message });
     });
 
     api.post("/tournaments/:id/join", requireAccount, limitRequests(15, 60 * 1000), async (req, res) => {

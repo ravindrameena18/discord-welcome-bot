@@ -439,19 +439,24 @@ async function handleWithdrawalSubmit(interaction) {
     if (!accountName || accountName.length > 80) return interaction.editReply("Enter the account holder name.");
     if (!validUpiId(upiId)) return interaction.editReply("Enter a valid UPI ID, such as name@upi.");
 
+    const result = await submitWalletWithdrawal(interaction.client, interaction.guildId, interaction.user.id, { amount, accountName, upiId });
+    return interaction.editReply(result.message);
+}
+
+async function submitWalletWithdrawal(client, guildId, userId, { amount, accountName, upiId }) {
     const transactionId = randomUUID();
     const result = await withWalletTransaction(async session => {
-        await ensureWallet(session, interaction.guildId, interaction.user.id);
-        const debit = await debitWallet(session, interaction.guildId, interaction.user.id, amount);
+        await ensureWallet(session, guildId, userId);
+        const debit = await debitWallet(session, guildId, userId, amount);
         if (debit.modifiedCount !== 1) {
-            const wallet = await Wallet.findOne({ guildId: interaction.guildId, userId: interaction.user.id }).session(session);
+            const wallet = await Wallet.findOne({ guildId, userId }).session(session);
             return { ok: false, balance: wallet?.balance || 0 };
         }
 
         await WalletTransaction.create([{
             _id: transactionId,
-            guildId: interaction.guildId,
-            userId: interaction.user.id,
+            guildId,
+            userId,
             kind: "withdrawal",
             amount,
             payerName: accountName,
@@ -462,12 +467,12 @@ async function handleWithdrawalSubmit(interaction) {
     });
 
     if (!result.ok) {
-        return interaction.editReply("Insufficient wallet balance. Available: " + amountText(result.balance) + ".");
+        return { ok: false, status: 409, message: "Insufficient wallet balance. Available: " + amountText(result.balance) + "." };
     }
 
-    let transaction = await WalletTransaction.findById(transactionId);
+    const transaction = await WalletTransaction.findById(transactionId);
     try {
-        await postStaffReview(interaction.client, transaction);
+        await postStaffReview(client, transaction);
     } catch (error) {
         await withWalletTransaction(async session => {
             const rejected = await WalletTransaction.updateOne(
@@ -476,14 +481,14 @@ async function handleWithdrawalSubmit(interaction) {
                 { session }
             );
             if (rejected.modifiedCount === 1) {
-                await creditWallet(session, interaction.guildId, interaction.user.id, amount);
+                await creditWallet(session, guildId, userId, amount);
             }
         });
         console.error("WALLET WITHDRAWAL REVIEW POST FAILED:", error.message || error);
-        return interaction.editReply("Your withdrawal request could not be sent to staff. The held amount has been returned to your wallet.");
+        return { ok: false, status: 503, message: "Your withdrawal request could not be sent to staff. The held amount has been returned to your wallet." };
     }
 
-    return interaction.editReply("Withdrawal request sent. " + amountText(amount) + " is held until staff sends the payout or rejects the request.");
+    return { ok: true, message: "Withdrawal request sent. " + amountText(amount) + " is held until staff sends the payout or rejects the request." };
 }
 
 async function handleWalletReview(interaction, parts) {
@@ -662,4 +667,4 @@ async function handleWalletInteraction(interaction) {
     return false;
 }
 
-module.exports = { handleWalletInteraction, ensureWalletPanel, syncApprovedDepositRoles, submitWalletDeposit, walletQrBuffer, MIN_DEPOSIT, MAX_AMOUNT, MAX_PROOF_BYTES };
+module.exports = { handleWalletInteraction, ensureWalletPanel, syncApprovedDepositRoles, submitWalletDeposit, submitWalletWithdrawal, validUpiId, walletQrBuffer, MIN_DEPOSIT, MIN_WITHDRAWAL, MAX_AMOUNT, MAX_PROOF_BYTES };

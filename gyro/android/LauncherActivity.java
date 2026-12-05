@@ -20,6 +20,13 @@ import android.widget.Toast;
 public final class LauncherActivity extends Activity {
     private WebView web;
     private boolean installAfterSettings;
+    private final android.os.Handler roomHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable roomPoll = new Runnable() {
+        @Override public void run() {
+            RoomAlerts.check(LauncherActivity.this);
+            roomHandler.postDelayed(this, 15000);
+        }
+    };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -80,7 +87,8 @@ public final class LauncherActivity extends Activity {
         });
         layout.addView(web, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
         setContentView(layout);
-        if (savedInstanceState == null || web.restoreState(savedInstanceState) == null) web.loadUrl(app.toString());
+        if (getIntent().getBooleanExtra("showRooms", false)) web.loadUrl(app + "#rooms");
+        else if (savedInstanceState == null || web.restoreState(savedInstanceState) == null) web.loadUrl(app.toString());
         Updates.schedule(this);
         if (getIntent().getBooleanExtra("showUpdate", false)) checkForUpdate(true);
         else checkForUpdate(false);
@@ -92,6 +100,16 @@ public final class LauncherActivity extends Activity {
     }
 
     private android.webkit.ValueCallback<Uri[]> fileCallback;
+
+    @Override protected void onResume() {
+        super.onResume();
+        roomHandler.post(roomPoll);
+    }
+
+    @Override protected void onPause() {
+        roomHandler.removeCallbacks(roomPoll);
+        super.onPause();
+    }
 
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
