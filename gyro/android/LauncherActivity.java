@@ -18,6 +18,7 @@ import android.widget.LinearLayout;
 import android.widget.Toast;
 
 public final class LauncherActivity extends Activity {
+    private static final int GYRO_BACKGROUND = 0xff10121a;
     private WebView web;
     private boolean installAfterSettings;
     private final android.os.Handler roomHandler = new android.os.Handler(android.os.Looper.getMainLooper());
@@ -35,6 +36,12 @@ public final class LauncherActivity extends Activity {
         Uri app = Uri.parse(getString(R.string.gyro_url));
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
+        layout.setBackgroundColor(GYRO_BACKGROUND);
+        getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(GYRO_BACKGROUND));
+        if (Build.VERSION.SDK_INT >= 29) {
+            getWindow().setStatusBarContrastEnforced(false);
+            getWindow().setNavigationBarContrastEnforced(false);
+        }
         if (Build.VERSION.SDK_INT >= 35) {
             layout.setOnApplyWindowInsetsListener((view, insets) -> {
                 android.graphics.Insets bars = insets.getInsets(android.view.WindowInsets.Type.systemBars() |
@@ -42,6 +49,10 @@ public final class LauncherActivity extends Activity {
                 view.setPadding(bars.left, bars.top, bars.right, bars.bottom);
                 return insets;
             });
+        } else {
+            getWindow().setStatusBarColor(GYRO_BACKGROUND);
+            getWindow().setNavigationBarColor(GYRO_BACKGROUND);
+            if (Build.VERSION.SDK_INT >= 28) getWindow().setNavigationBarDividerColor(GYRO_BACKGROUND);
         }
 
         try {
@@ -55,6 +66,7 @@ public final class LauncherActivity extends Activity {
             setContentView(layout);
             return;
         }
+        web.setBackgroundColor(GYRO_BACKGROUND);
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
         web.getSettings().setUserAgentString(web.getSettings().getUserAgentString() + " GyroAndroid GyroExternalOAuth");

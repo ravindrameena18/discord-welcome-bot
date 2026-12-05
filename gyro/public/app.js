@@ -424,6 +424,15 @@ select("refresh").addEventListener("click", () => {
     }
 });
 select("account").addEventListener("click", () => authDialog());
+const profile = select("profile");
+document.addEventListener("click", event => {
+    if (profile.open && !profile.contains(event.target)) profile.open = false;
+}, true);
+document.addEventListener("keydown", event => {
+    if (event.key !== "Escape" || !profile.open || dialog.open) return;
+    profile.open = false;
+    profile.querySelector("summary").focus();
+});
 select("sign-out").addEventListener("click", async () => {
     select("sign-out").disabled = true;
     try {
