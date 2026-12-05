@@ -190,10 +190,14 @@ function matchCard(match) {
 
 function renderDashboard(next) {
     dashboard = next;
-    select("account").textContent = next.username ? "Sign out" : "Sign in";
-    select("player-account").textContent = next.username
+    select("account").hidden = Boolean(next.username);
+    select("profile").hidden = !next.username;
+    if (!next.username) select("profile").open = false;
+    const accountName = next.username
         ? (next.provider === "discord" ? "Discord · " : "Gyro · ") + next.username
         : "";
+    select("player-account").textContent = accountName;
+    select("profile-name").textContent = accountName;
     select("balance").textContent = next.username ? money.format(next.balance) : "—";
     const sorted = next.tournaments.sort((left, right) => {
         const priority = Number(joinable(right)) - Number(joinable(left));
@@ -248,18 +252,19 @@ select("refresh").addEventListener("click", () => {
     refreshDashboard();
     refreshAnnouncements();
 });
-select("account").addEventListener("click", async () => {
-    if (!dashboard?.username) return authDialog();
-    select("account").disabled = true;
+select("account").addEventListener("click", () => authDialog());
+select("sign-out").addEventListener("click", async () => {
+    select("sign-out").disabled = true;
     try {
         await api("/logout", { method: "POST" });
         renderDashboard({ username: null, balance: 0, payment: null, activity: [], tournaments: [] });
+        select("account").focus();
         message("feedback", "Signed out.");
         await refreshDashboard();
     } catch (error) {
         message("feedback", error.message);
     } finally {
-        select("account").disabled = false;
+        select("sign-out").disabled = false;
     }
 });
 

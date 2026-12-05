@@ -7,21 +7,24 @@
     <title>Gyro | Player app</title>
     <link rel="icon" href="/gyro/icon-192.png">
     <link rel="apple-touch-icon" href="/gyro/icon-192.png">
-    <link rel="manifest" href="/gyro/manifest.webmanifest">
     <link rel="stylesheet" href="/gyro/gyro.css">
-    <script src="/gyro/install.js" defer></script>
     <script src="/gyro/app.js" defer></script>
 </head>
 <body>
     <header class="topbar wrap">
         <a class="brand" href="/gyro/"><img src="/gyro/icon-192.png" alt=""> GYRO</a>
         <div class="actions">
-            <button type="button" class="button secondary" id="install">Install</button>
             <button type="button" class="button" id="account">Sign in</button>
+            <details class="profile" id="profile" hidden>
+                <summary class="button secondary">Profile</summary>
+                <div class="panel profile-panel">
+                    <p id="profile-name"></p>
+                    <button type="button" class="button secondary" id="sign-out">Sign out</button>
+                </div>
+            </details>
         </div>
     </header>
     <main class="wrap dashboard">
-        <p class="install-help" id="install-help" role="status" hidden></p>
         <div class="dashboard-title">
             <div><p class="eyebrow">GYRO ESPORTS</p><h1>Player app</h1></div>
             <button class="button secondary" type="button" id="refresh">Refresh</button>

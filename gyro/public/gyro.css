@@ -26,6 +26,10 @@ h1, h2, h3, p { margin: 0 0 .75rem; overflow-wrap: anywhere; }
 .brand img { width: 2rem; height: 2rem; border-radius: .5rem; }
 .actions { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem; }
 .topbar .actions { justify-content: flex-end; }
+.profile { position: relative; }
+.profile > summary { list-style: none; cursor: pointer; }
+.profile > summary::-webkit-details-marker { display: none; }
+.profile-panel { position: absolute; z-index: 2; top: calc(100% + .5rem); right: 0; width: min(19rem, calc(100vw - 2rem)); }
 .button { display: inline-flex; justify-content: center; align-items: center; padding: .7rem .95rem; min-height: 2.75rem; border-radius: .55rem; border: 1px solid transparent; background: var(--accent); color: #191e0b; text-decoration: none; font-size: .9rem; font-weight: 800; text-align: center; }
 .button:hover:not(:disabled) { filter: brightness(1.13); }
 .secondary { background: var(--panel); color: var(--text); border-color: var(--line); }
