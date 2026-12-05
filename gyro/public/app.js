@@ -110,12 +110,66 @@ function authDialog(registering = false, afterSignIn) {
         if (dashboard?.username) afterSignIn?.();
     }), button(registering ? "Use an existing account" : "Create a Gyro account", () => authDialog(!registering, afterSignIn), "secondary"));
     if (dashboard?.discordSignIn) {
-        const discord = element("a", "Continue with Discord", "button secondary");
+        const discord = element("a", "Continue with Discord", "button discord-sign-in");
         discord.href = "/gyro/api/auth/discord";
+        if (navigator.userAgent.includes("GyroExternalOAuth")) {
+            discord.addEventListener("click", event => {
+                event.preventDefault();
+                beginMobileDiscord();
+            });
+        }
         content.prepend(discord);
         content.prepend(element("p", "Discord members use their existing server wallet and tournament entries. Email accounts have their own wallet."));
     }
     showDialog(label, content);
+}
+
+let mobileDiscordTimer;
+let mobileDiscordChecking = false;
+
+async function beginMobileDiscord() {
+    if (mobileDiscordChecking) return;
+    mobileDiscordChecking = true;
+    try {
+        const login = await api("/auth/discord/mobile/start", { method: "POST" });
+        sessionStorage.setItem("gyro-discord-login", JSON.stringify(login));
+        message("dialog-error", "Authorize Discord, then return to Gyro to finish signing in.");
+        location.assign("/gyro/api/auth/discord/mobile/open/" + login.ticket);
+        clearTimeout(mobileDiscordTimer);
+        mobileDiscordTimer = setTimeout(finishMobileDiscord, 4000);
+    } catch (error) {
+        message("dialog-error", error.message);
+    } finally {
+        mobileDiscordChecking = false;
+    }
+}
+
+async function finishMobileDiscord() {
+    clearTimeout(mobileDiscordTimer);
+    const saved = sessionStorage.getItem("gyro-discord-login");
+    if (!saved || document.hidden || mobileDiscordChecking) return;
+    mobileDiscordChecking = true;
+    try {
+        const { status } = await api("/auth/discord/mobile/finish", { method: "POST", body: JSON.parse(saved) });
+        if (status === "pending") {
+            mobileDiscordTimer = setTimeout(finishMobileDiscord, 4000);
+            return;
+        }
+        sessionStorage.removeItem("gyro-discord-login");
+        if (status === "success") {
+            if (dialog.open) dialog.close();
+            message("feedback", "Signed in with Discord.");
+            await refreshDashboard();
+        } else {
+            message(dialog.open ? "dialog-error" : "feedback", status === "membership"
+                ? "Join the Gyro Discord server with that account first."
+                : "Discord sign-in could not be completed. Try again.");
+        }
+    } catch {
+        mobileDiscordTimer = setTimeout(finishMobileDiscord, 8000);
+    } finally {
+        mobileDiscordChecking = false;
+    }
 }
 
 function joinDialog(match) {
@@ -364,8 +418,10 @@ async function refreshPayouts() {
 
 refreshDashboard();
 showSection();
+if (navigator.userAgent.includes("GyroExternalOAuth")) finishMobileDiscord();
 window.addEventListener("hashchange", showSection);
 document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && navigator.userAgent.includes("GyroExternalOAuth")) finishMobileDiscord();
     if (!document.hidden && !dialog.open) refreshDashboard();
 });
 setInterval(() => {

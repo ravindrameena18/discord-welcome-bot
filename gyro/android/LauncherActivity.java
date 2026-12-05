@@ -57,7 +57,7 @@ public final class LauncherActivity extends Activity {
         }
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
-        web.getSettings().setUserAgentString(web.getSettings().getUserAgentString() + " GyroAndroid");
+        web.getSettings().setUserAgentString(web.getSettings().getUserAgentString() + " GyroAndroid GyroExternalOAuth");
         web.getSettings().setAllowFileAccess(false);
         web.getSettings().setAllowContentAccess(false);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
@@ -96,7 +96,9 @@ public final class LauncherActivity extends Activity {
                 Uri url = request.getUrl();
                 if (!"https".equals(url.getScheme())) return true;
                 String host = url.getHost();
-                if (app.getHost().equals(host) || "discord.com".equals(host)) return false;
+                boolean mobileLogin = app.getHost().equals(host) &&
+                    url.getPath() != null && url.getPath().startsWith("/gyro/api/auth/discord/mobile/open/");
+                if (!mobileLogin && app.getHost().equals(host)) return false;
                 try {
                     startActivity(new Intent(Intent.ACTION_VIEW, url));
                 } catch (android.content.ActivityNotFoundException ignored) {
@@ -120,6 +122,14 @@ public final class LauncherActivity extends Activity {
     }
 
     private android.webkit.ValueCallback<Uri[]> fileCallback;
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (web == null) return;
+        if (intent.getBooleanExtra("showRooms", false)) web.loadUrl(getString(R.string.gyro_url) + "#rooms");
+        if (intent.getBooleanExtra("showUpdate", false)) checkForUpdate(true);
+    }
 
     @Override protected void onResume() {
         super.onResume();

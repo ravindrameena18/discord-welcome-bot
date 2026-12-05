@@ -33,6 +33,7 @@ h1, h2, h3, p { margin: 0 0 .75rem; overflow-wrap: anywhere; }
 .button { display: inline-flex; justify-content: center; align-items: center; padding: .7rem .95rem; min-height: 2.75rem; border-radius: .55rem; border: 1px solid transparent; background: var(--accent); color: #191e0b; text-decoration: none; font-size: .9rem; font-weight: 800; text-align: center; }
 .button:hover:not(:disabled) { filter: brightness(1.13); }
 .secondary { background: var(--panel); color: var(--text); border-color: var(--line); }
+.discord-sign-in { background: #244b3b; color: #e2fff0; border-color: #51896e; }
 .hero { display: grid; grid-template-columns: 1.15fr 1fr; align-items: center; gap: 2.5rem; min-height: 33rem; padding-block: 3rem; }
 .eyebrow { color: var(--accent); letter-spacing: .15em; font-weight: 800; font-size: .875rem; }
 h1 { font-size: clamp(2.7rem, 7vw, 6.2rem); line-height: .99; letter-spacing: -.065em; }

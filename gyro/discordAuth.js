@@ -1,9 +1,13 @@
-const { randomBytes, timingSafeEqual } = require("node:crypto");
+const { createHash, randomBytes, timingSafeEqual } = require("node:crypto");
 const { limitRequests, startSession } = require("./auth");
+const MobileLogin = require("../models/GyroDiscordLogin");
 
 const base = "https://discord.com/api/v10";
 const callbackPath = "/gyro/api/auth/discord/callback";
 const stateCookie = "gyro_discord_state";
+const randomToken = () => randomBytes(32).toString("hex");
+const hexToken = value => typeof value === "string" && /^[0-9a-f]{64}$/.test(value);
+const hash = value => createHash("sha256").update(value).digest("hex");
 
 function getDiscordConfig() {
     const clientId = process.env.CLIENT_ID?.trim();
@@ -30,8 +34,7 @@ function mountDiscordAuth(api, guildId) {
     };
     const limitOAuth = limitRequests(35, 5 * 60 * 1000);
 
-    api.get("/auth/discord", limitOAuth, (req, res) => {
-        const state = randomBytes(32).toString("hex");
+    function authorize(res, state) {
         res.cookie(stateCookie, state, { ...cookieOptions, maxAge: 10 * 60 * 1000 });
         const url = new URL("https://discord.com/oauth2/authorize");
         url.search = new URLSearchParams({
@@ -42,6 +45,39 @@ function mountDiscordAuth(api, guildId) {
             state
         }).toString();
         res.redirect(url.toString());
+    }
+
+    api.get("/auth/discord", limitOAuth, (req, res) => authorize(res, randomToken()));
+
+    api.post("/auth/discord/mobile/start", limitOAuth, async (req, res) => {
+        const ticket = randomToken();
+        const verifier = randomToken();
+        await MobileLogin.create({ _id: ticket, verifierHash: hash(verifier), expiresAt: new Date(Date.now() + 600000) });
+        res.status(201).json({ ticket, verifier });
+    });
+
+    api.get("/auth/discord/mobile/open/:ticket", limitOAuth, async (req, res) => {
+        const ticket = req.params.ticket;
+        if (!hexToken(ticket)) return res.sendStatus(404);
+        const state = randomToken();
+        const login = await MobileLogin.findOneAndUpdate({
+            _id: ticket, expiresAt: { $gt: new Date() }, state: { $exists: false }
+        }, { $set: { state } });
+        if (!login) return res.status(410).send("Discord sign-in expired. Start again in Gyro.");
+        authorize(res, state);
+    });
+
+    api.post("/auth/discord/mobile/finish", limitRequests(180, 5 * 60 * 1000), async (req, res) => {
+        const { ticket, verifier } = req.body || {};
+        if (!hexToken(ticket) || !hexToken(verifier)) return res.sendStatus(400);
+        const filter = { _id: ticket, verifierHash: hash(verifier), expiresAt: { $gt: new Date() } };
+        const login = await MobileLogin.findOneAndDelete({ ...filter, result: { $exists: true } });
+        if (!login) {
+            const pending = await MobileLogin.exists(filter);
+            return res.json({ status: pending ? "pending" : "expired" });
+        }
+        if (login.result === "success") await startSession(req, res, login.userId, login.discordName);
+        res.json({ status: login.result });
     });
 
     api.get("/auth/discord/callback", limitOAuth, async (req, res) => {
@@ -51,8 +87,17 @@ function mountDiscordAuth(api, guildId) {
         const finish = status => res.redirect("/gyro/app.html?discord=" + status);
         if (!expected || typeof state !== "string" || !/^[0-9a-f]{64}$/.test(state) ||
             !timingSafeEqual(Buffer.from(expected, "hex"), Buffer.from(state, "hex"))) return finish("expired");
-        if (error === "access_denied") return finish("cancelled");
-        if (typeof code !== "string" || !code || code.length > 512) return finish("expired");
+        const mobile = await MobileLogin.findOne({ state, expiresAt: { $gt: new Date() } }).select("_id").lean();
+        const complete = async (result, userId, discordName) => {
+            if (!mobile) {
+                if (result === "success") await startSession(req, res, userId, discordName);
+                return finish(result);
+            }
+            await MobileLogin.updateOne({ _id: mobile._id, result: { $exists: false } }, { $set: { result, userId, discordName } });
+            return res.redirect("/gyro/discord-return.html");
+        };
+        if (error === "access_denied") return complete("cancelled");
+        if (typeof code !== "string" || !code || code.length > 512) return complete("expired");
 
         try {
             const exchange = await fetch(base + "/oauth2/token", {
@@ -67,24 +112,23 @@ function mountDiscordAuth(api, guildId) {
                 }),
                 signal: AbortSignal.timeout(10000)
             });
-            if (!exchange.ok) return finish("failed");
+            if (!exchange.ok) return complete("failed");
             const { access_token: token } = await exchange.json();
-            if (typeof token !== "string" || !token) return finish("failed");
+            if (typeof token !== "string" || !token) return complete("failed");
 
             const memberResponse = await fetch(base + "/users/@me/guilds/" + encodeURIComponent(guildId) + "/member", {
                 headers: { Authorization: "Bearer " + token },
                 signal: AbortSignal.timeout(10000)
             });
-            if (memberResponse.status === 404) return finish("membership");
-            if (!memberResponse.ok) return finish("failed");
+            if (memberResponse.status === 404) return complete("membership");
+            if (!memberResponse.ok) return complete("failed");
             const { user, nick } = await memberResponse.json();
             if (typeof user?.id !== "string" || !/^\d{17,20}$/.test(user.id) || typeof user.username !== "string") {
-                return finish("failed");
+                return complete("failed");
             }
-            await startSession(req, res, user.id, nick || user.global_name || user.username);
-            return finish("success");
+            return complete("success", user.id, nick || user.global_name || user.username);
         } catch {
-            return finish("failed");
+            return complete("failed");
         }
     });
     return true;
