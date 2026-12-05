@@ -7,6 +7,17 @@ const date = new Intl.DateTimeFormat("en-IN", {
 const prizeLabels = { perKill: "Per kill", first: "1st", second: "2nd", third: "3rd" };
 let dashboard;
 let refreshSequence = 0;
+const sectionLinks = [...document.querySelectorAll(".app-nav a")];
+
+function showSection() {
+    const active = sectionLinks.find(link => link.hash === location.hash) || sectionLinks[0];
+    for (const link of sectionLinks) {
+        select(link.hash.slice(1)).hidden = link !== active;
+        if (link === active) link.setAttribute("aria-current", "page");
+        else link.removeAttribute("aria-current");
+    }
+    if (active.hash === "#announcements") refreshAnnouncements();
+}
 
 function element(tag, value, className) {
     const node = document.createElement(tag);
@@ -238,9 +249,13 @@ async function refreshAnnouncements() {
             const article = element("article", undefined, "record");
             const time = element("time", date.format(new Date(notice.publishedAt)) + " IST");
             time.dateTime = notice.publishedAt;
-            article.append(time, element("p", notice.text, "announcement-text"));
+            const watch = element("a", "Watch on YouTube", "button secondary");
+            watch.href = "https://youtu.be/" + encodeURIComponent(notice.videoId);
+            const published = element("p");
+            published.append(time);
+            article.append(element("h3", "New upload on GYRO LIVE YT"), published, watch);
             return article;
-        }) : [element("p", "No announcements yet.")]));
+        }) : [element("p", "No recent YouTube announcements.")]));
     } catch (error) {
         list.replaceChildren(element("p", error.message));
     }
@@ -254,7 +269,7 @@ select("add-funds").addEventListener("click", depositDialog);
 select("refresh").addEventListener("click", () => {
     message("feedback", "");
     refreshDashboard();
-    refreshAnnouncements();
+    if (location.hash === "#announcements") refreshAnnouncements();
 });
 select("account").addEventListener("click", () => authDialog());
 select("sign-out").addEventListener("click", async () => {
@@ -285,12 +300,13 @@ if (discordResult) {
     history.replaceState(null, "", location.pathname + location.hash);
 }
 refreshDashboard();
-refreshAnnouncements();
+showSection();
+window.addEventListener("hashchange", showSection);
 document.addEventListener("visibilitychange", () => {
     if (!document.hidden && !dialog.open) refreshDashboard();
 });
 setInterval(() => {
     if (document.hidden || dialog.open) return;
     refreshDashboard();
-    refreshAnnouncements();
+    if (location.hash === "#announcements") refreshAnnouncements();
 }, 30000);

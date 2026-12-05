@@ -46,7 +46,8 @@ h1 { font-size: clamp(2.7rem, 7vw, 6.2rem); line-height: .99; letter-spacing: -.
 .dashboard h1 { font-size: clamp(2.6rem, 6vw, 4.5rem); margin: 0; }
 .app-nav { display: flex; flex-wrap: wrap; gap: .75rem 1.5rem; border-bottom: 1px solid var(--line); margin-bottom: 1.5rem; padding-bottom: .85rem; }
 .app-nav a { color: var(--muted); font-weight: 650; text-underline-offset: .3rem; }
-.dashboard-grid { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); align-items: start; gap: 1.25rem; }
+.app-nav a[aria-current="page"] { color: var(--accent); }
+.dashboard-views { max-width: 48rem; }
 .stack { display: grid; gap: .85rem; }
 .panel, .match { border: 1px solid var(--line); border-radius: .85rem; background: var(--panel); padding: 1.15rem; }
 .match-header { display: flex; justify-content: space-between; gap: .8rem; align-items: start; }
@@ -68,7 +69,7 @@ input { min-width: 0; width: 100%; color: var(--text); background: var(--bg); bo
 .payment-qr { display: block; max-width: 11rem; width: 100%; margin-bottom: .85rem; }
 .feedback { margin-top: .75rem; }
 @media (max-width: 700px) {
-    .hero, .features, .dashboard-grid { grid-template-columns: 1fr; }
+    .hero, .features { grid-template-columns: 1fr; }
     .hero { gap: 1.5rem; padding-block: 2rem; }
     .hero-art { aspect-ratio: 1.55; }
     .hero-art img { width: min(49%, 15rem); }

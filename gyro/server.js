@@ -2,6 +2,7 @@ const express = require("express");
 const multer = require("multer");
 const path = require("node:path");
 const { randomUUID } = require("node:crypto");
+const config = require("../config/config.json");
 const Tournament = require("../models/Tournament");
 const Wallet = require("../models/Wallet");
 const WalletTransaction = require("../models/WalletTransaction");
@@ -44,7 +45,7 @@ function mountGyro(app, client) {
     const guildId = process.env.GUILD_ID?.trim();
     const upi = process.env.WALLET_UPI_ID?.trim() || "";
     const qr = walletQrBuffer();
-    const announcementChannelId = process.env.GYRO_ANNOUNCEMENT_CHANNEL_ID?.trim();
+    const announcementChannelId = config.YOUTUBE_NOTIFICATION_CHANNEL_ID;
     let announcementCache = { until: 0, notices: [] };
     if (process.env.GYRO_TRUST_PROXY === "1") app.set("trust proxy", 1);
 
@@ -105,9 +106,13 @@ function mountGyro(app, client) {
             return res.status(503).json({ error: "Announcements are temporarily unavailable." });
         }
         const messages = await channel.messages.fetch({ limit: 20 });
-        const notices = [...messages.values()].filter(message => message.content).map(message => ({
-            id: message.id, text: message.content, publishedAt: message.createdAt
-        }));
+        const notices = [...messages.values()].flatMap(message => {
+            if (message.author.id !== client.user.id || !message.content.includes("New Upload on GYRO LIVE YT!")) return [];
+            const videoId = message.content.match(/https:\/\/youtu\.be\/([A-Za-z0-9_-]{11})(?![A-Za-z0-9_-])/)?.[1];
+            return videoId ? [{
+                id: message.id, videoId, publishedAt: message.createdAt
+            }] : [];
+        });
         announcementCache = { until: Date.now() + 20000, notices };
         res.json(notices);
     });

@@ -31,27 +31,25 @@
         </div>
         <p role="status" class="feedback" id="feedback" hidden></p>
         <nav class="app-nav" aria-label="App sections">
-            <a href="#tournaments">Tournaments</a><a href="#wallet">Wallet</a><a href="#announcements">Announcements</a>
+            <a href="#tournaments" aria-current="page">Tournaments</a><a href="#wallet">Wallet</a><a href="#announcements">Announcements</a>
         </nav>
-        <div class="dashboard-grid">
+        <div class="dashboard-views">
             <section id="tournaments">
                 <h2>Tournaments</h2>
                 <div id="tournament-list" class="stack"><p>Loading tournaments…</p></div>
             </section>
-            <aside class="stack">
-                <section class="panel" id="wallet">
-                    <h2>Wallet</h2>
-                    <p id="player-account"></p>
-                    <p class="balance" id="balance">—</p>
-                    <button type="button" class="button" id="add-funds">Add funds</button>
-                    <h3>Recent activity</h3>
-                    <div id="activity"><p>Sign in to see your wallet activity.</p></div>
-                </section>
-                <section class="panel" id="announcements">
-                    <h2>Announcements</h2>
-                    <div id="announcement-list"><p>Loading announcements…</p></div>
-                </section>
-            </aside>
+            <section class="panel" id="wallet" hidden>
+                <h2>Wallet</h2>
+                <p id="player-account"></p>
+                <p class="balance" id="balance">—</p>
+                <button type="button" class="button" id="add-funds">Add funds</button>
+                <h3>Recent activity</h3>
+                <div id="activity"><p>Sign in to see your wallet activity.</p></div>
+            </section>
+            <section class="panel" id="announcements" hidden>
+                <h2>YouTube announcements</h2>
+                <div id="announcement-list"><p>Loading announcements…</p></div>
+            </section>
         </div>
     </main>
     <dialog id="action-dialog" aria-labelledby="dialog-title">
