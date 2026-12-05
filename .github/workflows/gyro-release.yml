@@ -33,6 +33,13 @@ jobs:
           }
           verify().catch(error => { console.error(error.message); process.exitCode = 1; });
           JS
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-35 build-tools;35.0.0'
       - name: Build signed Android download
         env:
           GYRO_ANDROID_KEYSTORE_BASE64: ${{ secrets.GYRO_ANDROID_KEYSTORE_BASE64 }}
@@ -41,7 +48,6 @@ jobs:
           GYRO_ANDROID_KEY_PASSWORD: ${{ secrets.GYRO_ANDROID_KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          sdkmanager "platforms;android-35" "build-tools;35.0.0"
           export GYRO_ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/gyro-signing.keystore"
           trap 'rm -f -- "$GYRO_ANDROID_KEYSTORE_PATH"' EXIT
           umask 077
