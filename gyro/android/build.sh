@@ -30,7 +30,7 @@ cp "$source_dir/../public/icon-192.png" "$work/res/drawable-nodpi/gyro_icon.png"
     --java "$work/java" -o "$work/unsigned.apk" "$work/resources.zip"
 mkdir -p "$work/classes"
 javac -source 8 -target 8 -bootclasspath "$platform" -d "$work/classes" \
-    "$source_dir/LauncherActivity.java" "$work/java/com/gyro/esports/R.java"
+    "$source_dir/"*.java "$work/java/com/gyro/esports/R.java"
 jar cf "$work/classes.jar" -C "$work/classes" .
 "$tools/d8" --min-api 23 --lib "$platform" --output "$work/dex" "$work/classes.jar"
 (cd "$work/dex" && zip -q -0 "$work/unsigned.apk" classes.dex)

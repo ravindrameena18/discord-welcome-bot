@@ -1,26 +1,152 @@
 package com.gyro.esports;
 
+import android.Manifest;
 import android.app.Activity;
-import android.content.ActivityNotFoundException;
+import android.app.AlertDialog;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
-import android.widget.TextView;
+import android.provider.Settings;
+import android.webkit.CookieManager;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.Toast;
 
 public final class LauncherActivity extends Activity {
+    private WebView web;
+    private boolean installAfterSettings;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        installAfterSettings = savedInstanceState != null && savedInstanceState.getBoolean("installAfterSettings");
         Uri app = Uri.parse(getString(R.string.gyro_url));
+        LinearLayout layout = new LinearLayout(this);
+        layout.setOrientation(LinearLayout.VERTICAL);
+        if (Build.VERSION.SDK_INT >= 35) {
+            layout.setOnApplyWindowInsetsListener((view, insets) -> {
+                android.graphics.Insets bars = insets.getInsets(android.view.WindowInsets.Type.systemBars() |
+                    android.view.WindowInsets.Type.displayCutout() | android.view.WindowInsets.Type.ime());
+                view.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+                return insets;
+            });
+        }
+        Button updates = new Button(this);
+        updates.setText("Check for updates");
+        updates.setOnClickListener(view -> checkForUpdate(true));
+        layout.addView(updates);
+
+        web = new WebView(this);
+        web.getSettings().setJavaScriptEnabled(true);
+        web.getSettings().setDomStorageEnabled(true);
+        web.getSettings().setUserAgentString(web.getSettings().getUserAgentString() + " GyroAndroid");
+        web.getSettings().setAllowFileAccess(false);
+        web.getSettings().setAllowContentAccess(false);
+        CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
+        web.setWebChromeClient(new android.webkit.WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView view, android.webkit.ValueCallback<Uri[]> callback, FileChooserParams params) {
+                if (fileCallback != null) fileCallback.onReceiveValue(null);
+                fileCallback = callback;
+                try {
+                    startActivityForResult(params.createIntent(), 11);
+                    return true;
+                } catch (android.content.ActivityNotFoundException error) {
+                    fileCallback = null;
+                    callback.onReceiveValue(null);
+                    return true;
+                }
+            }
+        });
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                Uri url = request.getUrl();
+                if (!"https".equals(url.getScheme())) return true;
+                String host = url.getHost();
+                if (app.getHost().equals(host) || "discord.com".equals(host)) return false;
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, url));
+                } catch (android.content.ActivityNotFoundException ignored) {
+                    Toast.makeText(LauncherActivity.this, "No app can open this link.", Toast.LENGTH_SHORT).show();
+                }
+                return true;
+            }
+        });
+        layout.addView(web, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
+        setContentView(layout);
+        if (savedInstanceState == null || web.restoreState(savedInstanceState) == null) web.loadUrl(app.toString());
+        Updates.schedule(this);
+        if (getIntent().getBooleanExtra("showUpdate", false)) checkForUpdate(true);
+        else checkForUpdate(false);
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
+            !getPreferences(MODE_PRIVATE).getBoolean("notificationPrompt", false)) {
+            getPreferences(MODE_PRIVATE).edit().putBoolean("notificationPrompt", true).apply();
+            requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, 5);
+        }
+    }
+
+    private android.webkit.ValueCallback<Uri[]> fileCallback;
+
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request == 11 && fileCallback != null) {
+            fileCallback.onReceiveValue(android.webkit.WebChromeClient.FileChooserParams.parseResult(result, data));
+            fileCallback = null;
+        }
+        if (request == 12 && installAfterSettings) {
+            installAfterSettings = false;
+            if (Build.VERSION.SDK_INT >= 26 && getPackageManager().canRequestPackageInstalls()) checkForUpdate(true);
+        }
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        web.saveState(state);
+        state.putBoolean("installAfterSettings", installAfterSettings);
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (web.canGoBack()) web.goBack();
+        else super.onBackPressed();
+    }
+
+    private void checkForUpdate(boolean interactive) {
+        Updates.run(this, (version, ready, failed) -> runOnUiThread(() -> {
+            if (isFinishing() || isDestroyed() || !interactive) return;
+            if (ready != null) {
+                new AlertDialog.Builder(this).setTitle("Gyro " + version + " is ready")
+                    .setMessage("Install this signed update now?")
+                    .setNegativeButton("Later", null)
+                    .setPositiveButton("Install", (dialog, which) -> install(ready)).show();
+            } else {
+                String message = failed ? "Update check failed. Try again later."
+                    : version == null ? "Gyro is up to date." : "Downloading Gyro " + version + "…";
+                Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+            }
+        }));
+    }
+
+    private void install(Uri apk) {
+        if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
+            installAfterSettings = true;
+            startActivityForResult(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())), 12);
+            return;
+        }
+        Intent installer = new Intent(Intent.ACTION_VIEW).setDataAndType(apk, "application/vnd.android.package-archive")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         try {
-            startActivity(new Intent(Intent.ACTION_VIEW, app));
-            finish();
-        } catch (ActivityNotFoundException error) {
-            TextView message = new TextView(this);
-            message.setPadding(32, 32, 32, 32);
-            message.setText("Open Gyro in a browser: " + app);
-            message.setTextIsSelectable(true);
-            setContentView(message);
+            startActivity(installer);
+        } catch (android.content.ActivityNotFoundException error) {
+            Toast.makeText(this, "Android could not open the update installer.", Toast.LENGTH_LONG).show();
         }
     }
 }

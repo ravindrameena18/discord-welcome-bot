@@ -1,4 +1,4 @@
-name: Gyro Android release
+name: Gyro Android and Windows release
 
 on:
   push:
@@ -6,10 +6,10 @@ on:
       - 'gyro-v*'
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  release:
+  android:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -53,10 +53,67 @@ jobs:
           umask 077
           printf '%s' "$GYRO_ANDROID_KEYSTORE_BASE64" | base64 --decode > "$GYRO_ANDROID_KEYSTORE_PATH"
           bash gyro/android/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gyro-android
+          path: Gyro-Android.apk
+          if-no-files-found: error
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    env:
+      GYRO_PUBLIC_ORIGIN: ${{ vars.GYRO_PUBLIC_ORIGIN }}
+    defaults:
+      run:
+        working-directory: gyro/desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Build the Windows installer and update manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          node -e '
+            const fs = require("node:fs");
+            const origin = new URL(process.env.GYRO_PUBLIC_ORIGIN);
+            if (origin.protocol !== "https:" || origin.username || origin.password ||
+                origin.pathname !== "/" || origin.search || origin.hash) throw Error("Set the public Gyro HTTPS origin.");
+            if (!/^gyro-v[0-9]+\.[0-9]+\.[0-9]+$/.test(process.env.GITHUB_REF_NAME)) throw Error("Use a gyro-vX.Y.Z tag.");
+            fs.writeFileSync("config.json", JSON.stringify({ origin: origin.origin }));
+          '
+          npm ci
+          npm version "${GITHUB_REF_NAME#gyro-v}" --no-git-tag-version --allow-same-version
+          npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gyro-windows
+          path: |
+            gyro/desktop/dist/Gyro-Windows.exe
+            gyro/desktop/dist/Gyro-Windows.exe.blockmap
+            gyro/desktop/dist/latest.yml
+          if-no-files-found: error
+  release:
+    needs: [android, windows]
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    env:
+      GYRO_PUBLIC_ORIGIN: ${{ vars.GYRO_PUBLIC_ORIGIN }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+          path: release
       - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" Gyro-Android.apk --verify-tag \
+          set -euo pipefail
+          test -s release/latest.yml
+          test -s release/Gyro-Windows.exe.blockmap
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            release/Gyro-Android.apk release/Gyro-Windows.exe release/Gyro-Windows.exe.blockmap release/latest.yml \
             --title "Gyro Esports $GITHUB_REF_NAME" \
-            --notes "Install Gyro-Android.apk on Android to open the live Gyro player app in your browser. The installable web app for Android, iOS and desktop is available at ${GYRO_PUBLIC_ORIGIN%/}/gyro/."
+            --notes "Download Gyro-Android.apk for Android or Gyro-Windows.exe for Windows x64. Gyro downloads updates automatically. Android asks you to approve installation. Windows installs when you close Gyro, or when you click the update-ready notification. Web app: ${GYRO_PUBLIC_ORIGIN%/}/gyro/"

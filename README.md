@@ -14,11 +14,11 @@ The bot hosts the download page at `/gyro/`, the installable app at `/gyro/app.h
 - Both account types send wallet requests to the existing staff review channel. Closing the roster and running `/tournament-send-room` makes room credentials available to approved Gyro players for the same five-minute window.
 - Set the web service health check to `/health`. If the service sits behind exactly one trusted reverse proxy that overwrites forwarded headers, set `GYRO_TRUST_PROXY=1`.
 
-### GitHub Android release
+### GitHub Android and Windows releases
 
-The Android APK opens the hosted Gyro app in the player's browser. Android, iOS and desktop can also install the PWA from the hosted download page.
+The Android APK and Windows x64 EXE display the hosted Gyro app inside their own windows. Android checks on launch and schedules background checks when connected. It downloads a newer signed APK and uses Android's permission and installation prompts. Windows checks on launch and every 30 minutes while running. It downloads updates automatically, notifies players, and installs on quit or when they choose to restart and install. Android and Windows show notifications according to the device's notification settings. The web app remains available from the hosted download page.
 
-After deploying the Node service, set the repository Actions variable `GYRO_PUBLIC_ORIGIN` to the same public origin. Add repository Actions secrets `GYRO_ANDROID_KEYSTORE_BASE64`, `GYRO_ANDROID_STORE_PASSWORD`, `GYRO_ANDROID_KEY_ALIAS` and `GYRO_ANDROID_KEY_PASSWORD` for a release signing key. Keep that key for future updates. Push a tag such as `gyro-v1.0.0` to run the release workflow. It checks the live service, builds and verifies the signed APK, then attaches `Gyro-Android.apk` to the GitHub Release.
+After deploying the Node service, set the repository Actions variable `GYRO_PUBLIC_ORIGIN` to the same public origin. Add repository Actions secrets `GYRO_ANDROID_KEYSTORE_BASE64`, `GYRO_ANDROID_STORE_PASSWORD`, `GYRO_ANDROID_KEY_ALIAS` and `GYRO_ANDROID_KEY_PASSWORD` for a release signing key. Keep that key for future updates. Push an increasing tag such as `gyro-v1.1.0` to build both apps and publish the APK, EXE and Windows update metadata together. The initial Windows installer is unsigned.
 
 ---
 

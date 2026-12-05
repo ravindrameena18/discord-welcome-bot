@@ -6,7 +6,8 @@ if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("/gyro/sw.js").catch(error => console.error("Gyro install setup failed", error));
 }
 
-if (matchMedia("(display-mode: standalone)").matches || navigator.standalone) installButton.hidden = true;
+if (matchMedia("(display-mode: standalone)").matches || navigator.standalone ||
+    /GyroAndroid|GyroWindows/.test(navigator.userAgent)) installButton.hidden = true;
 window.addEventListener("beforeinstallprompt", event => {
     event.preventDefault();
     installPrompt = event;

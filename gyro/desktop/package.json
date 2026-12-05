@@ -1,0 +1,32 @@
+{
+  "name": "gyro-esports",
+  "version": "1.1.0",
+  "private": true,
+  "description": "Gyro Esports desktop player app",
+  "author": "Gyro Esports",
+  "main": "main.js",
+  "scripts": {
+    "build": "electron-builder --win nsis --x64 --publish never"
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11"
+  },
+  "devDependencies": {
+    "electron": "45.6.1",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.gyro.esports",
+    "productName": "Gyro Esports",
+    "artifactName": "Gyro-Windows.${ext}",
+    "files": ["main.js", "config.json", "package.json"],
+    "directories": { "output": "dist" },
+    "win": { "icon": "../public/icon-512.png" },
+    "nsis": { "perMachine": false },
+    "publish": {
+      "provider": "generic",
+      "url": "https://github.com/ravindrameena18/discord-welcome-bot/releases/latest/download/",
+      "useMultipleRangeRequest": false
+    }
+  }
+}
