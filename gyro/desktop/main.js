@@ -34,7 +34,7 @@ function openLink(url, event) {
 function createWindow() {
     window = new BrowserWindow({
         width: 1140, height: 820, minWidth: 460, minHeight: 600,
-        title: "Gyro Esports",
+        title: " ",
         titleBarStyle: "hidden",
         titleBarOverlay: { color: "#10121a", symbolColor: "#f6f7fb", height: 32 },
         backgroundColor: "#10121a",
@@ -118,8 +118,8 @@ function trustedPage(url) {
 }
 
 function trustedUpdateSender(event) {
-    return event.sender === window?.webContents && event.senderFrame === window.webContents.mainFrame &&
-        trustedPage(event.senderFrame.url);
+    return Boolean(window && event.sender === window.webContents && event.senderFrame && !event.senderFrame.parent &&
+        trustedPage(event.senderFrame.url));
 }
 
 function focusGyro() {
@@ -176,6 +176,7 @@ if (!app.requestSingleInstanceLock()) {
         checkRooms();
         setInterval(checkRooms, 15000).unref();
         autoUpdater.autoDownload = false;
+        autoUpdater.disableDifferentialDownload = true;
         autoUpdater.autoInstallOnAppQuit = true;
         autoUpdater.on("update-available", info => {
             setUpdate("available", { version: info.version });

@@ -29,6 +29,16 @@ if (window.gyroUpdate && select("desktop-updates")) {
     window.gyroUpdate.state().then(renderUpdate).catch(console.error);
 }
 document.documentElement.classList.toggle("gyro-windows", navigator.userAgent.includes("GyroWindows"));
+if (navigator.userAgent.includes("GyroAndroid")) {
+    const brand = select("player-brand");
+    const profile = select("profile");
+    const summary = profile.querySelector("summary");
+    document.documentElement.classList.add("gyro-android");
+    brand.after(profile);
+    summary.className = "brand";
+    summary.setAttribute("aria-label", "Gyro profile");
+    summary.replaceChildren(...[...brand.childNodes].map(node => node.cloneNode(true)));
+}
 const dialog = select("action-dialog");
 const money = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 });
 const date = new Intl.DateTimeFormat("en-IN", {
@@ -362,6 +372,7 @@ function renderDashboard(next) {
     dashboardSnapshot = JSON.stringify(next);
     select("account").hidden = Boolean(next.username);
     select("profile").hidden = !next.username;
+    if (navigator.userAgent.includes("GyroAndroid")) select("player-brand").hidden = Boolean(next.username);
     if (!next.username) select("profile").open = false;
     const accountName = next.username
         ? (next.provider === "discord" ? "Discord · " : "Gyro · ") + next.username
