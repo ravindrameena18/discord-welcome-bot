@@ -47,7 +47,6 @@ function showSection() {
         else link.removeAttribute("aria-current");
     }
     if (active.hash === "#announcements") {
-        refreshAnnouncements();
         refreshPayouts();
     }
 }
@@ -389,26 +388,6 @@ function refreshDashboard({ reuse = false } = {}) {
     return dashboardRequest;
 }
 
-async function refreshAnnouncements() {
-    const list = select("announcement-list");
-    try {
-        const notices = await api("/announcements");
-        list.replaceChildren(...(notices.length ? notices.map(notice => {
-            const article = element("article", undefined, "record");
-            const time = element("time", date.format(new Date(notice.publishedAt)) + " IST");
-            time.dateTime = notice.publishedAt;
-            const watch = element("a", "Watch on YouTube", "button secondary");
-            watch.href = "https://youtu.be/" + encodeURIComponent(notice.videoId);
-            const published = element("p");
-            published.append(time);
-            article.append(element("h3", "New upload on GYRO LIVE YT"), published, watch);
-            return article;
-        }) : [element("p", "No recent YouTube announcements.")]));
-    } catch (error) {
-        list.replaceChildren(element("p", error.message));
-    }
-}
-
 select("close-dialog").addEventListener("click", () => dialog.close());
 dialog.addEventListener("cancel", event => {
     if (select("close-dialog").disabled) event.preventDefault();
@@ -419,7 +398,6 @@ select("refresh").addEventListener("click", () => {
     message("feedback", "");
     refreshDashboard();
     if (location.hash === "#announcements") {
-        refreshAnnouncements();
         refreshPayouts();
     }
 });
@@ -479,7 +457,6 @@ setInterval(() => {
     if (document.hidden || dialog.open) return;
     refreshDashboard({ reuse: true });
     if (location.hash === "#announcements") {
-        refreshAnnouncements();
         refreshPayouts();
     }
 }, 30000);

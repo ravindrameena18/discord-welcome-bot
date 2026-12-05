@@ -2,7 +2,6 @@ const express = require("express");
 const multer = require("multer");
 const path = require("node:path");
 const { randomUUID } = require("node:crypto");
-const config = require("../config/config.json");
 const Tournament = require("../models/Tournament");
 const Wallet = require("../models/Wallet");
 const WalletTransaction = require("../models/WalletTransaction");
@@ -46,8 +45,6 @@ function mountGyro(app, client) {
     const guildId = process.env.GUILD_ID?.trim();
     const upi = process.env.WALLET_UPI_ID?.trim() || "";
     const qr = walletQrBuffer();
-    const announcementChannelId = config.YOUTUBE_NOTIFICATION_CHANNEL_ID;
-    let announcementCache = { until: 0, notices: [] };
     if (process.env.GYRO_TRUST_PROXY === "1") app.set("trust proxy", 1);
 
     app.use("/gyro", (req, res, next) => {
@@ -123,26 +120,6 @@ function mountGyro(app, client) {
             { $project: { _id: 0, name: 1, count: 1, publishedAt: 1 } }
         ]);
         res.json(payouts);
-    });
-
-    api.get("/announcements", async (req, res) => {
-        if (!announcementChannelId) return res.json([]);
-        if (announcementCache.until > Date.now()) return res.json(announcementCache.notices);
-        if (!client.isReady()) return res.status(503).json({ error: "Discord announcements are temporarily unavailable." });
-        const channel = await client.channels.fetch(announcementChannelId).catch(() => null);
-        if (channel?.guildId !== guildId || !channel.messages) {
-            return res.status(503).json({ error: "Announcements are temporarily unavailable." });
-        }
-        const messages = await channel.messages.fetch({ limit: 20 });
-        const notices = [...messages.values()].flatMap(message => {
-            if (message.author.id !== client.user.id || !message.content.includes("New Upload on GYRO LIVE YT!")) return [];
-            const videoId = message.content.match(/https:\/\/youtu\.be\/([A-Za-z0-9_-]{11})(?![A-Za-z0-9_-])/)?.[1];
-            return videoId ? [{
-                id: message.id, videoId, publishedAt: message.createdAt
-            }] : [];
-        });
-        announcementCache = { until: Date.now() + 20000, notices };
-        res.json(notices);
     });
 
     api.post("/deposit", requireAccount, limitRequests(8, 10 * 60 * 1000), upload.single("proof"), async (req, res) => {
