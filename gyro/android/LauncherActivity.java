@@ -48,7 +48,18 @@ public final class LauncherActivity extends Activity {
         updates.setOnClickListener(view -> checkForUpdate(true));
         layout.addView(updates);
 
-        web = new WebView(this);
+        try {
+            web = new WebView(this);
+        } catch (RuntimeException error) {
+            android.util.Log.e("GyroWebView", "Could not initialize Android WebView", error);
+            updates.setVisibility(android.view.View.GONE);
+            android.widget.TextView warning = new android.widget.TextView(this);
+            warning.setPadding(32, 32, 32, 32);
+            warning.setText("Gyro could not start Android System WebView. Update or enable Android System WebView in your device settings, then reopen Gyro.");
+            layout.addView(warning);
+            setContentView(layout);
+            return;
+        }
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
         web.getSettings().setUserAgentString(web.getSettings().getUserAgentString() + " GyroAndroid");
@@ -127,13 +138,13 @@ public final class LauncherActivity extends Activity {
     @Override
     protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
-        web.saveState(state);
+        if (web != null) web.saveState(state);
         state.putBoolean("installAfterSettings", installAfterSettings);
     }
 
     @Override
     public void onBackPressed() {
-        if (web.canGoBack()) web.goBack();
+        if (web != null && web.canGoBack()) web.goBack();
         else super.onBackPressed();
     }
 

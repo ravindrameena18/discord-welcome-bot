@@ -53,6 +53,19 @@ jobs:
           umask 077
           printf '%s' "$GYRO_ANDROID_KEYSTORE_BASE64" | base64 --decode > "$GYRO_ANDROID_KEYSTORE_PATH"
           bash gyro/android/build.sh
+      - name: Enable emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", MODE="0666"' | sudo tee /etc/udev/rules.d/99-gyro-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install and launch the signed APK on Android 15
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: bash gyro/android/smoke-test.sh
       - uses: actions/upload-artifact@v4
         with:
           name: gyro-android

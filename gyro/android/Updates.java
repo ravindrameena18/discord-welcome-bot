@@ -39,9 +39,14 @@ final class Updates {
         for (JobInfo pending : scheduler.getAllPendingJobs()) {
             if (pending.getId() == JOB) return;
         }
-        scheduler.schedule(new JobInfo.Builder(JOB, new ComponentName(context, UpdateJob.class))
-            .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
-            .setPersisted(true).setPeriodic(60L * 60 * 1000).build());
+        try {
+            int result = scheduler.schedule(new JobInfo.Builder(JOB, new ComponentName(context, UpdateJob.class))
+                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                .setPersisted(true).setPeriodic(60L * 60 * 1000).build());
+            if (result != JobScheduler.RESULT_SUCCESS) android.util.Log.w("GyroUpdates", "Background update job was not scheduled");
+        } catch (SecurityException | IllegalStateException error) {
+            android.util.Log.w("GyroUpdates", "Background update job unavailable", error);
+        }
     }
 
     static void run(Context context, Result result) {
