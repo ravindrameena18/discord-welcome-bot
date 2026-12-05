@@ -26,7 +26,8 @@ h1, h2, h3, p { margin: 0 0 .75rem; overflow-wrap: anywhere; }
 .brand img { width: 2rem; height: 2rem; border-radius: .5rem; }
 .actions { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem; }
 .topbar .actions { justify-content: flex-end; }
-.desktop-updates { display: flex; gap: .45rem .65rem; align-items: center; justify-content: end; flex-wrap: wrap; color: var(--muted); font-size: .875rem; }
+.desktop-updates { display: flex; gap: .45rem .65rem; align-items: center; justify-content: end; flex-wrap: wrap; padding: .3rem .45rem .3rem .65rem; border: 1px solid var(--line); border-radius: .55rem; background: var(--panel); color: var(--muted); font-size: .875rem; }
+.desktop-updates .button { min-height: 2rem; padding: .3rem .55rem; }
 .desktop-update-progress { display: flex; gap: .5rem; align-items: center; white-space: nowrap; }
 .desktop-update-progress progress { width: clamp(4rem, 12vw, 9rem); accent-color: var(--accent); }
 .profile { position: relative; }
@@ -105,7 +106,7 @@ input { min-width: 0; width: 100%; color: var(--text); background: var(--bg); bo
 input[type="number"] { appearance: textfield; }
 input::-webkit-inner-spin-button, input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .desktop-title { display: none; }
-.gyro-windows .desktop-title { display: flex; align-items: center; padding: 0 1rem; height: 32px; font-size: .875rem; font-weight: 700; -webkit-app-region: drag; }
+.gyro-windows .desktop-title { display: block; height: 32px; -webkit-app-region: drag; }
 .payment-qr { display: block; width: min(100%, 11rem); aspect-ratio: 1; background: white; object-fit: contain; }
 .feedback { margin-top: .75rem; }
 @media (max-width: 700px) {

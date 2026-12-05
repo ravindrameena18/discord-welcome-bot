@@ -3,6 +3,8 @@ if (window.gyroUpdate && select("desktop-updates")) {
     const renderUpdate = state => {
         if (!state) return;
         const states = {
+            checking: ["Checking for updates…"],
+            current: ["Up to date", "Check", "check"],
             available: ["Update available", "Download", "download"],
             downloading: ["Downloading update"],
             ready: ["Update ready", "Install", "install"],
@@ -10,8 +12,8 @@ if (window.gyroUpdate && select("desktop-updates")) {
             "check-error": ["Update check failed", "Retry", "check"]
         };
         const info = states[state.phase];
-        select("desktop-updates").hidden = !info;
         if (!info) return;
+        select("desktop-updates").hidden = false;
         const [status, label, command] = info;
         select("desktop-update-status").textContent = status;
         const action = select("desktop-update-action");
