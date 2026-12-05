@@ -29,7 +29,7 @@ cp "$source_dir/../public/icon-192.png" "$work/res/drawable-nodpi/gyro_icon.png"
     --version-code "${GITHUB_RUN_NUMBER:-1}" --version-name "${GITHUB_REF_NAME:-gyro-local}" \
     --java "$work/java" -o "$work/unsigned.apk" "$work/resources.zip"
 mkdir -p "$work/classes"
-javac -source 8 -target 8 -bootclasspath "$platform" -d "$work/classes" \
+javac --release 8 -classpath "$platform" -d "$work/classes" \
     "$source_dir/"*.java "$work/java/com/gyro/esports/R.java"
 jar cf "$work/classes.jar" -C "$work/classes" .
 "$tools/d8" --min-api 23 --lib "$platform" --output "$work/dex" "$work/classes.jar"
