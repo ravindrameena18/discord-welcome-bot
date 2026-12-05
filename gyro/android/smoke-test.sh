@@ -15,6 +15,10 @@ for attempt in {1..15}; do
     fi
     if adb shell uiautomator dump /sdcard/gyro-window.xml >/dev/null; then
         adb shell cat /sdcard/gyro-window.xml > gyro-window.xml
+        if grep -qi 'Check for updates' gyro-window.xml; then
+            echo "The Android update toolbar should be hidden."
+            exit 1
+        fi
         if { grep -q 'Player app' gyro-window.xml && grep -q 'Room information' gyro-window.xml; } ||
             grep -qi 'Retry Gyro connection' gyro-window.xml; then
             job_state="$(adb shell cmd jobscheduler get-job-state "$package" 27)"

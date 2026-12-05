@@ -43,16 +43,11 @@ public final class LauncherActivity extends Activity {
                 return insets;
             });
         }
-        Button updates = new Button(this);
-        updates.setText("Check for updates");
-        updates.setOnClickListener(view -> checkForUpdate(true));
-        layout.addView(updates);
 
         try {
             web = new WebView(this);
         } catch (RuntimeException error) {
             android.util.Log.e("GyroWebView", "Could not initialize Android WebView", error);
-            updates.setVisibility(android.view.View.GONE);
             android.widget.TextView warning = new android.widget.TextView(this);
             warning.setPadding(32, 32, 32, 32);
             warning.setText("Gyro could not start Android System WebView. Update or enable Android System WebView in your device settings, then reopen Gyro.");
@@ -93,7 +88,7 @@ public final class LauncherActivity extends Activity {
                     web.setVisibility(android.view.View.VISIBLE);
                     web.loadUrl(app.toString());
                 });
-                if (layout.getChildCount() == 2) layout.addView(retry);
+                if (layout.getChildCount() == 1) layout.addView(retry);
             }
 
             @Override
