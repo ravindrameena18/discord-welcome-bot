@@ -9,6 +9,7 @@ const walletTransactionSchema = new mongoose.Schema({
     status: { type: String, enum: ["pending", "approved", "rejected", "paid"], default: "pending", required: true },
     referrerId: String,
     payerName: { type: String, default: null },
+    paymentReference: String,
     upiId: { type: String, default: null },
     proofUrl: { type: String, default: null },
     proofFileName: { type: String, default: null },
@@ -22,5 +23,9 @@ const walletTransactionSchema = new mongoose.Schema({
 }, { timestamps: true });
 
 walletTransactionSchema.index({ guildId: 1, userId: 1, createdAt: -1 });
+walletTransactionSchema.index({ guildId: 1, paymentReference: 1 }, {
+    unique: true,
+    partialFilterExpression: { paymentReference: { $type: "string" }, status: { $in: ["pending", "approved"] } }
+});
 
 module.exports = mongoose.models.WalletTransaction || mongoose.model("WalletTransaction", walletTransactionSchema);

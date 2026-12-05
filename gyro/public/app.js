@@ -1,0 +1,284 @@
+const select = id => document.getElementById(id);
+const dialog = select("action-dialog");
+const money = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 });
+const date = new Intl.DateTimeFormat("en-IN", {
+    dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata"
+});
+const prizeLabels = { perKill: "Per kill", first: "1st", second: "2nd", third: "3rd" };
+let dashboard;
+let refreshSequence = 0;
+
+function element(tag, value, className) {
+    const node = document.createElement(tag);
+    if (value !== undefined) node.textContent = value;
+    if (className) node.className = className;
+    return node;
+}
+
+function button(label, action, style = "") {
+    const node = element("button", label, "button " + style);
+    node.type = "button";
+    node.addEventListener("click", action);
+    return node;
+}
+
+function message(id, value) {
+    const node = select(id);
+    node.textContent = value;
+    node.hidden = !value;
+}
+
+async function api(endpoint, options = {}) {
+    const headers = { "X-Gyro-Request": "1" };
+    if (options.body && !(options.body instanceof FormData)) {
+        headers["Content-Type"] = "application/json";
+        options.body = JSON.stringify(options.body);
+    }
+    const response = await fetch("/gyro/api" + endpoint, { ...options, headers });
+    if (response.status === 204) return null;
+    const data = await response.json().catch(() => null);
+    if (!response.ok || !data) throw new Error(data?.error || "Gyro could not connect. Try again.");
+    return data;
+}
+
+function showDialog(title, content) {
+    select("dialog-title").textContent = title;
+    select("dialog-body").replaceChildren(content);
+    message("dialog-error", "");
+    if (!dialog.open) dialog.showModal();
+}
+
+function field(label, name, options = {}) {
+    const wrapper = element("label", label);
+    const input = element("input");
+    Object.assign(input, { name, required: true, ...options });
+    wrapper.append(input);
+    return wrapper;
+}
+
+function form(fields, label, submit) {
+    const node = element("form");
+    const submitButton = element("button", label, "button");
+    submitButton.type = "submit";
+    node.append(...fields, submitButton);
+    node.addEventListener("submit", async event => {
+        event.preventDefault();
+        submitButton.disabled = true;
+        select("close-dialog").disabled = true;
+        message("dialog-error", "");
+        try {
+            await submit(new FormData(node));
+        } catch (error) {
+            message("dialog-error", error.message);
+        } finally {
+            submitButton.disabled = false;
+            select("close-dialog").disabled = false;
+        }
+    });
+    return node;
+}
+
+function authDialog(registering = false, afterSignIn) {
+    const label = registering ? "Create account" : "Sign in";
+    const content = element("div", undefined, "stack");
+    content.append(form([
+        field(registering ? "Email address" : "Email address or existing Gyro username", "email", {
+            type: registering ? "email" : "text",
+            inputMode: "email", autocomplete: "username", maxLength: 254
+        }),
+        field("Password", "password", { type: "password", minLength: 10, maxLength: 128, autocomplete: registering ? "new-password" : "current-password" })
+    ], label, async data => {
+        await api("/auth/" + (registering ? "register" : "login"), { method: "POST", body: Object.fromEntries(data) });
+        dialog.close();
+        await refreshDashboard();
+        if (dashboard?.username) afterSignIn?.();
+    }), button(registering ? "Use an existing account" : "Create a Gyro account", () => authDialog(!registering, afterSignIn), "secondary"));
+    if (dashboard?.discordSignIn) {
+        const discord = element("a", "Continue with Discord", "button secondary");
+        discord.href = "/gyro/api/auth/discord";
+        content.prepend(discord);
+        content.prepend(element("p", "Discord members use their existing server wallet and tournament entries. Email accounts have their own wallet."));
+    }
+    showDialog(label, content);
+}
+
+function joinDialog(match) {
+    if (!dashboard?.username) return authDialog(false, () => joinDialog(match));
+    const paid = match.entryType === "paid";
+    const content = element("div", undefined, "stack");
+    content.append(element("p", paid
+        ? money.format(match.entryFee) + " will be held in your wallet while staff review your entry. A rejection returns the fee."
+        : "Send your in-game details for staff to review your entry."));
+    content.append(form([
+        field("In-game name", "gameName", { maxLength: 64 }),
+        field("Gaming UID", "gameUid", { maxLength: 32 })
+    ], "Request entry", async data => {
+        const result = await api("/tournaments/" + encodeURIComponent(match.id) + "/join", {
+            method: "POST", body: Object.fromEntries(data)
+        });
+        dialog.close();
+        message("feedback", result.message);
+        await refreshDashboard();
+    }));
+    showDialog("Join " + match.name, content);
+}
+
+function depositDialog() {
+    if (!dashboard?.username) return authDialog(false, depositDialog);
+    const payment = dashboard.payment;
+    const content = element("div");
+    if (!payment) {
+        showDialog("Add funds", element("p", "Payment details are unavailable. Please check again later."));
+        return;
+    }
+    content.append(element("p", "Pay using the UPI details below, then submit your receipt. Staff will verify the payment before your balance updates."));
+    if (payment.upi) content.append(element("p", "UPI ID · " + payment.upi));
+    if (payment.qr) {
+        const qr = element("img", undefined, "payment-qr");
+        qr.src = "/gyro/api/payment-qr";
+        qr.alt = "Gyro wallet payment QR";
+        content.append(qr);
+    }
+    content.append(form([
+        field("Amount in rupees", "amount", { type: "number", min: payment.minimum, max: payment.maximum, step: 1 }),
+        field("Name on payment", "payerName", { maxLength: 80 }),
+        field("UPI payment reference (UTR)", "paymentReference", { minLength: 8, maxLength: 32, pattern: "[A-Za-z0-9]{8,32}" }),
+        field("Payment screenshot (up to 8 MB)", "proof", { type: "file", accept: "image/png,image/jpeg,image/webp" })
+    ], "Send for approval", async data => {
+        const result = await api("/deposit", { method: "POST", body: data });
+        dialog.close();
+        message("feedback", result.message);
+        await refreshDashboard();
+    }));
+    showDialog("Add funds", content);
+}
+
+function joinable(match) {
+    return match.status === "open" && new Date(match.startsAt) > new Date() && match.reserved < match.capacity;
+}
+
+function matchCard(match) {
+    const article = element("article", undefined, "match");
+    const header = element("div", undefined, "match-header");
+    header.append(element("h3", match.name), element("span", match.entryType === "paid" ? money.format(match.entryFee) : "Free", "tag"));
+    article.append(header, element("p", match.map + " · " + match.mode), element("p", date.format(new Date(match.startsAt)) + " IST · " + match.reserved + "/" + match.capacity + " reserved"));
+    const prizes = Object.entries(prizeLabels).filter(([key]) => match.prizes?.[key] != null);
+    if (prizes.length) article.append(element("p", prizes.map(([key, label]) => label + " " + money.format(match.prizes[key])).join(" · ")));
+
+    if (match.entry) {
+        article.append(element("p", {
+            pending: "Entry awaiting approval",
+            rejected: "Entry declined",
+            approved: match.entry.slot ? "Entry approved · Slot " + match.entry.slot : "Entry approved"
+        }[match.entry.status]));
+    }
+    if (match.room && new Date(match.room.expiresAt) > new Date()) {
+        const room = element("div", undefined, "room");
+        room.append(element("strong", "Private room"), element("p", "Room ID · " + match.room.id), element("p", "Password · " + match.room.password));
+        article.append(room);
+        setTimeout(() => room.remove(), Math.max(0, new Date(match.room.expiresAt) - Date.now()));
+    }
+    if (joinable(match) && (!match.entry || match.entry.status === "rejected")) {
+        article.append(button(match.entry ? "Request again" : "Join tournament", () => joinDialog(match)));
+    } else if (match.status === "closed" || new Date(match.startsAt) <= new Date()) {
+        article.append(element("p", "Entries closed"));
+    } else if (!joinable(match)) {
+        article.append(element("p", "All seats reserved"));
+    }
+    return article;
+}
+
+function renderDashboard(next) {
+    dashboard = next;
+    select("account").textContent = next.username ? "Sign out" : "Sign in";
+    select("player-account").textContent = next.username
+        ? (next.provider === "discord" ? "Discord · " : "Gyro · ") + next.username
+        : "";
+    select("balance").textContent = next.username ? money.format(next.balance) : "—";
+    const sorted = next.tournaments.sort((left, right) => {
+        const priority = Number(joinable(right)) - Number(joinable(left));
+        if (priority) return priority;
+        const difference = new Date(left.startsAt) - new Date(right.startsAt);
+        return joinable(left) ? difference : -difference;
+    });
+    select("tournament-list").replaceChildren(...(sorted.length ? sorted.map(matchCard) : [element("p", "No tournaments to show yet.")]));
+    const activity = next.activity.map(item => {
+        const kind = { deposit: "Deposit", tournament_entry: "Entry fee", tournament_win: "Prize", withdrawal: "Withdrawal", referral_reward: "Referral reward" }[item.kind];
+        const title = item.tournamentName || kind;
+        return element("p", title + " · " + money.format(item.amount) + " · " + item.status, "record");
+    });
+    select("activity").replaceChildren(...(activity.length ? activity : [element("p", next.username ? "No wallet activity yet." : "Sign in to see your wallet activity.")]));
+}
+
+async function refreshDashboard() {
+    const sequence = ++refreshSequence;
+    try {
+        const data = await api("/dashboard");
+        if (sequence === refreshSequence) renderDashboard(data);
+    } catch (error) {
+        if (sequence !== refreshSequence) return;
+        if (!dashboard) select("tournament-list").replaceChildren(element("p", error.message));
+        else message("feedback", error.message);
+    }
+}
+
+async function refreshAnnouncements() {
+    const list = select("announcement-list");
+    try {
+        const notices = await api("/announcements");
+        list.replaceChildren(...(notices.length ? notices.map(notice => {
+            const article = element("article", undefined, "record");
+            const time = element("time", date.format(new Date(notice.publishedAt)) + " IST");
+            time.dateTime = notice.publishedAt;
+            article.append(time, element("p", notice.text, "announcement-text"));
+            return article;
+        }) : [element("p", "No announcements yet.")]));
+    } catch (error) {
+        list.replaceChildren(element("p", error.message));
+    }
+}
+
+select("close-dialog").addEventListener("click", () => dialog.close());
+dialog.addEventListener("cancel", event => {
+    if (select("close-dialog").disabled) event.preventDefault();
+});
+select("add-funds").addEventListener("click", depositDialog);
+select("refresh").addEventListener("click", () => {
+    message("feedback", "");
+    refreshDashboard();
+    refreshAnnouncements();
+});
+select("account").addEventListener("click", async () => {
+    if (!dashboard?.username) return authDialog();
+    select("account").disabled = true;
+    try {
+        await api("/logout", { method: "POST" });
+        renderDashboard({ username: null, balance: 0, payment: null, activity: [], tournaments: [] });
+        message("feedback", "Signed out.");
+        await refreshDashboard();
+    } catch (error) {
+        message("feedback", error.message);
+    } finally {
+        select("account").disabled = false;
+    }
+});
+
+const discordResult = new URLSearchParams(location.search).get("discord");
+if (discordResult) {
+    const resultMessages = {
+        success: "Signed in with Discord.",
+        membership: "Join the Gyro Discord server with that account first, then try again.",
+        expired: "Your Discord sign-in expired. Please try again.",
+        cancelled: "Discord sign-in cancelled.",
+        failed: "Discord sign-in could not be completed. Please try again."
+    };
+    message("feedback", resultMessages[discordResult] || "");
+    history.replaceState(null, "", location.pathname + location.hash);
+}
+refreshDashboard();
+refreshAnnouncements();
+setInterval(() => {
+    if (document.hidden || dialog.open) return;
+    refreshDashboard();
+    refreshAnnouncements();
+}, 30000);

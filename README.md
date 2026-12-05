@@ -2,6 +2,24 @@
 
 A full-featured Discord community bot built with [Discord.js v14](https://discord.js.org/) and Node.js. It provides automated member greetings, direct message onboarding, server auto-roles, self-verification buttons, moderation utility commands, and automatic YouTube video upload notifications backed by MongoDB.
 
+## Gyro player app
+
+The bot hosts the download page at `/gyro/`, the installable app at `/gyro/app.html`, and a health check at `/health`. Use the existing Node service and MongoDB deployment. After installing dependencies with `npm ci`, run `npm start`. The local download page is at http://localhost:3000/gyro/ when using the default port. On the public service, use HTTPS for browser installation and secure session cookies. **Download Gyro** opens the browser install prompt on supported devices. On iOS, use Safari's **Share → Add to Home Screen**.
+
+- Keep `GUILD_ID`, `TOKEN`, `MONGODB_URI` and the configured staff channels set for the same Discord server. Paid entries and wallet approvals require a MongoDB replica set or Atlas cluster that supports transactions.
+- Set `WALLET_UPI_ID`, `WALLET_QR_IMAGE_BASE64` or both to enable the deposit form. The existing Discord wallet approval buttons process app deposits. Match the screenshot against the actual bank payment and check for reused receipts before approving.
+- To mirror general announcements, set `GYRO_ANNOUNCEMENT_CHANNEL_ID` to a dedicated channel whose text posts you intend to publish in Gyro. Discord tournament creation feeds the tournament list through MongoDB independently of this setting.
+- Discord sign-in requires membership of the configured server and uses the player's existing Discord ID, tournament entries and wallet. Set `GYRO_PUBLIC_ORIGIN` to the Node service's public HTTPS origin and `GYRO_DISCORD_CLIENT_SECRET` to the Discord application secret for `CLIENT_ID`. In the Discord Developer Portal, register the exact redirect URL `<GYRO_PUBLIC_ORIGIN>/gyro/api/auth/discord/callback`.
+- Players who register with an email address and password receive a separate Gyro wallet and player ID. Existing Gyro username accounts can still sign in with their username. Email addresses are used as sign-in identifiers. Email verification and password reset are not configured.
+- Both account types send wallet requests to the existing staff review channel. Closing the roster and running `/tournament-send-room` makes room credentials available to approved Gyro players for the same five-minute window.
+- Set the web service health check to `/health`. If the service sits behind exactly one trusted reverse proxy that overwrites forwarded headers, set `GYRO_TRUST_PROXY=1`.
+
+### GitHub Android release
+
+The Android APK opens the hosted Gyro app in the player's browser. Android, iOS and desktop can also install the PWA from the hosted download page.
+
+After deploying the Node service, set the repository Actions variable `GYRO_PUBLIC_ORIGIN` to the same public origin. Add repository Actions secrets `GYRO_ANDROID_KEYSTORE_BASE64`, `GYRO_ANDROID_STORE_PASSWORD`, `GYRO_ANDROID_KEY_ALIAS` and `GYRO_ANDROID_KEY_PASSWORD` for a release signing key. Keep that key for future updates. Push a tag such as `gyro-v1.0.0` to run the release workflow. It checks the live service, builds and verifies the signed APK, then attaches `Gyro-Android.apk` to the GitHub Release.
+
 ---
 
 ## 📋 Table of Contents

@@ -247,6 +247,7 @@ async function syncApprovedDepositRoles(guild) {
     let failed = 0;
 
     for (const userId of userIds) {
+        if (userId.startsWith("gyro_")) continue;
         try {
             if (await addEsportsRole(guild, userId, role, "Previously verified wallet deposit")) added++;
             else alreadyHadRole++;
@@ -274,13 +275,14 @@ function buildWalletReviewEmbed(transaction, status = transaction.status, proofU
                 ? "Send the payout to the UPI ID below, then mark it paid. Rejecting returns the held amount to the player's wallet."
                 : "Tournament entry amount reserved from the player's wallet.")
         .addFields(
-            { name: "Player", value: "<@" + transaction.userId + ">", inline: true },
+            { name: "Player", value: transaction.userId.startsWith("gyro_") ? "Gyro · " + transaction.userId : "<@" + transaction.userId + ">", inline: true },
             { name: "Amount", value: amountText(transaction.amount), inline: true },
             { name: "Status", value: statusText, inline: true }
         )
         .setFooter({ text: "Wallet transaction ID: " + transaction._id });
 
     if (transaction.payerName) embed.addFields({ name: transaction.kind === "deposit" ? "Payer name" : "Account holder", value: transaction.payerName, inline: true });
+    if (transaction.paymentReference) embed.addFields({ name: "UPI reference (UTR)", value: transaction.paymentReference, inline: true });
     if (transaction.upiId) embed.addFields({ name: "UPI ID", value: transaction.upiId, inline: true });
     if (transaction.tournamentId) embed.addFields({ name: "Tournament ID", value: transaction.tournamentId });
     if (proofUrl) embed.setImage(proofUrl);
@@ -326,7 +328,7 @@ async function postStaffReview(client, transaction, proofAttachment = null) {
         embeds: [buildWalletReviewEmbed(transaction, transaction.status, proofAttachment ? "attachment://" + proofAttachment.name : null)],
         components: buildWalletReviewComponents(transaction),
         files,
-        allowedMentions: { users: [transaction.userId] }
+        allowedMentions: transaction.userId.startsWith("gyro_") ? { parse: [] } : { users: [transaction.userId] }
     });
 
     const uploadedProofUrl = message.attachments.first()?.url || null;
@@ -386,13 +388,23 @@ async function handleDepositSubmit(interaction) {
         return interaction.editReply("The screenshot must be no larger than 8 MB.");
     }
 
-    let transaction = await WalletTransaction.create({
+    const sent = await submitWalletDeposit(interaction.client, interaction.guildId, interaction.user.id, {
+        transactionId, amount, payerName, referrerId, proofBuffer, storedName
+    });
+    return interaction.editReply(sent
+        ? "Deposit request sent. Staff will verify your screenshot before crediting " + amountText(amount) + " to your wallet."
+        : "Your deposit request could not be sent to staff. Please try again later.");
+}
+
+async function submitWalletDeposit(client, guildId, userId, { transactionId, amount, payerName, paymentReference, referrerId, proofBuffer, storedName }) {
+    const transaction = await WalletTransaction.create({
         _id: transactionId,
-        guildId: interaction.guildId,
-        userId: interaction.user.id,
+        guildId,
+        userId,
         kind: "deposit",
         amount,
         payerName,
+        paymentReference,
         referrerId,
         proofFileName: storedName,
         status: "pending"
@@ -400,14 +412,14 @@ async function handleDepositSubmit(interaction) {
 
     try {
         const attachment = new AttachmentBuilder(proofBuffer, { name: storedName });
-        await postStaffReview(interaction.client, transaction, attachment);
+        await postStaffReview(client, transaction, attachment);
     } catch (error) {
         await WalletTransaction.updateOne({ _id: transactionId, status: "pending" }, { $set: { status: "rejected" } });
         console.error("WALLET DEPOSIT REVIEW POST FAILED:", error.message || error);
-        return interaction.editReply("Your deposit request could not be sent to staff. Please try again later.");
+        return false;
     }
 
-    return interaction.editReply("Deposit request sent. Staff will verify your screenshot before crediting " + amountText(amount) + " to your wallet.");
+    return true;
 }
 
 function validUpiId(value) {
@@ -527,7 +539,7 @@ async function handleWalletReview(interaction, parts) {
 
     let esportsRoleAdded = false;
     let esportsRoleIssue = null;
-    if (transaction.kind === "deposit" && nextStatus === "approved") {
+    if (transaction.kind === "deposit" && nextStatus === "approved" && !transaction.userId.startsWith("gyro_")) {
         try {
             esportsRoleAdded = await addEsportsRole(
                 interaction.guild,
@@ -546,7 +558,7 @@ async function handleWalletReview(interaction, parts) {
         components: buildWalletReviewComponents(transaction)
     });
 
-    const user = await interaction.client.users.fetch(transaction.userId).catch(() => null);
+    const user = transaction.userId.startsWith("gyro_") ? null : await interaction.client.users.fetch(transaction.userId).catch(() => null);
     if (user) {
         const isDeposit = transaction.kind === "deposit";
         const isApproved = isDeposit && nextStatus === "approved";
@@ -650,4 +662,4 @@ async function handleWalletInteraction(interaction) {
     return false;
 }
 
-module.exports = { handleWalletInteraction, ensureWalletPanel, syncApprovedDepositRoles };
+module.exports = { handleWalletInteraction, ensureWalletPanel, syncApprovedDepositRoles, submitWalletDeposit, walletQrBuffer, MIN_DEPOSIT, MAX_AMOUNT, MAX_PROOF_BYTES };

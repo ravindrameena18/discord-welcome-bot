@@ -9,14 +9,6 @@ const express = require("express");
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-app.get("/", (req, res) => {
-    res.send("Discord Bot is running!");
-});
-
-app.listen(PORT, "0.0.0.0", () => {
-    console.log(`🌐 Web server running on http://0.0.0.0:${PORT}`);
-});
-
 const connectDB = require("./database/mongoose");
 connectDB();
 
@@ -31,6 +23,12 @@ const client = new Client({
         GatewayIntentBits.MessageContent,
         GatewayIntentBits.GuildMembers
     ]
+});
+
+require("./gyro/server").mountGyro(app, client);
+
+app.listen(PORT, "0.0.0.0", () => {
+    console.log(`Gyro web server listening on port ${PORT}`);
 });
 
 client.commands = new Collection();

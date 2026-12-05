@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#10121a">
+    <title>Gyro | Player app</title>
+    <link rel="icon" href="/gyro/icon-192.png">
+    <link rel="apple-touch-icon" href="/gyro/icon-192.png">
+    <link rel="manifest" href="/gyro/manifest.webmanifest">
+    <link rel="stylesheet" href="/gyro/gyro.css">
+    <script src="/gyro/install.js" defer></script>
+    <script src="/gyro/app.js" defer></script>
+</head>
+<body>
+    <header class="topbar wrap">
+        <a class="brand" href="/gyro/"><img src="/gyro/icon-192.png" alt=""> GYRO</a>
+        <div class="actions">
+            <button type="button" class="button secondary" id="install">Install</button>
+            <button type="button" class="button" id="account">Sign in</button>
+        </div>
+    </header>
+    <main class="wrap dashboard">
+        <p class="install-help" id="install-help" role="status" hidden></p>
+        <div class="dashboard-title">
+            <div><p class="eyebrow">GYRO ESPORTS</p><h1>Player app</h1></div>
+            <button class="button secondary" type="button" id="refresh">Refresh</button>
+        </div>
+        <p role="status" class="feedback" id="feedback" hidden></p>
+        <nav class="app-nav" aria-label="App sections">
+            <a href="#tournaments">Tournaments</a><a href="#wallet">Wallet</a><a href="#announcements">Announcements</a>
+        </nav>
+        <div class="dashboard-grid">
+            <section id="tournaments">
+                <h2>Tournaments</h2>
+                <div id="tournament-list" class="stack"><p>Loading tournaments…</p></div>
+            </section>
+            <aside class="stack">
+                <section class="panel" id="wallet">
+                    <h2>Wallet</h2>
+                    <p id="player-account"></p>
+                    <p class="balance" id="balance">—</p>
+                    <button type="button" class="button" id="add-funds">Add funds</button>
+                    <h3>Recent activity</h3>
+                    <div id="activity"><p>Sign in to see your wallet activity.</p></div>
+                </section>
+                <section class="panel" id="announcements">
+                    <h2>Announcements</h2>
+                    <div id="announcement-list"><p>Loading announcements…</p></div>
+                </section>
+            </aside>
+        </div>
+    </main>
+    <dialog id="action-dialog" aria-labelledby="dialog-title">
+        <div class="dialog-header">
+            <h2 id="dialog-title"></h2>
+            <button type="button" class="button secondary" id="close-dialog">Close</button>
+        </div>
+        <div id="dialog-body"></div>
+        <p id="dialog-error" class="feedback" role="alert" hidden></p>
+    </dialog>
+</body>
+</html>

@@ -69,7 +69,12 @@ module.exports = {
 
         let sent = 0;
         let failed = 0;
+        let appPlayers = 0;
         for (const userId of approvedIds) {
+            if (userId.startsWith("gyro_")) {
+                appPlayers += 1;
+                continue;
+            }
             try {
                 const user = await interaction.client.users.fetch(userId);
                 const participant = tournament.participants.find(entry => entry.userId === userId && entry.status === "approved");
@@ -97,8 +102,8 @@ module.exports = {
         }
 
         return interaction.editReply(
-            "Room details sent privately to " + sent + " of " + approvedIds.length + " approved players. " +
-            failed + " DM(s) could not be delivered; those approved players can use /my-room with tournament ID " + tournament._id + "."
+            "Room details delivered to " + sent + " Discord DM(s) and available to " + appPlayers + " Gyro player(s). " +
+            (failed ? failed + " Discord player(s) can use /my-room with tournament ID " + tournament._id + "." : "")
         );
     }
 };

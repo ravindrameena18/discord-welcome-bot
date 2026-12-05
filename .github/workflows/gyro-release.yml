@@ -1,0 +1,56 @@
+name: Gyro Android release
+
+on:
+  push:
+    tags:
+      - 'gyro-v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      GYRO_PUBLIC_ORIGIN: ${{ vars.GYRO_PUBLIC_ORIGIN }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the live Gyro service
+        run: |
+          node <<'JS'
+          const origin = new URL(process.env.GYRO_PUBLIC_ORIGIN);
+          if (origin.protocol !== "https:" || origin.username || origin.password ||
+              origin.pathname !== "/" || origin.search || origin.hash) throw Error("Set GYRO_PUBLIC_ORIGIN to the public HTTPS origin.");
+          async function verify() {
+            const response = await fetch(new URL("/gyro/api/dashboard", origin), {
+              signal: AbortSignal.timeout(45000),
+              redirect: "error"
+            });
+            if (!response.ok || !(await response.json()).discordSignIn) {
+              throw Error("Deploy Gyro and enable Discord OAuth before publishing the Android download.");
+            }
+          }
+          verify().catch(error => { console.error(error.message); process.exitCode = 1; });
+          JS
+      - name: Build signed Android download
+        env:
+          GYRO_ANDROID_KEYSTORE_BASE64: ${{ secrets.GYRO_ANDROID_KEYSTORE_BASE64 }}
+          GYRO_ANDROID_STORE_PASSWORD: ${{ secrets.GYRO_ANDROID_STORE_PASSWORD }}
+          GYRO_ANDROID_KEY_ALIAS: ${{ secrets.GYRO_ANDROID_KEY_ALIAS }}
+          GYRO_ANDROID_KEY_PASSWORD: ${{ secrets.GYRO_ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          export GYRO_ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/gyro-signing.keystore"
+          trap 'rm -f -- "$GYRO_ANDROID_KEYSTORE_PATH"' EXIT
+          umask 077
+          printf '%s' "$GYRO_ANDROID_KEYSTORE_BASE64" | base64 --decode > "$GYRO_ANDROID_KEYSTORE_PATH"
+          bash gyro/android/build.sh
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" Gyro-Android.apk --verify-tag \
+            --title "Gyro Esports $GITHUB_REF_NAME" \
+            --notes "Install Gyro-Android.apk on Android to open the live Gyro player app in your browser. The installable web app for Android, iOS and desktop is available at ${GYRO_PUBLIC_ORIGIN%/}/gyro/."
