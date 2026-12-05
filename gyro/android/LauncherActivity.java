@@ -83,6 +83,20 @@ public final class LauncherActivity extends Activity {
         });
         web.setWebViewClient(new WebViewClient() {
             @Override
+            public void onReceivedError(WebView view, WebResourceRequest request, android.webkit.WebResourceError error) {
+                if (!request.isForMainFrame()) return;
+                web.setVisibility(android.view.View.GONE);
+                Button retry = new Button(LauncherActivity.this);
+                retry.setText("Retry Gyro connection");
+                retry.setOnClickListener(button -> {
+                    layout.removeView(retry);
+                    web.setVisibility(android.view.View.VISIBLE);
+                    web.loadUrl(app.toString());
+                });
+                if (layout.getChildCount() == 2) layout.addView(retry);
+            }
+
+            @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri url = request.getUrl();
                 if (!"https".equals(url.getScheme())) return true;
