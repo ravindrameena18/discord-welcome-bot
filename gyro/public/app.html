@@ -15,6 +15,14 @@
     <header class="topbar wrap">
         <a class="brand" href="/gyro/"><img src="/gyro/icon-192.png" alt=""> GYRO</a>
         <div class="actions">
+            <div class="desktop-updates" id="desktop-updates" hidden>
+                <span id="desktop-update-status" role="status"></span>
+                <div class="desktop-update-progress" id="desktop-update-progress" hidden>
+                    <progress id="desktop-update-bar" max="100" value="0" aria-label="Update download progress"></progress>
+                    <span id="desktop-update-percent"></span>
+                </div>
+                <button type="button" class="button secondary" id="desktop-update-action" hidden></button>
+            </div>
             <button type="button" class="button" id="account">Sign in</button>
             <details class="profile" id="profile" hidden>
                 <summary class="button secondary">Profile</summary>

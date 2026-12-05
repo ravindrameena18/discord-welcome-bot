@@ -1,4 +1,31 @@
 const select = id => document.getElementById(id);
+if (window.gyroUpdate && select("desktop-updates")) {
+    const renderUpdate = state => {
+        if (!state) return;
+        const states = {
+            available: ["Update available", "Download", "download"],
+            downloading: ["Downloading update"],
+            ready: ["Update ready", "Install", "install"],
+            "download-error": ["Download failed", "Retry", "download"],
+            "check-error": ["Update check failed", "Retry", "check"]
+        };
+        const info = states[state.phase];
+        select("desktop-updates").hidden = !info;
+        if (!info) return;
+        const [status, label, command] = info;
+        select("desktop-update-status").textContent = status;
+        const action = select("desktop-update-action");
+        action.hidden = !command;
+        action.textContent = label || "";
+        action.onclick = command ? () => window.gyroUpdate.action(command) : null;
+        const percent = Math.floor(state.percent);
+        select("desktop-update-progress").hidden = state.phase !== "downloading";
+        select("desktop-update-bar").value = percent;
+        select("desktop-update-percent").textContent = percent + "%";
+    };
+    window.gyroUpdate.onState(renderUpdate);
+    window.gyroUpdate.state().then(renderUpdate).catch(console.error);
+}
 document.documentElement.classList.toggle("gyro-windows", navigator.userAgent.includes("GyroWindows"));
 const dialog = select("action-dialog");
 const money = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 });
@@ -98,12 +125,15 @@ function authDialog(registering = false, afterSignIn) {
     const label = registering ? "Create account" : "Sign in";
     const content = element("div", undefined, "stack");
     content.append(form([
+        ...(registering ? [field("Name", "displayName", { autocomplete: "name", maxLength: 80 })] : []),
         field(registering ? "Email address" : "Email address or existing Gyro username", "email", {
             type: registering ? "email" : "text",
             inputMode: "email", autocomplete: "username", maxLength: 254
         }),
-        field("Password", "password", { type: "password", minLength: 10, maxLength: 128, autocomplete: registering ? "new-password" : "current-password" })
+        field("Password", "password", { type: "password", minLength: 10, maxLength: 128, autocomplete: registering ? "new-password" : "current-password" }),
+        ...(registering ? [field("Confirm password", "confirmPassword", { type: "password", minLength: 10, maxLength: 128, autocomplete: "new-password" })] : [])
     ], label, async data => {
+        if (registering && data.get("password") !== data.get("confirmPassword")) throw new Error("Passwords do not match.");
         await api("/auth/" + (registering ? "register" : "login"), { method: "POST", body: Object.fromEntries(data) });
         dialog.close();
         await refreshDashboard();

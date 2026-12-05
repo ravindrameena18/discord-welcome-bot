@@ -51,8 +51,8 @@ function mountAuth(api) {
             if (session?.discordName) {
                 req.gyroUser = { _id: session.userId, username: session.discordName, provider: "discord" };
             } else if (session) {
-                const account = await Account.findById(session.userId).select("username email").lean();
-                if (account) req.gyroUser = { ...account, username: account.email || account.username, provider: "email" };
+                const account = await Account.findById(session.userId).select("username email displayName").lean();
+                if (account) req.gyroUser = { ...account, username: account.displayName || account.email || account.username, provider: "email" };
             }
         }
         next();
@@ -72,12 +72,15 @@ function mountAuth(api) {
 
         let account;
         if (registering) {
+            const displayName = typeof req.body?.displayName === "string" ? req.body.displayName.trim() : "";
+            if (!displayName || displayName.length > 80) return res.status(400).json({ error: "Enter your name (up to 80 characters)." });
+            if (password !== req.body?.confirmPassword) return res.status(400).json({ error: "Passwords do not match." });
             await Account.init();
             const salt = randomBytes(16).toString("hex");
             const passwordHash = (await hashPassword(password, salt, 64)).toString("hex");
             try {
                 const id = "gyro_" + randomBytes(9).toString("hex");
-                account = await Account.create({ _id: id, username: id, email: signInId, salt, passwordHash });
+                account = await Account.create({ _id: id, username: id, email: signInId, displayName, salt, passwordHash });
             } catch (error) {
                 if (error.code === 11000) return res.status(409).json({ error: "An account already uses this email address." });
                 throw error;
@@ -91,7 +94,7 @@ function mountAuth(api) {
         }
 
         await startSession(req, res, account._id);
-        res.json({ username: account.email || account.username });
+        res.json({ username: account.displayName || account.email || account.username });
     });
 
     api.post("/logout", async (req, res) => {

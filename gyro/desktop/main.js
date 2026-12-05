@@ -5,7 +5,6 @@ const config = require("./config.json");
 
 const origin = new URL(config.origin);
 let window;
-let updateWindow;
 let updateState = { phase: "checking", version: "", percent: 0 };
 let downloading = false;
 let checking = false;
@@ -39,7 +38,11 @@ function createWindow() {
         titleBarStyle: "hidden",
         titleBarOverlay: { color: "#10121a", symbolColor: "#f6f7fb", height: 32 },
         backgroundColor: "#10121a",
-        webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true }
+        webPreferences: {
+            nodeIntegration: false, contextIsolation: true, sandbox: true,
+            preload: path.join(__dirname, "update-preload.js"),
+            additionalArguments: ["--gyro-origin=" + origin.origin]
+        }
     });
     window.webContents.on("will-navigate", (event, url) => openLink(url, event));
     window.webContents.on("will-redirect", (event, url, isInPlace, isMainFrame) => {
@@ -101,27 +104,29 @@ async function checkRooms() {
 
 function setUpdate(phase, changes = {}) {
     updateState = { ...updateState, ...changes, phase };
-    updateWindow?.webContents.send("gyro-update:state", updateState);
+    if (window && trustedPage(window.webContents.getURL())) window.webContents.send("gyro-update:state", updateState);
     window?.setProgressBar(phase === "downloading" ? updateState.percent / 100 : -1);
 }
 
-function showUpdate() {
-    if (updateWindow) {
-        updateWindow.show();
-        updateWindow.focus();
-        return;
+function trustedPage(url) {
+    try {
+        const page = new URL(url);
+        return page.origin === origin.origin && page.pathname === "/gyro/app.html";
+    } catch {
+        return false;
     }
-    updateWindow = new BrowserWindow({
-        width: 430, height: 260, resizable: false, maximizable: false,
-        title: "Gyro Esports", parent: window, backgroundColor: "#10121a",
-        titleBarStyle: "hidden",
-        titleBarOverlay: { color: "#10121a", symbolColor: "#f6f7fb", height: 32 },
-        webPreferences: { preload: path.join(__dirname, "update-preload.js"), sandbox: true, contextIsolation: true }
-    });
-    updateWindow.webContents.on("will-navigate", event => event.preventDefault());
-    updateWindow.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
-    updateWindow.on("closed", () => { updateWindow = null; });
-    updateWindow.loadFile("update.html").catch(console.error);
+}
+
+function trustedUpdateSender(event) {
+    return event.sender === window?.webContents && event.senderFrame === window.webContents.mainFrame &&
+        trustedPage(event.senderFrame.url);
+}
+
+function focusGyro() {
+    if (!window) return;
+    if (window.isMinimized()) window.restore();
+    window.show();
+    window.focus();
 }
 
 function downloadUpdate() {
@@ -160,9 +165,9 @@ if (!app.requestSingleInstanceLock()) {
         session.defaultSession.setPermissionRequestHandler((contents, permission, callback) => callback(false));
         session.defaultSession.setPermissionCheckHandler(() => false);
         Menu.setApplicationMenu(null);
-        ipcMain.handle("gyro-update:state", event => event.sender === updateWindow?.webContents ? updateState : null);
+        ipcMain.handle("gyro-update:state", event => trustedUpdateSender(event) ? updateState : null);
         ipcMain.on("gyro-update:action", (event, action) => {
-            if (event.sender !== updateWindow?.webContents) return;
+            if (!trustedUpdateSender(event)) return;
             if (action === "download") downloadUpdate();
             if (action === "check") checkForUpdates();
             if (action === "install" && updateState.phase === "ready") autoUpdater.quitAndInstall();
@@ -174,8 +179,7 @@ if (!app.requestSingleInstanceLock()) {
         autoUpdater.autoInstallOnAppQuit = true;
         autoUpdater.on("update-available", info => {
             setUpdate("available", { version: info.version });
-            showUpdate();
-            notify("Gyro " + info.version + " is available", "The update will download automatically.", showUpdate);
+            notify("Gyro " + info.version + " is available", "The update will download automatically.", focusGyro);
             setTimeout(downloadUpdate, 1500).unref();
         });
         autoUpdater.on("download-progress", progress => {
@@ -183,7 +187,7 @@ if (!app.requestSingleInstanceLock()) {
         });
         autoUpdater.on("update-downloaded", info => {
             setUpdate("ready", { version: info.version, percent: 100 });
-            notify("Gyro " + info.version + " is ready", "Open Gyro Updates to install it.", showUpdate);
+            notify("Gyro " + info.version + " is ready", "Select Install next to Profile.", focusGyro);
         });
         autoUpdater.on("error", error => {
             console.error("Gyro update failed:", error.message);

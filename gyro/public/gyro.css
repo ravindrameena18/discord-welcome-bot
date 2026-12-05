@@ -26,6 +26,9 @@ h1, h2, h3, p { margin: 0 0 .75rem; overflow-wrap: anywhere; }
 .brand img { width: 2rem; height: 2rem; border-radius: .5rem; }
 .actions { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem; }
 .topbar .actions { justify-content: flex-end; }
+.desktop-updates { display: flex; gap: .45rem .65rem; align-items: center; justify-content: end; flex-wrap: wrap; color: var(--muted); font-size: .875rem; }
+.desktop-update-progress { display: flex; gap: .5rem; align-items: center; white-space: nowrap; }
+.desktop-update-progress progress { width: clamp(4rem, 12vw, 9rem); accent-color: var(--accent); }
 .profile { position: relative; }
 .profile > summary { list-style: none; cursor: pointer; }
 .profile > summary::-webkit-details-marker { display: none; }

@@ -19,7 +19,7 @@
     "appId": "com.gyro.esports",
     "productName": "Gyro Esports",
     "artifactName": "Gyro-Windows.${ext}",
-    "files": ["main.js", "update.html", "update.css", "update.js", "update-preload.js", "config.json", "package.json"],
+    "files": ["main.js", "update-preload.js", "config.json", "package.json"],
     "directories": { "output": "dist" },
     "win": { "icon": "../public/icon-512.png" },
     "nsis": { "perMachine": false },
