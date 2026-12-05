@@ -35,6 +35,8 @@ const date = new Intl.DateTimeFormat("en-IN", {
 const prizeLabels = { perKill: "Per kill", first: "1st", second: "2nd", third: "3rd" };
 let dashboard;
 let refreshSequence = 0;
+let dashboardRequest;
+let dashboardSnapshot;
 const sectionLinks = [...document.querySelectorAll(".app-nav a")];
 
 function showSection() {
@@ -48,7 +50,6 @@ function showSection() {
         refreshAnnouncements();
         refreshPayouts();
     }
-    if (active.hash === "#rooms") refreshDashboard();
 }
 
 function element(tag, value, className) {
@@ -301,22 +302,38 @@ function matchCard(match) {
     const article = element("article", undefined, "match");
     const header = element("div", undefined, "match-header");
     header.append(element("h3", match.name), element("span", match.entryType === "paid" ? money.format(match.entryFee) : "Free", "tag"));
-    article.append(header, element("p", match.map + " · " + match.mode), element("p", date.format(new Date(match.startsAt)) + " IST · " + match.reserved + "/" + match.capacity + " reserved"));
+    const details = element("dl", undefined, "match-details");
+    const remaining = Math.max(0, match.capacity - match.reserved);
+    for (const [label, value] of [
+        ["Map & mode", match.map + " · " + match.mode],
+        ["Match time", date.format(new Date(match.startsAt)) + " IST"],
+        ["Seats available", remaining + " of " + match.capacity]
+    ]) {
+        const item = element("div");
+        item.append(element("dt", label), element("dd", value));
+        details.append(item);
+    }
+    article.append(header, details);
     const prizes = Object.entries(prizeLabels).filter(([key]) => match.prizes?.[key] != null);
-    if (prizes.length) article.append(element("p", prizes.map(([key, label]) => label + " " + money.format(match.prizes[key])).join(" · ")));
+    if (prizes.length) {
+        const prizeList = element("div", undefined, "match-prizes");
+        prizeList.append(element("strong", "Prizes"));
+        for (const [key, label] of prizes) prizeList.append(element("span", label + " " + money.format(match.prizes[key])));
+        article.append(prizeList);
+    }
 
     if (match.entry) {
         article.append(element("p", {
             pending: "Entry awaiting approval",
             rejected: "Entry declined",
             approved: match.entry.slot ? "Entry approved · Slot " + match.entry.slot : "Entry approved"
-        }[match.entry.status]));
+        }[match.entry.status], "entry-status entry-" + match.entry.status));
     }
     if (match.room && new Date(match.room.expiresAt) > new Date()) {
         article.append(roomDetails(match));
     }
     if (joinable(match) && (!match.entry || match.entry.status === "rejected")) {
-        article.append(button(match.entry ? "Request again" : "Join tournament", () => joinDialog(match)));
+        article.append(button(match.entry ? "Request again" : "Join tournament", () => joinDialog(match), "match-action"));
     } else if (match.status === "closed") {
         article.append(element("p", "Entries closed"));
     } else if (!joinable(match)) {
@@ -327,6 +344,7 @@ function matchCard(match) {
 
 function renderDashboard(next) {
     dashboard = next;
+    dashboardSnapshot = JSON.stringify(next);
     select("account").hidden = Boolean(next.username);
     select("profile").hidden = !next.username;
     if (!next.username) select("profile").open = false;
@@ -336,12 +354,12 @@ function renderDashboard(next) {
     select("player-account").textContent = accountName;
     select("profile-name").textContent = accountName;
     select("balance").textContent = next.username ? money.format(next.balance) : "—";
-    const sorted = next.tournaments.sort((left, right) => {
+    const now = Date.now();
+    const sorted = [...next.tournaments].sort((left, right) => {
         const priority = Number(joinable(right)) - Number(joinable(left));
         if (priority) return priority;
         const difference = new Date(left.startsAt) - new Date(right.startsAt);
         if (!joinable(left)) return -difference;
-        const now = Date.now();
         const leftStarted = new Date(left.startsAt).getTime() <= now;
         const rightStarted = new Date(right.startsAt).getTime() <= now;
         return Number(leftStarted) - Number(rightStarted) || (leftStarted ? -difference : difference);
@@ -356,16 +374,19 @@ function renderDashboard(next) {
     renderRooms(next);
 }
 
-async function refreshDashboard() {
+function refreshDashboard({ reuse = false } = {}) {
+    if (reuse && dashboardRequest) return dashboardRequest;
     const sequence = ++refreshSequence;
-    try {
-        const data = await api("/dashboard");
-        if (sequence === refreshSequence) renderDashboard(data);
-    } catch (error) {
+    dashboardRequest = api("/dashboard").then(data => {
+        if (sequence === refreshSequence && JSON.stringify(data) !== dashboardSnapshot) renderDashboard(data);
+    }).catch(error => {
         if (sequence !== refreshSequence) return;
         if (!dashboard) select("tournament-list").replaceChildren(element("p", error.message));
         else message("feedback", error.message);
-    }
+    }).finally(() => {
+        if (sequence === refreshSequence) dashboardRequest = null;
+    });
+    return dashboardRequest;
 }
 
 async function refreshAnnouncements() {
@@ -452,11 +473,11 @@ if (navigator.userAgent.includes("GyroExternalOAuth")) finishMobileDiscord();
 window.addEventListener("hashchange", showSection);
 document.addEventListener("visibilitychange", () => {
     if (!document.hidden && navigator.userAgent.includes("GyroExternalOAuth")) finishMobileDiscord();
-    if (!document.hidden && !dialog.open) refreshDashboard();
+    if (!document.hidden && !dialog.open) refreshDashboard({ reuse: true });
 });
 setInterval(() => {
     if (document.hidden || dialog.open) return;
-    refreshDashboard();
+    refreshDashboard({ reuse: true });
     if (location.hash === "#announcements") {
         refreshAnnouncements();
         refreshPayouts();

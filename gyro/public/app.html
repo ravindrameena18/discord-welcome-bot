@@ -35,7 +35,7 @@
     </header>
     <main class="wrap dashboard">
         <div class="dashboard-title">
-            <div><p class="eyebrow">GYRO ESPORTS</p><h1>Player app</h1></div>
+            <h1>Player app</h1>
             <button class="button secondary" type="button" id="refresh">Refresh</button>
         </div>
         <p role="status" class="feedback" id="feedback" hidden></p>
@@ -46,12 +46,15 @@
         <div class="dashboard-views">
             <section id="tournaments">
                 <h2>Tournaments</h2>
-                <div id="tournament-list" class="stack"><p>Loading tournaments…</p></div>
+                <div id="tournament-list"><p role="status">Loading tournaments…</p></div>
             </section>
             <section class="panel" id="wallet" hidden>
                 <h2>Wallet</h2>
                 <p id="player-account"></p>
-                <p class="balance" id="balance">—</p>
+                <div class="wallet-balance">
+                    <p>Available balance</p>
+                    <p class="balance" id="balance">—</p>
+                </div>
                 <div class="actions">
                     <button type="button" class="button" id="add-funds">Add funds</button>
                     <button type="button" class="button secondary" id="withdraw">Withdraw</button>
