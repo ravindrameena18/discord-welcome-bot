@@ -82,7 +82,22 @@ h1 { font-size: clamp(2.7rem, 7vw, 6.2rem); line-height: .99; letter-spacing: -.
 .room { margin-top: .75rem; }
 .room p:last-child { margin-bottom: 0; }
 dialog { width: min(30rem, calc(100% - 2rem)); max-height: calc(100dvh - 2rem); background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: .9rem; padding: 1.15rem; }
+html.dialog-open { overflow: hidden; overscroll-behavior: none; }
+html.dialog-open body { position: fixed; left: 0; right: 0; overflow: hidden; }
+dialog { overscroll-behavior: contain; }
 dialog::backdrop { background: #070811ce; }
+.deposit-dialog { width: min(47rem, calc(100% - 1.5rem)); padding: clamp(.75rem, 2.5vw, 1.35rem); border-color: #595e75; background: linear-gradient(145deg, #30354be8, #161925f5 70%); box-shadow: inset 0 1px 0 #ffffff24, 0 1.25rem 4rem #0008; }
+.deposit-dialog::backdrop { background: #070811a8; backdrop-filter: blur(9px); }
+.deposit-dialog .dialog-header { align-items: center; margin-bottom: .65rem; }
+.deposit-dialog .dialog-header h2 { margin: 0; }
+.deposit-layout { display: grid; grid-template-columns: minmax(0, 13rem) minmax(0, 1fr); gap: .9rem; align-items: start; }
+.deposit-method { display: grid; gap: .6rem; padding: .7rem; border: 1px solid #62688275; border-radius: .75rem; background: #0e101b66; }
+.deposit-instructions p { margin: .2rem 0 0; line-height: 1.35; font-size: .875rem; }
+.deposit-instructions .deposit-upi { color: var(--accent); font-weight: 700; }
+.deposit-dialog form { gap: .55rem; }
+.deposit-dialog label { gap: .2rem; font-size: .875rem; }
+.deposit-dialog input { min-height: 2.5rem; padding: .42rem .55rem; font-size: 1rem; }
+.deposit-dialog input::file-selector-button { font: inherit; padding: .18rem .4rem; }
 .dialog-header { display: flex; gap: .8rem; justify-content: space-between; align-items: start; margin-bottom: 1rem; }
 dialog form { display: grid; gap: .9rem; }
 label { display: grid; gap: .35rem; font-weight: 650; }
@@ -91,7 +106,7 @@ input[type="number"] { appearance: textfield; }
 input::-webkit-inner-spin-button, input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .desktop-title { display: none; }
 .gyro-windows .desktop-title { display: flex; align-items: center; padding: 0 1rem; height: 32px; font-size: .875rem; font-weight: 700; -webkit-app-region: drag; }
-.payment-qr { display: block; max-width: 11rem; width: 100%; margin-bottom: .85rem; }
+.payment-qr { display: block; width: min(100%, 11rem); aspect-ratio: 1; background: white; object-fit: contain; }
 .feedback { margin-top: .75rem; }
 @media (max-width: 700px) {
     .hero, .features { grid-template-columns: 1fr; }
@@ -102,4 +117,9 @@ input::-webkit-inner-spin-button, input::-webkit-outer-spin-button { -webkit-app
     .topbar { min-height: 4rem; }
     .app-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .match-action { align-self: stretch; }
+}
+@media (max-width: 560px) {
+    .deposit-layout { grid-template-columns: minmax(0, 1fr); gap: .65rem; }
+    .deposit-method:has(.payment-qr) { grid-template-columns: minmax(0, 1fr) clamp(5.75rem, 25vw, 8rem); align-items: center; }
+    .deposit-dialog { max-height: calc(100dvh - 1rem); }
 }

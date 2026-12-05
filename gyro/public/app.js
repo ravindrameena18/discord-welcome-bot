@@ -84,11 +84,20 @@ async function api(endpoint, options = {}) {
     return data;
 }
 
-function showDialog(title, content) {
+let dialogScroll = 0;
+
+function showDialog(title, content, variant = "") {
     select("dialog-title").textContent = title;
     select("dialog-body").replaceChildren(content);
     message("dialog-error", "");
-    if (!dialog.open) dialog.showModal();
+    dialog.className = variant;
+    dialog.scrollTop = 0;
+    if (!dialog.open) {
+        dialogScroll = window.scrollY;
+        document.body.style.top = "-" + dialogScroll + "px";
+        document.documentElement.classList.add("dialog-open");
+        dialog.showModal();
+    }
 }
 
 function field(label, name, options = {}) {
@@ -226,19 +235,24 @@ function joinDialog(match) {
 function depositDialog() {
     if (!dashboard?.username) return authDialog(false, depositDialog);
     const payment = dashboard.payment;
-    const content = element("div");
     if (!payment) {
         showDialog("Add funds", element("p", "Payment details are unavailable. Please check again later."));
         return;
     }
-    content.append(element("p", "Pay using the UPI details below, then submit your receipt. Staff will verify the payment before your balance updates."));
-    if (payment.upi) content.append(element("p", "UPI ID · " + payment.upi));
+    const content = element("div", undefined, "deposit-layout");
+    const method = element("div", undefined, "deposit-method");
+    const instructions = element("div", undefined, "deposit-instructions");
+    instructions.append(element("strong", "Pay with UPI"));
+    if (payment.upi) instructions.append(element("p", payment.upi, "deposit-upi"));
+    instructions.append(element("p", "Send your receipt after paying. Staff will verify it before crediting your wallet."));
+    method.append(instructions);
     if (payment.qr) {
         const qr = element("img", undefined, "payment-qr");
         qr.src = "/gyro/api/payment-qr";
         qr.alt = "Gyro wallet payment QR";
-        content.append(qr);
+        method.append(qr);
     }
+    content.append(method);
     content.append(form([
         field("Amount in rupees", "amount", { type: "number", min: payment.minimum, max: payment.maximum, step: 1 }),
         field("Name on payment", "payerName", { maxLength: 80 }),
@@ -250,7 +264,7 @@ function depositDialog() {
         message("feedback", result.message);
         await refreshDashboard();
     }));
-    showDialog("Add funds", content);
+    showDialog("Add funds", content, "deposit-dialog");
 }
 
 function joinable(match) {
@@ -389,6 +403,12 @@ function refreshDashboard({ reuse = false } = {}) {
 }
 
 select("close-dialog").addEventListener("click", () => dialog.close());
+dialog.addEventListener("close", () => {
+    if (dialog.open) return;
+    document.documentElement.classList.remove("dialog-open");
+    document.body.style.removeProperty("top");
+    window.scrollTo(0, dialogScroll);
+});
 dialog.addEventListener("cancel", event => {
     if (select("close-dialog").disabled) event.preventDefault();
 });
