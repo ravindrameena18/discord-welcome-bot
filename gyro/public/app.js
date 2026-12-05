@@ -1,29 +1,26 @@
 const select = id => document.getElementById(id);
 if (window.gyroUpdate && select("desktop-updates")) {
     const renderUpdate = state => {
-        if (!state) return;
         const states = {
-            checking: ["Checking for updates…"],
-            current: ["Up to date", "Check", "check"],
-            available: ["Update available", "Download", "download"],
+            available: ["Download update", "download"],
             downloading: ["Downloading update"],
-            ready: ["Update ready", "Install", "install"],
-            "download-error": ["Download failed", "Retry", "download"],
-            "check-error": ["Update check failed", "Retry", "check"]
+            ready: ["Install update and restart", "install"],
+            "download-error": ["Retry update download", "download"]
         };
-        const info = states[state.phase];
+        const info = states[state?.phase];
+        select("desktop-updates").hidden = !info;
         if (!info) return;
-        select("desktop-updates").hidden = false;
-        const [status, label, command] = info;
-        select("desktop-update-status").textContent = status;
+        const [label, command] = info;
+        const downloading = state.phase === "downloading";
+        const badge = select("desktop-update-percent");
+        badge.textContent = Math.floor(state.percent) + "%";
+        badge.hidden = !downloading;
         const action = select("desktop-update-action");
-        action.hidden = !command;
-        action.textContent = label || "";
+        action.title = downloading ? label + " · " + badge.textContent : label;
+        action.setAttribute("aria-label", action.title);
+        action.dataset.ready = String(state.phase === "ready");
+        action.disabled = !command;
         action.onclick = command ? () => window.gyroUpdate.action(command) : null;
-        const percent = Math.floor(state.percent);
-        select("desktop-update-progress").hidden = state.phase !== "downloading";
-        select("desktop-update-bar").value = percent;
-        select("desktop-update-percent").textContent = percent + "%";
     };
     window.gyroUpdate.onState(renderUpdate);
     window.gyroUpdate.state().then(renderUpdate).catch(console.error);

@@ -26,10 +26,14 @@ h1, h2, h3, p { margin: 0 0 .75rem; overflow-wrap: anywhere; }
 .brand img { width: 2rem; height: 2rem; border-radius: .5rem; }
 .actions { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem; }
 .topbar .actions { justify-content: flex-end; }
-.desktop-updates { display: flex; gap: .45rem .65rem; align-items: center; justify-content: end; flex-wrap: wrap; padding: .3rem .45rem .3rem .65rem; border: 1px solid var(--line); border-radius: .55rem; background: var(--panel); color: var(--muted); font-size: .875rem; }
-.desktop-updates .button { min-height: 2rem; padding: .3rem .55rem; }
-.desktop-update-progress { display: flex; gap: .5rem; align-items: center; white-space: nowrap; }
-.desktop-update-progress progress { width: clamp(4rem, 12vw, 9rem); accent-color: var(--accent); }
+.desktop-updates { display: inline-flex; gap: .35rem; align-items: center; }
+.desktop-update-action { width: 2.75rem; padding: 0; color: var(--accent); }
+.desktop-update-action[data-ready="true"] { background: var(--accent); color: #191e0b; }
+.desktop-update-action:disabled { opacity: 1; }
+.download-icon { position: relative; display: block; width: 1rem; height: 1rem; border-bottom: 2px solid currentColor; }
+.download-icon::before { content: ""; position: absolute; inset: 0 auto auto calc(50% - 1px); height: .63rem; border-left: 2px solid currentColor; }
+.download-icon::after { content: ""; position: absolute; top: .25rem; left: calc(50% - .21rem); width: .42rem; height: .42rem; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.desktop-update-percent { color: var(--accent); font-size: .8rem; font-variant-numeric: tabular-nums; }
 .profile { position: relative; }
 .profile > summary { list-style: none; cursor: pointer; }
 .profile > summary::-webkit-details-marker { display: none; }
