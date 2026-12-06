@@ -1,8 +1,8 @@
 const shell = [
     "/gyro/", "/gyro/app.html", "/gyro/app.js", "/gyro/install.js",
-    "/gyro/gyro.css", "/gyro/icon-192.png", "/gyro/icon-512.png", "/gyro/icon-maskable-512.png"
+    "/gyro/gyro.css", "/gyro/icon-192.png?v=silver-gr", "/gyro/icon-512.png?v=silver-gr", "/gyro/icon-maskable-512.png?v=silver-gr"
 ];
-const cacheName = "gyro-shell-v4";
+const cacheName = "gyro-shell-v5";
 
 self.addEventListener("install", event => {
     event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(shell)));
