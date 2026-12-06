@@ -114,6 +114,11 @@ function mountGyro(app, client) {
         ]);
         const tournaments = new Map(recentTournaments.map(match => [match._id, match]));
         for (const match of openTournaments) tournaments.set(match._id, match);
+        const matchHistory = user ? await Tournament.find({
+            guildId,
+            participants: { $elemMatch: { userId: user._id } }
+        }).select("_id name startsAt status participants.userId participants.status")
+            .sort({ startsAt: -1 }).limit(100).lean() : [];
         res.json({
             username: user ? (user.handle || user.username) : null, provider: user?.provider || null, discordSignIn,
             profile: user ? {
@@ -124,6 +129,13 @@ function mountGyro(app, client) {
             } : null,
             balance: wallet?.balance || 0, lockedBalance: wallet?.lockedBalance || 0, bonusBalance: wallet?.bonusBalance || 0,
             totalBalance: (wallet?.balance || 0) + (wallet?.lockedBalance || 0) + (wallet?.bonusBalance || 0), activity,
+            matchHistory: matchHistory.map(tournament => {
+                const entry = tournament.participants.find(player => player.userId === user._id);
+                const status = entry?.status === "approved" && tournament.status === "closed"
+                    ? "closed"
+                    : entry?.status || "unknown";
+                return { tournamentId: tournament._id, name: tournament.name, startsAt: tournament.startsAt, status };
+            }),
             tournaments: [...tournaments.values()].map(item => tournamentView(item, user?._id)),
             payment: user && (upi || qr) ? { upi, qr: Boolean(qr), minimum: MIN_DEPOSIT, maximum: MAX_AMOUNT } : null
         });

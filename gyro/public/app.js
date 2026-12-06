@@ -663,6 +663,25 @@ select("edit-profile-name").addEventListener("click", () => {
     showDialog("Change profile name", content);
 });
 
+select("match-history").addEventListener("click", () => {
+    const history = dashboard?.matchHistory || [];
+    const content = element("div", undefined, "match-history-list");
+    if (!history.length) {
+        content.append(element("p", "You have not joined any tournaments yet."));
+    } else {
+        const statuses = { pending: "Awaiting approval", approved: "Approved · RSVP open", closed: "Approved · RSVP closed", rejected: "Not approved" };
+        for (const match of history) {
+            const card = element("article", undefined, "match-history-item");
+            card.append(element("h3", match.name));
+            card.append(element("p", "Tournament ID · " + match.tournamentId, "tournament-id"));
+            card.append(element("p", date.format(new Date(match.startsAt)) + " IST · " + (statuses[match.status] || match.status), "match-history-meta"));
+            content.append(card);
+        }
+    }
+    profile.open = false;
+    showDialog("Match history", content, "match-history-dialog");
+});
+
 const discordResult = new URLSearchParams(location.search).get("discord");
 if (discordResult) {
     const resultMessages = {
