@@ -12,13 +12,11 @@ if (window.gyroUpdate && select("desktop-updates")) {
         if (!info) return;
         const [label, command] = info;
         const downloading = state.phase === "downloading";
-        const badge = select("desktop-update-percent");
-        badge.textContent = Math.floor(state.percent) + "%";
-        badge.hidden = !downloading;
         const action = select("desktop-update-action");
-        action.title = downloading ? label + " · " + badge.textContent : label;
+        action.title = downloading ? label + " · " + Math.floor(state.percent) + "% downloaded" : label;
         action.setAttribute("aria-label", action.title);
         action.dataset.ready = String(state.phase === "ready");
+        action.dataset.downloading = String(downloading);
         action.disabled = !command;
         action.onclick = command ? () => window.gyroUpdate.action(command) : null;
     };
