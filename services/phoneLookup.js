@@ -1,9 +1,15 @@
-const lookupUsername = () => process.env.GYRO_PHONE_LOOKUP_USERNAME?.trim();
-const lookupPassword = () => process.env.GYRO_PHONE_LOOKUP_PASSWORD?.trim();
+function lookupCredentials() {
+    const pairs = [
+        [process.env.GYRO_PHONE_LOOKUP_USERNAME, process.env.GYRO_PHONE_LOOKUP_PASSWORD],
+        [process.env.TWILIO_API_KEY, process.env.TWILIO_API_SECRET],
+        [process.env.TWILIO_ACCOUNT_SID, process.env.TWILIO_AUTH_TOKEN]
+    ];
+    const pair = pairs.find(([username, password]) => username?.trim() && password?.trim());
+    return pair?.map(value => value.trim()) || [];
+}
 
 async function isActiveIndianMobile(phone) {
-    const username = lookupUsername();
-    const password = lookupPassword();
+    const [username, password] = lookupCredentials();
     if (!username || !password) {
         const error = new Error("Phone number status checking is not configured yet.");
         error.code = "PHONE_LOOKUP_UNAVAILABLE";
