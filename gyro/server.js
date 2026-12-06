@@ -93,21 +93,25 @@ function mountGyro(app, client) {
 
     api.get("/dashboard", async (req, res) => {
         const user = req.gyroUser;
-        const visibility = [{ status: "open" }, { startsAt: { $gte: new Date(Date.now() - 7 * 86400000) } }];
+        const visibility = [{ startsAt: { $gte: new Date(Date.now() - 7 * 86400000) } }];
         if (user) visibility.push({ participants: { $elemMatch: { userId: user._id, status: { $in: ["pending", "approved"] } } } });
         const tournamentFields = "name map mode entryType entryFee prizes startsAt capacity status participants.status";
         const privateFields = " participants.userId participants.slotNumber participants.reviewedAt participants.joinedAt participants.reviewMessageId roomCredentials roomCredentialsExpiredAt";
-        const [tournaments, wallet, activity] = await Promise.all([
-            Tournament.find({ guildId, $or: visibility }).select(tournamentFields + (user ? privateFields : ""))
+        const fields = tournamentFields + (user ? privateFields : "");
+        const [openTournaments, recentTournaments, wallet, activity] = await Promise.all([
+            Tournament.find({ guildId, status: "open" }).select(fields).sort({ startsAt: -1 }).lean(),
+            Tournament.find({ guildId, status: { $ne: "open" }, $or: visibility }).select(fields)
                 .sort({ startsAt: -1 }).limit(100).lean(),
             user ? Wallet.findOne({ guildId, userId: user._id }).select("balance").lean() : null,
             user ? WalletTransaction.find({ guildId, userId: user._id })
                 .select("kind status amount tournamentName createdAt -_id").sort({ createdAt: -1 }).limit(30).lean() : []
         ]);
+        const tournaments = new Map(recentTournaments.map(match => [match._id, match]));
+        for (const match of openTournaments) tournaments.set(match._id, match);
         res.json({
             username: user?.username || null, provider: user?.provider || null, discordSignIn,
             balance: wallet?.balance || 0, activity,
-            tournaments: tournaments.map(item => tournamentView(item, user?._id)),
+            tournaments: [...tournaments.values()].map(item => tournamentView(item, user?._id)),
             payment: user && (upi || qr) ? { upi, qr: Boolean(qr), minimum: MIN_DEPOSIT, maximum: MAX_AMOUNT } : null
         });
     });

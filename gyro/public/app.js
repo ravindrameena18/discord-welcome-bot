@@ -382,13 +382,16 @@ function renderDashboard(next) {
 }
 
 function renderModes(tournaments) {
-    const counts = new Map();
+    const counts = new Map([["Solo", 0], ["Duo", 0], ["Squad", 0]]);
+    let openCount = 0;
     for (const match of tournaments) {
+        if (match.status !== "open") continue;
+        openCount++;
         if (match.mode) counts.set(match.mode, (counts.get(match.mode) || 0) + 1);
     }
     if (!counts.has(selectedMode)) selectedMode = "";
     const picker = select("mode-picker");
-    const modes = [["", tournaments.length], ...counts];
+    const modes = [["", openCount], ...counts];
     picker.replaceChildren(...modes.map(([mode, count]) => {
         const choice = button(mode || "All modes", () => {
             selectedMode = mode;
@@ -406,8 +409,8 @@ function renderModes(tournaments) {
 function renderTournaments(tournaments) {
     const filter = select("tournament-filter").value;
     const visible = tournaments.filter(match => {
+        if (match.status !== "open") return false;
         if (selectedMode && match.mode !== selectedMode) return false;
-        if (filter === "open") return joinable(match);
         if (filter === "free") return match.entryType !== "paid";
         if (filter === "joined") return Boolean(match.entry);
         return true;
@@ -423,7 +426,7 @@ function renderTournaments(tournaments) {
         return Number(leftStarted) - Number(rightStarted) || (leftStarted ? -difference : difference);
     });
     const empty = filter === "joined" && !dashboard?.username
-        ? "Sign in to see your entries." : "No tournaments match this filter.";
+        ? "Sign in to see your entries." : "No open matches for this selection.";
     select("tournament-list").replaceChildren(...(sorted.length ? sorted.map(matchCard) : [element("p", empty)]));
 }
 
