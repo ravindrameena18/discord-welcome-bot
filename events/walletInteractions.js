@@ -371,19 +371,12 @@ async function handleDepositSubmit(interaction) {
     if (!paymentReference) return interaction.editReply("Reopen the deposit form and enter the UPI reference from your receipt.");
 
     const code = interaction.fields.fields.has("referral_code") ? interaction.fields.getTextInputValue("referral_code").trim().toUpperCase() : "";
-    let referrerId;
-    if (code) {
-        if (interaction.channelId !== config.REFERRAL_WALLET_CHANNEL_ID) {
-            return interaction.editReply("Referral codes can only be entered in the new wallet channel.");
-        }
-        const approved = await WalletTransaction.exists({
-            guildId: interaction.guildId, userId: interaction.user.id, kind: "deposit", status: "approved"
-        });
-        if (approved) return interaction.editReply("Referral codes are available only before your first approved deposit. Reopen the deposit form to continue.");
-        const owner = await require("../services/referrals").referralOwner(interaction.guildId,code);
-        if (!owner || owner.userId === interaction.user.id) return interaction.editReply("Enter a valid referral code from another player, or leave it blank. Reopen the deposit form to retry.");
-        referrerId = owner.userId;
+    if (code && interaction.channelId !== config.REFERRAL_WALLET_CHANNEL_ID) {
+        return interaction.editReply("Enter referral codes in the referral-enabled wallet channel.");
     }
+    const { referrerId, error: referralError } = await require("../services/referrals")
+        .resolveDepositReferral(interaction.guildId, interaction.user.id, code);
+    if (referralError) return interaction.editReply(referralError + " Reopen the deposit form to retry.");
     const uploadedFiles = interaction.fields.getUploadedFiles("proof", true);
     const proof = uploadedFiles?.first();
     const allowedTypes = new Set(["image/png", "image/jpeg", "image/webp"]);

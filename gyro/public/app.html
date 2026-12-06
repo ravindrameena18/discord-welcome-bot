@@ -7,8 +7,8 @@
     <title>Gyro | Player app</title>
     <link rel="icon" href="/gyro/icon-192.png">
     <link rel="apple-touch-icon" href="/gyro/icon-192.png">
-    <link rel="stylesheet" href="/gyro/gyro.css?v=header-wallet">
-    <script src="/gyro/app.js?v=header-wallet" defer></script>
+    <link rel="stylesheet" href="/gyro/gyro.css?v=referrals">
+    <script src="/gyro/app.js?v=referrals" defer></script>
 </head>
 <body class="player-page">
     <div class="desktop-title" aria-hidden="true"></div>
@@ -75,13 +75,14 @@
                 <div class="actions">
                     <button type="button" class="button" id="add-funds">Add funds</button>
                     <button type="button" class="button secondary" id="withdraw">Withdraw</button>
+                    <button type="button" class="button secondary" id="referral">Refer &amp; earn</button>
                 </div>
                 <h3>Recent activity</h3>
                 <div id="activity"><p>Sign in to see your wallet activity.</p></div>
             </section>
             <section class="panel" id="announcements" hidden>
                 <h2>Tournament payouts</h2>
-                <div id="payout-list"><p>Loading payouts…</p></div>
+                <div id="payout-list" class="stack"><p>Loading payouts…</p></div>
             </section>
             <section class="panel" id="rooms" hidden>
                 <h2>Room information</h2>

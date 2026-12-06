@@ -12,9 +12,10 @@ const { submitWalletDeposit, submitWalletWithdrawal, validUpiId, walletQrBuffer,
 const { mountAuth, requireAccount, limitRequests } = require("./auth");
 const { mountDiscordAuth } = require("./discordAuth");
 const { normalizePaymentReference, isDuplicatePaymentReference } = require("../services/paymentReference");
+const { getReferralProfile, resolveDepositReferral, REFERRAL_REWARD } = require("../services/referrals");
 
 const publicDir = path.join(__dirname, "public");
-const upload = multer({ limits: { fileSize: MAX_PROOF_BYTES, files: 1, fields: 3, parts: 5, fieldSize: 1024 } }).single("proof");
+const upload = multer({ limits: { fileSize: MAX_PROOF_BYTES, files: 1, fields: 4, parts: 6, fieldSize: 1024 } }).single("proof");
 const MAX_CONCURRENT_DEPOSITS = 2;
 let activeDeposits = 0;
 
@@ -121,6 +122,11 @@ function mountGyro(app, client) {
         res.type("png").send(qr);
     });
 
+    api.post("/referral", requireAccount, limitRequests(10, 10 * 60 * 1000), async (req, res) => {
+        const profile = await getReferralProfile(guildId, req.gyroUser._id);
+        res.json({ code: profile.code, qualified: profile.qualified, reward: REFERRAL_REWARD });
+    });
+
     api.get("/room-alerts", requireAccount, async (req, res) => {
         const userId = req.gyroUser._id;
         const rooms = await Tournament.find({
@@ -139,11 +145,11 @@ function mountGyro(app, client) {
             { $match: { guildId, kind: "tournament_win", status: "paid", proofPosted: true } },
             { $group: {
                 _id: { tournamentId: "$tournamentId", batch: "$proofBatch" },
-                name: { $first: "$tournamentName" }, count: { $sum: 1 }, publishedAt: { $max: "$reviewedAt" }
+                name: { $first: "$tournamentName" }, count: { $sum: 1 }, total: { $sum: "$amount" }, publishedAt: { $max: "$reviewedAt" }
             } },
             { $sort: { publishedAt: -1 } },
             { $limit: 20 },
-            { $project: { _id: 0, name: 1, count: 1, publishedAt: 1 } }
+            { $project: { _id: 0, name: 1, count: 1, total: 1, publishedAt: 1 } }
         ]);
         res.json(payouts);
     });
@@ -160,10 +166,12 @@ function mountGyro(app, client) {
             return res.status(400).json({ error: "Enter a valid amount, payer name and payment reference, and upload a PNG, JPG or WebP screenshot up to 8 MB." });
         }
         const transactionId = randomUUID();
+        const { referrerId, error: referralError } = await resolveDepositReferral(guildId, req.gyroUser._id, req.body?.referralCode);
+        if (referralError) return res.status(400).json({ error: referralError });
         let sent;
         try {
             sent = await submitWalletDeposit(client, guildId, req.gyroUser._id, {
-                transactionId, amount, payerName, paymentReference, proofBuffer: req.file.buffer,
+                transactionId, amount, payerName, paymentReference, referrerId, proofBuffer: req.file.buffer,
                 storedName: "deposit-" + transactionId + "." + extension
             });
         } catch (error) {

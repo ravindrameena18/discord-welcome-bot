@@ -232,6 +232,34 @@ function joinDialog(match) {
     showDialog("Join " + match.name, content);
 }
 
+async function referralDialog() {
+    if (!dashboard?.username) return authDialog(false, referralDialog);
+    const content = element("div", undefined, "stack");
+    const status = element("p", "Loading your code…");
+    status.setAttribute("role", "status");
+    content.append(status);
+    showDialog("Refer & earn", content);
+    try {
+        const { code, qualified, reward } = await api("/referral", { method: "POST" });
+        const copy = button("Copy code", async () => {
+            try {
+                await navigator.clipboard.writeText(code);
+                status.textContent = "Code copied.";
+            } catch {
+                status.textContent = "Select and copy the code above.";
+            }
+        }, "secondary");
+        content.prepend(
+            element("p", "Share your code. You and your friend each get " + money.format(reward) + " when their first deposit with your code is approved."),
+            element("code", code, "referral-code"),
+            element("p", "Qualified referrals: " + qualified), copy
+        );
+        status.textContent = "";
+    } catch (error) {
+        status.textContent = error.message;
+    }
+}
+
 function depositDialog() {
     if (!dashboard?.username) return authDialog(false, depositDialog);
     const payment = dashboard.payment;
@@ -257,6 +285,7 @@ function depositDialog() {
         field("Amount in rupees", "amount", { type: "number", min: payment.minimum, max: payment.maximum, step: 1 }),
         field("Name on payment", "payerName", { maxLength: 80 }),
         field("UPI payment reference (UTR)", "paymentReference", { minLength: 8, maxLength: 32, pattern: "[A-Za-z0-9]{8,32}" }),
+        field("Referral code (optional, first approved deposit)", "referralCode", { required: false, maxLength: 16, autocapitalize: "characters" }),
         field("Payment screenshot (up to 8 MB)", "proof", { type: "file", accept: "image/png,image/jpeg,image/webp" })
     ], "Send for approval", async data => {
         const result = await api("/deposit", { method: "POST", body: data });
@@ -456,6 +485,7 @@ dialog.addEventListener("cancel", event => {
     if (select("close-dialog").disabled) event.preventDefault();
 });
 select("add-funds").addEventListener("click", depositDialog);
+select("referral").addEventListener("click", referralDialog);
 select("withdraw").addEventListener("click", withdrawalDialog);
 select("refresh").addEventListener("click", () => {
     message("feedback", "");
@@ -509,10 +539,16 @@ async function refreshPayouts() {
     try {
         const payouts = await api("/payouts");
         list.replaceChildren(...(payouts.length ? payouts.map(payout => {
-            const row = element("article", undefined, "record");
-            row.append(element("strong", payout.name || "Tournament payout"),
-                element("p", "Winnings credited to " + payout.count + (payout.count === 1 ? " player" : " players")),
-                element("p", date.format(new Date(payout.publishedAt)) + " IST"));
+            const row = element("article", undefined, "payout-card");
+            const details = element("div");
+            const timestamp = new Date(payout.publishedAt);
+            const time = element("time", date.format(timestamp) + " IST");
+            time.dateTime = timestamp.toISOString();
+            details.append(element("h3", payout.name || "Tournament payout"),
+                element("p", "Winnings credited to " + payout.count + (payout.count === 1 ? " player" : " players")), time);
+            const amount = element("div", undefined, "payout-total");
+            amount.append(element("span", "Total paid"), element("strong", money.format(payout.total)));
+            row.append(details, amount);
             return row;
         }) : [element("p", "No payout announcements yet.")]));
     } catch (error) {

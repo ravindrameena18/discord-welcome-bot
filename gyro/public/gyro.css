@@ -82,6 +82,12 @@ h1 { font-size: clamp(2.7rem, 7vw, 6.2rem); line-height: .99; letter-spacing: -.
 .mode-choice[aria-pressed="true"] { color: var(--accent); border-color: var(--accent-line); background: var(--accent-surface); }
 .mode-count { color: var(--muted); font-size: .8rem; font-variant-numeric: tabular-nums; }
 .stack { display: grid; gap: .85rem; }
+.payout-card { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1.5rem; padding: 1rem; border: 1px solid var(--line); border-inline-start: 3px solid var(--accent-line); border-radius: .75rem; background: var(--accent-surface); }
+.payout-card h3, .payout-card p { margin: 0 0 .35rem; overflow-wrap: anywhere; }
+.payout-card time, .payout-total span { color: var(--muted); font-size: .85rem; }
+.payout-total { display: grid; gap: .15rem; }
+.payout-total strong { color: var(--accent); font-size: 1.25rem; }
+.referral-code { width: fit-content; padding: .45rem .75rem; border: 1px solid var(--accent-line); border-radius: .5rem; color: var(--accent); font-size: 1.25rem; letter-spacing: .12em; user-select: all; }
 .panel, .match { border: 1px solid var(--line); border-radius: .85rem; background: var(--panel); padding: 1.15rem; }
 .match-header { display: flex; justify-content: space-between; gap: .8rem; align-items: start; }
 .match { display: flex; flex-direction: column; gap: .85rem; }

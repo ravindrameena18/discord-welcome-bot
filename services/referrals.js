@@ -12,6 +12,7 @@ const schema = new mongoose.Schema({
 });
 const Profile = mongoose.models.ReferralProfile || mongoose.model("ReferralProfile", schema);
 const marker = "GYRO_REFERRALS_V1";
+const REFERRAL_REWARD = 5;
 async function ensureReferralPanel(client) {
     const channel = await client.channels.fetch(config.REFERRAL_CHANNEL_ID);
     const messages = await channel.messages.fetch({ limit: 100 });
@@ -19,9 +20,7 @@ async function ensureReferralPanel(client) {
     const payload = {
         embeds: [new EmbedBuilder().setColor("Gold").setTitle("🎮 GYRO Refer & Earn")
             .setDescription([
-                "Bro, agli lobby apni squad ke saath? 👀🔥",
-                "Apna invite link aur code squad ke group mein drop kar. Jo dost tera code use karega, uska pehla deposit approve hote hi uske wallet mein **₹1 welcome bonus** 💸",
-                "🎁 Aise **4 doston ke pehle deposit approve** hue toh **tere wallet mein bhi ₹1**. Agle 4 pe phir ₹1!",
+                "Share your referral code with a friend. When their first deposit with your code is approved, **you each get ₹5** in your Gyro wallet.",
                 "👇 **Referral Code** pe tap kar aur squad ko bula.",
                 config.REFERRAL_INVITE_URL
             ].join("\n\n"))
@@ -68,11 +67,19 @@ async function showReferral(i) {
     if (i.customId === "referral:link") return i.reply({...privateReply,content:"Copy this invite link:\n\u0060\u0060\u0060\n"+config.REFERRAL_INVITE_URL+"\n\u0060\u0060\u0060"});
     await i.deferReply(privateReply);
     const profile = await getReferralProfile(i.guildId, i.user.id);
-    await i.editReply("Your referral code: \u0060"+profile.code+"\u0060\nQualified friends: "+profile.qualified+" · Earned ₹"+Math.floor(profile.qualified/4));
+    await i.editReply("Your referral code: \u0060"+profile.code+"\u0060\nQualified friends: "+profile.qualified+"\nYou each get ₹5 after your friend's first deposit is approved.");
 }
-async function referralOwner(guildId,code) {
-    if (!shortCode.test(code) && !/^[A-F0-9]{16}$/.test(code)) return null;
-    return Profile.findOne({guildId, $or: [{code}, {legacyCode: code}]}).select("userId").lean();
+async function resolveDepositReferral(guildId, userId, input) {
+    if (input == null || (typeof input === "string" && !input.trim())) return {};
+    const error = "Enter a valid referral code from another player, or leave it blank.";
+    if (typeof input !== "string") return { error };
+    const code = input.trim().toUpperCase();
+    if (!shortCode.test(code) && !/^[A-F0-9]{16}$/.test(code)) return { error };
+    const owner = await Profile.findOne({guildId, $or: [{code}, {legacyCode: code}]}).select("userId").lean();
+    if (!owner || owner.userId === userId) return { error };
+    const approved = await Ledger.exists({guildId, userId, kind: "deposit", status: "approved"});
+    if (approved) return { error: "Referral codes are available only before your first approved deposit." };
+    return { referrerId: owner.userId };
 }
 async function settleReferral(session, deposit) {
     const {guildId,userId,referrerId} = deposit;
@@ -82,10 +89,10 @@ async function settleReferral(session, deposit) {
     const profile = await Profile.findOneAndUpdate({_id:guildId+":"+referrerId},{$inc:{qualified:1}},{new:true,session});
     if (!profile) throw Error("Referral profile missing");
     async function reward(recipient, key) {
-        await Ledger.create([{_id:key,guildId,userId:recipient,kind:"referral_reward",amount:1,status:"paid"}],{session});
-        await creditWallet(session,guildId,recipient,1);
+        await Ledger.create([{_id:key,guildId,userId:recipient,kind:"referral_reward",amount:REFERRAL_REWARD,status:"paid"}],{session});
+        await creditWallet(session,guildId,recipient,REFERRAL_REWARD);
     }
     await reward(userId,"welcome:"+guildId+":"+userId);
-    if (profile.qualified % 4 === 0) await reward(referrerId,"referral:"+profile._id+":"+profile.qualified);
+    await reward(referrerId,"referral-bonus:"+guildId+":"+userId);
 }
-module.exports = { ensureReferralPanel, showReferral, referralOwner, settleReferral };
+module.exports = { ensureReferralPanel, showReferral, getReferralProfile, resolveDepositReferral, settleReferral, REFERRAL_REWARD };
