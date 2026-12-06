@@ -683,6 +683,70 @@ select("match-history").addEventListener("click", () => {
     showDialog("Match history", content, "match-history-dialog");
 });
 
+select("leaderboard").addEventListener("click", () => {
+    const content = element("div", undefined, "leaderboard-content");
+    const periods = [
+        ["daily", "Daily"],
+        ["weekly", "Weekly"],
+        ["monthly", "Monthly"]
+    ];
+    const tabs = element("div", undefined, "leaderboard-tabs");
+    tabs.setAttribute("role", "tablist");
+    const results = element("section", "Loading leaderboard…", "leaderboard-results");
+    results.setAttribute("aria-live", "polite");
+    content.append(tabs, results);
+    profile.open = false;
+    showDialog("Leaderboard", content, "leaderboard-dialog");
+    let requestVersion = 0;
+    const load = async period => {
+        const version = ++requestVersion;
+        results.textContent = "Loading leaderboard…";
+        results.classList.add("is-loading");
+        try {
+            const data = await api("/leaderboard/" + period);
+            if (version !== requestVersion) return;
+            results.classList.remove("is-loading");
+            results.replaceChildren();
+            if (!data.players.length) {
+                results.append(element("p", "No approved prize winnings for this period yet.", "leaderboard-empty"));
+                return;
+            }
+            for (const player of data.players) {
+                const row = element("article", undefined, "leaderboard-row" + (player.rank <= 3 ? " leaderboard-top" : ""));
+                const rank = element("span", String(player.rank).padStart(2, "0"), "leaderboard-rank");
+                rank.setAttribute("aria-label", "Rank " + player.rank);
+                const identity = element("div", undefined, "leaderboard-identity");
+                identity.append(element("strong", player.name));
+                if (player.username) identity.append(element("span", player.username));
+                const winnings = element("strong", money.format(player.total), "leaderboard-winnings");
+                winnings.setAttribute("aria-label", money.format(player.total) + " prize winnings");
+                row.append(rank, identity, winnings);
+                results.append(row);
+            }
+        } catch (error) {
+            if (version !== requestVersion) return;
+            results.classList.remove("is-loading");
+            results.textContent = error.message;
+        }
+    };
+    for (const [period, label] of periods) {
+        const tab = button(label, () => {
+            for (const candidate of tabs.querySelectorAll("button")) {
+                const selected = candidate === tab;
+                candidate.classList.toggle("is-selected", selected);
+                candidate.setAttribute("aria-selected", String(selected));
+                candidate.tabIndex = selected ? 0 : -1;
+            }
+            load(period);
+        }, "secondary leaderboard-tab");
+        tab.setAttribute("role", "tab");
+        tab.setAttribute("aria-selected", "false");
+        tab.tabIndex = -1;
+        tabs.append(tab);
+        if (period === "daily") tab.click();
+    }
+});
+
 const discordResult = new URLSearchParams(location.search).get("discord");
 if (discordResult) {
     const resultMessages = {

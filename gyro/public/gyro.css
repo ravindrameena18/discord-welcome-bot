@@ -91,6 +91,20 @@ h1, h2, h3, p { margin: 0 0 .75rem; overflow-wrap: anywhere; }
 .match-history-item h3 { margin: 0; font-size: 1rem; }
 .match-history-item .tournament-id { margin-top: .3rem; }
 .match-history-meta { margin: .45rem 0 0; color: var(--muted); font-size: .875rem; }
+.leaderboard-content { display: grid; gap: .8rem; }
+.leaderboard-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
+.leaderboard-tab { min-height: 2.75rem; padding-inline: .55rem; }
+.leaderboard-tab.is-selected { border-color: var(--accent-line); background: var(--accent-surface); color: var(--accent); }
+.leaderboard-results { display: grid; gap: .5rem; min-height: 4rem; max-height: min(60vh, 34rem); overflow-y: auto; padding-right: .3rem; }
+.leaderboard-results.is-loading, .leaderboard-empty { display: flex; align-items: center; justify-content: center; color: var(--muted); }
+.leaderboard-row { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr) auto; align-items: center; gap: .7rem; padding: .75rem; border: 1px solid var(--line); border-radius: .75rem; background: #0e101b66; }
+.leaderboard-top { border-color: color-mix(in srgb, var(--accent-line), transparent 25%); background: linear-gradient(110deg, var(--accent-surface), #191c27 65%); }
+.leaderboard-rank { color: var(--muted); font: 750 .9rem/1 ui-monospace, SFMono-Regular, Consolas, monospace; }
+.leaderboard-top .leaderboard-rank, .leaderboard-winnings { color: var(--accent); }
+.leaderboard-identity { display: grid; gap: .18rem; min-width: 0; }
+.leaderboard-identity strong { overflow-wrap: anywhere; }
+.leaderboard-identity span { color: var(--muted); font-size: .8rem; overflow-wrap: anywhere; }
+.leaderboard-winnings { white-space: nowrap; }
 .gyro-windows { scrollbar-width: none; }
 .gyro-windows::-webkit-scrollbar { display: none; }
 .button { display: inline-flex; justify-content: center; align-items: center; padding: .7rem .95rem; min-height: 2.75rem; border-radius: .65rem; border: 1px solid transparent; background: var(--accent); color: var(--accent-ink); text-decoration: none; font-size: .9rem; font-weight: 750; text-align: center; transition: filter 150ms ease; }

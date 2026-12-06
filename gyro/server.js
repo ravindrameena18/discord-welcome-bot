@@ -37,6 +37,15 @@ function boundedDeposit(handler) {
 }
 const text = (value, max) => typeof value === "string" && value.trim().length <= max ? value.trim() : "";
 const active = entry => entry.status === "pending" || entry.status === "approved";
+const IST_OFFSET_MS = 330 * 60 * 1000;
+
+function leaderboardPeriodStart(period, now = new Date()) {
+    const indiaNow = new Date(now.getTime() + IST_OFFSET_MS);
+    const start = new Date(Date.UTC(indiaNow.getUTCFullYear(), indiaNow.getUTCMonth(), indiaNow.getUTCDate()));
+    if (period === "weekly") start.setUTCDate(start.getUTCDate() - ((start.getUTCDay() + 6) % 7));
+    if (period === "monthly") start.setUTCDate(1);
+    return new Date(start.getTime() - IST_OFFSET_MS);
+}
 
 function proofExtension(buffer) {
     if (!buffer || buffer.length < 16) return null;
@@ -170,6 +179,51 @@ function mountGyro(app, client) {
     api.post("/referral", requireAccount, limitRequests(10, 10 * 60 * 1000), async (req, res) => {
         const profile = await getReferralProfile(guildId, req.gyroUser._id);
         res.json({ code: profile.code, qualified: profile.qualified, reward: REFERRAL_REWARD });
+    });
+
+    api.get("/leaderboard/:period", requireAccount, async (req, res) => {
+        const { period } = req.params;
+        if (!["daily", "weekly", "monthly"].includes(period)) {
+            return res.status(400).json({ error: "Choose daily, weekly or monthly." });
+        }
+        const rows = await WalletTransaction.aggregate([
+            { $match: {
+                guildId,
+                kind: "tournament_win",
+                status: "paid",
+                proofPosted: true,
+                createdAt: { $gte: leaderboardPeriodStart(period), $lte: new Date() }
+            } },
+            { $group: { _id: "$userId", total: { $sum: "$amount" }, prizes: { $sum: 1 } } },
+            { $sort: { total: -1, _id: 1 } },
+            { $limit: 10 }
+        ]);
+        const appIds = rows.map(row => row._id).filter(id => id.startsWith("gyro_"));
+        const accounts = appIds.length
+            ? await Account.find({ _id: { $in: appIds } }).select("_id displayName handle username").lean()
+            : [];
+        const accountById = new Map(accounts.map(account => [account._id, account]));
+        const discordIds = rows.map(row => row._id).filter(id => !id.startsWith("gyro_"));
+        const discordUsers = await Promise.all(discordIds.map(async id => [
+            id,
+            await client.users.fetch(id).catch(() => null)
+        ]));
+        const discordById = new Map(discordUsers);
+        res.json({
+            period,
+            players: rows.map((row, index) => {
+                const account = accountById.get(row._id);
+                const discordUser = discordById.get(row._id);
+                const username = account?.handle || account?.username || null;
+                return {
+                    rank: index + 1,
+                    name: account?.displayName || discordUser?.globalName || discordUser?.username || (account ? "Gyro player" : "Discord player"),
+                    username: username ? "@" + username : discordUser?.username ? "@" + discordUser.username : null,
+                    total: row.total,
+                    prizes: row.prizes
+                };
+            })
+        });
     });
 
     api.get("/room-alerts", requireAccount, async (req, res) => {
