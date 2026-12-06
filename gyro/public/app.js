@@ -35,6 +35,8 @@ const prizeLabels = { perKill: "Per kill", first: "1st", second: "2nd", third: "
 let dashboard;
 let refreshSequence = 0;
 let dashboardRequest;
+let startupRetryTimer;
+let startupRetryDelay = 2000;
 let dashboardSnapshot;
 let lastDashboardRefreshAt = 0;
 let lastPayoutRefreshAt = 0;
@@ -431,6 +433,11 @@ function matchCard(match) {
 function renderDashboard(next) {
     dashboard = next;
     dashboardSnapshot = JSON.stringify(next);
+    clearTimeout(startupRetryTimer);
+    startupRetryTimer = null;
+    startupRetryDelay = 2000;
+    select("startup-skeleton")?.remove();
+    document.body.classList.remove("is-booting");
     select("account").hidden = Boolean(next.username);
     select("profile").hidden = !next.username;
     select("player-brand").hidden = Boolean(next.username);
@@ -518,7 +525,15 @@ function refreshDashboard({ reuse = false } = {}) {
         if (sequence === refreshSequence && JSON.stringify(data) !== dashboardSnapshot) renderDashboard(data);
     }).catch(error => {
         if (sequence !== refreshSequence) return;
-        if (!dashboard) select("tournament-list").replaceChildren(element("p", error.message));
+        if (!dashboard) {
+            select("tournament-list").replaceChildren(element("p", error.message));
+            clearTimeout(startupRetryTimer);
+            startupRetryTimer = setTimeout(() => {
+                startupRetryTimer = null;
+                if (!dashboard && !document.hidden) refreshDashboard({ reuse: true });
+            }, startupRetryDelay);
+            startupRetryDelay = Math.min(15000, Math.round(startupRetryDelay * 1.5));
+        }
         else message("feedback", error.message);
     }).finally(() => {
         if (sequence === refreshSequence) {

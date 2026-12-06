@@ -7,10 +7,34 @@
     <title>Gyro | Player app</title>
     <link rel="icon" href="/gyro/icon-192.png?v=silver-gr-clear">
     <link rel="apple-touch-icon" href="/gyro/icon-192.png?v=silver-gr-clear">
-    <link rel="stylesheet" href="/gyro/gyro.css?v=20261206-brand-size">
-    <script src="/gyro/app.js?v=20261206-locked-wallet" defer></script>
+    <link rel="stylesheet" href="/gyro/gyro.css?v=20261206-startup-skeleton">
+    <script src="/gyro/app.js?v=20261206-startup-skeleton" defer></script>
 </head>
-<body class="player-page">
+<body class="player-page is-booting">
+    <div class="startup-skeleton" id="startup-skeleton" role="status" aria-label="Loading Gyro" aria-busy="true">
+        <div class="desktop-title" aria-hidden="true"></div>
+        <header class="topbar wrap startup-header" aria-hidden="true">
+            <div class="startup-brand"><span class="skeleton-block startup-logo"></span><span class="startup-brand-copy"><i class="skeleton-block"></i><i class="skeleton-block"></i></span></div>
+            <span class="skeleton-block startup-wallet"></span>
+        </header>
+        <div class="wrap startup-shell" aria-hidden="true">
+            <nav class="startup-nav"><i class="skeleton-block"></i><i class="skeleton-block"></i><i class="skeleton-block"></i></nav>
+            <main class="startup-main">
+                <div class="startup-title"><i class="skeleton-block"></i><i class="skeleton-block"></i></div>
+                <section class="startup-lobby">
+                    <i class="skeleton-block startup-line startup-line-title"></i>
+                    <i class="skeleton-block startup-line startup-line-copy"></i>
+                    <div class="startup-modes"><i class="skeleton-block"></i><i class="skeleton-block"></i><i class="skeleton-block"></i><i class="skeleton-block"></i></div>
+                </section>
+                <div class="startup-toolbar"><i class="skeleton-block startup-line"></i><i class="skeleton-block startup-filter"></i></div>
+                <div class="startup-matches">
+                    <article class="startup-match"><div class="startup-match-head"><i class="skeleton-block startup-line"></i><i class="skeleton-block startup-price"></i></div><div class="startup-details"><i class="skeleton-block"></i><i class="skeleton-block"></i><i class="skeleton-block"></i><i class="skeleton-block"></i><i class="skeleton-block"></i></div><div class="startup-prizes"><i class="skeleton-block"></i><i class="skeleton-block"></i><i class="skeleton-block"></i><i class="skeleton-block"></i></div><i class="skeleton-block startup-join"></i></article>
+                    <article class="startup-match"><div class="startup-match-head"><i class="skeleton-block startup-line"></i><i class="skeleton-block startup-price"></i></div><div class="startup-details"><i class="skeleton-block"></i><i class="skeleton-block"></i><i class="skeleton-block"></i><i class="skeleton-block"></i><i class="skeleton-block"></i></div><div class="startup-prizes"><i class="skeleton-block"></i><i class="skeleton-block"></i><i class="skeleton-block"></i><i class="skeleton-block"></i></div><i class="skeleton-block startup-join"></i></article>
+                </div>
+            </main>
+        </div>
+        <nav class="startup-bottom-nav" aria-hidden="true"><i class="skeleton-block"></i><i class="skeleton-block"></i><i class="skeleton-block"></i></nav>
+    </div>
     <div class="desktop-title" aria-hidden="true"></div>
     <header class="topbar wrap">
         <a class="brand" id="player-brand" href="/gyro/app.html#tournaments" aria-label="Gyro tournaments"><img src="/gyro/gr-mark.png?v=1" alt=""></a>
