@@ -47,7 +47,7 @@ async function getReferralProfile(guildId, userId) {
     const id = guildId + ":" + userId;
     for (let attempt = 0; attempt < 20; attempt++) {
         const existing = await Profile.findById(id);
-        if (existing && shortCode.test(existing.code)) return existing;
+        if (existing && customCode.test(existing.code)) return existing;
         const code = generateCode();
         try {
             if (!existing) return await Profile.create({_id: id, guildId, userId, code});

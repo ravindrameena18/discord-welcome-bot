@@ -268,6 +268,12 @@ module.exports = {
 
     async execute(interaction) {
         try {
+            if (interaction.isUserSelectMenu() && interaction.customId === "referral-code:discord-user") {
+                return await require("../commands/referralCode").handleUserSelect(interaction);
+            }
+            if (interaction.isModalSubmit() && interaction.customId.startsWith("referral-code:")) {
+                return await require("../commands/referralCode").handleModal(interaction);
+            }
             if (interaction.isButton() && ["referral:link","referral:code"].includes(interaction.customId)) return await require("../services/referrals").showReferral(interaction);
             if (interaction.customId?.startsWith("award:")) return await require("../commands/add").interact(interaction);
             if (interaction.isButton() && interaction.customId.startsWith("tournament-delete:")) {
