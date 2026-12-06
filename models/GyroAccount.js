@@ -4,6 +4,7 @@ const accountSchema = new mongoose.Schema({
     _id: String,
     username: { type: String, required: true, unique: true },
     handle: String,
+    handleVersion: Number,
     email: String,
     phone: String,
     displayName: String,

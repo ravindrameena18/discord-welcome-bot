@@ -10,7 +10,13 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 
 const connectDB = require("./database/mongoose");
-connectDB();
+const databaseReady = connectDB().then(async () => {
+    const migrated = await require("./services/gyroHandle").migrateGyroHandles();
+    if (migrated) console.log(`Updated ${migrated} Gyro username(s).`);
+});
+app.use("/gyro/api", (req, res, next) => {
+    databaseReady.then(() => next()).catch(next);
+});
 
 const fs = require("fs");
 const path = require("path");

@@ -1,7 +1,7 @@
 const { createHash, randomBytes, scrypt, timingSafeEqual } = require("node:crypto");
 const { promisify } = require("node:util");
 const { Account, Session } = require("../models/GyroAccount");
-const { buildGyroHandle } = require("../services/gyroHandle");
+const { buildGyroHandle, HANDLE_VERSION } = require("../services/gyroHandle");
 
 const hashPassword = promisify(scrypt);
 const sessionAge = 7 * 24 * 60 * 60 * 1000;
@@ -53,14 +53,20 @@ function mountAuth(api) {
             if (session?.discordName) {
                 req.gyroUser = { _id: session.userId, username: session.discordName, displayName: session.discordName, provider: "discord", loginIdentifier: "Discord" };
             } else if (session) {
-                const account = await Account.findById(session.userId).select("username handle email phone displayName").lean();
+                const account = await Account.findById(session.userId).select("username handle handleVersion email phone displayName").lean();
                 if (account) {
-                    if (!account.handle) {
-                        account.handle = buildGyroHandle(account.displayName, account._id);
-                        await Account.updateOne({
-                            _id: account._id,
-                            $or: [{ handle: { $exists: false } }, { handle: null }]
-                        }, { $set: { handle: account.handle } });
+                    if (account.handleVersion !== HANDLE_VERSION || !account.handle) {
+                        const handle = await buildGyroHandle(account.displayName, account._id);
+                        const updated = await Account.findOneAndUpdate(
+                            { _id: account._id, handleVersion: { $ne: HANDLE_VERSION } },
+                            { $set: { username: handle, handle, handleVersion: HANDLE_VERSION } },
+                            { new: true }
+                        ).select("handle handleVersion").lean();
+                        if (updated) Object.assign(account, updated);
+                        else {
+                            const current = await Account.findById(account._id).select("handle handleVersion").lean();
+                            if (current) Object.assign(account, current);
+                        }
                     }
                     const provider = session.authMethod || (account.phone && !account.email ? "mobile" : "email");
                     const loginIdentifier = provider === "username"
@@ -111,15 +117,20 @@ function mountAuth(api) {
             await Account.init();
             const salt = randomBytes(16).toString("hex");
             const passwordHash = (await hashPassword(password, salt, 64)).toString("hex");
-            try {
+            for (let attempt = 0; attempt < 5 && !account; attempt++) {
                 const id = "gyro_" + randomBytes(9).toString("hex");
-                account = await Account.create({
-                    _id: id, username: id, handle: buildGyroHandle(displayName, id), ...(emailValid ? { email } : { phone }),
-                    displayName, salt, passwordHash
-                });
-            } catch (error) {
-                if (error.code === 11000) return res.status(409).json({ error: "An account already uses this email address or mobile number." });
-                throw error;
+                const handle = await buildGyroHandle(displayName, id);
+                try {
+                    account = await Account.create({
+                        _id: id, username: handle, handle, handleVersion: HANDLE_VERSION, ...(emailValid ? { email } : { phone }),
+                        displayName, salt, passwordHash
+                    });
+                } catch (error) {
+                    if (error.code !== 11000) throw error;
+                    const identityTaken = await Account.findOne(emailValid ? { email } : { phone }).select("_id").lean();
+                    if (identityTaken) return res.status(409).json({ error: "An account already uses this email address or mobile number." });
+                    if (attempt === 4) throw error;
+                }
             }
         } else {
             account = await Account.findOne(emailValid
