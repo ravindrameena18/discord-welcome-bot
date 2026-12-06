@@ -693,20 +693,39 @@ select("leaderboard").addEventListener("click", () => {
     ];
     const tabs = element("div", undefined, "leaderboard-tabs");
     tabs.setAttribute("role", "tablist");
-    const results = element("section", "Loading leaderboard…", "leaderboard-results");
+    const results = element("section", undefined, "leaderboard-results");
     results.setAttribute("aria-live", "polite");
+    results.setAttribute("role", "status");
+    results.setAttribute("aria-label", "Loading leaderboard");
     content.append(tabs, results);
     profile.open = false;
     showDialog("Leaderboard", content, "leaderboard-dialog");
     let requestVersion = 0;
+    const showSkeleton = () => {
+        results.setAttribute("aria-busy", "true");
+        results.setAttribute("aria-label", "Loading leaderboard");
+        const rows = Array.from({ length: 3 }, () => {
+            const row = element("article", undefined, "leaderboard-skeleton-row");
+            const rank = element("span", undefined, "skeleton-block leaderboard-skeleton-rank");
+            const identity = element("span", undefined, "leaderboard-skeleton-identity");
+            identity.append(
+                element("i", undefined, "skeleton-block leaderboard-skeleton-name"),
+                element("i", undefined, "skeleton-block leaderboard-skeleton-handle")
+            );
+            const prize = element("span", undefined, "skeleton-block leaderboard-skeleton-prize");
+            row.append(rank, identity, prize);
+            return row;
+        });
+        results.replaceChildren(...rows);
+    };
     const load = async period => {
         const version = ++requestVersion;
-        results.textContent = "Loading leaderboard…";
-        results.classList.add("is-loading");
+        showSkeleton();
         try {
             const data = await api("/leaderboard/" + period);
             if (version !== requestVersion) return;
-            results.classList.remove("is-loading");
+            results.setAttribute("aria-busy", "false");
+            results.removeAttribute("aria-label");
             results.replaceChildren();
             if (!data.players.length) {
                 results.append(element("p", "No approved prize winnings for this period yet.", "leaderboard-empty"));
@@ -728,7 +747,8 @@ select("leaderboard").addEventListener("click", () => {
             }
         } catch (error) {
             if (version !== requestVersion) return;
-            results.classList.remove("is-loading");
+            results.setAttribute("aria-busy", "false");
+            results.removeAttribute("aria-label");
             results.textContent = error.message;
         }
     };
