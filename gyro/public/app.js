@@ -36,6 +36,8 @@ let dashboard;
 let refreshSequence = 0;
 let dashboardRequest;
 let dashboardSnapshot;
+let lastDashboardRefreshAt = 0;
+let lastPayoutRefreshAt = 0;
 let selectedMode = "";
 const sectionLinks = [...document.querySelectorAll(".app-nav a"), select("wallet-shortcut")];
 
@@ -48,6 +50,8 @@ function showSection() {
     }
     if (active.hash === "#announcements") {
         refreshPayouts();
+    } else if (active.hash === "#rooms") {
+        refreshDashboard({ reuse: true });
     }
 }
 
@@ -336,27 +340,36 @@ function withdrawalDialog() {
     showDialog("Withdraw funds", content);
 }
 
-function roomDetails(match) {
-    const room = element("div", undefined, "room");
-    room.append(element("p", "Room ID · " + match.room.id), element("p", "Password · " + match.room.password),
-        element("p", "Available until " + date.format(new Date(match.room.expiresAt)) + " IST"));
-    setTimeout(() => room.replaceChildren(element("p", "Room details expired.")), Math.max(0, new Date(match.room.expiresAt) - Date.now()));
-    return room;
+function roomCredential(label, value, matchName) {
+    const row = element("div", undefined, "room-credential");
+    const valueNode = element("code", "••••••••", "room-secret");
+    const reveal = button("Show", () => {
+        const visible = reveal.getAttribute("aria-pressed") !== "true";
+        reveal.setAttribute("aria-pressed", String(visible));
+        reveal.textContent = visible ? "Hide" : "Show";
+        reveal.setAttribute("aria-label", `${visible ? "Hide" : "Show"} ${label} for ${matchName}`);
+        valueNode.textContent = visible ? value : "••••••••";
+    }, "secondary room-reveal");
+    reveal.setAttribute("aria-pressed", "false");
+    reveal.setAttribute("aria-label", `Show ${label} for ${matchName}`);
+    row.append(element("span", label, "room-credential-label"), valueNode, reveal);
+    return row;
 }
 
 function renderRooms(next) {
-    const approved = next.tournaments.filter(match => match.entry?.status === "approved");
-    select("room-ready").hidden = !approved.some(match => match.room);
-    const rooms = approved.map(match => {
-        const card = element("article", undefined, "record");
-        card.append(element("h3", match.name), match.room
-            ? roomDetails(match)
-            : element("p", match.roomExpired ? "Room details expired." : "Waiting for staff to release room details."));
+    const available = next.tournaments.filter(match => match.entry?.status === "approved" && match.room);
+    const rooms = available.map(match => {
+        const card = element("article", undefined, "room-card");
+        card.append(element("h3", match.name));
+        const player = element("p", "In-game name · " + (match.entry.gameName || "—") + "  •  Gaming UID · " + (match.entry.gameUid || "—"), "room-player");
+        card.append(player);
+        const details = element("div", undefined, "room-credentials");
+        details.append(roomCredential("Room ID", match.room.id, match.name));
+        details.append(roomCredential("Password", match.room.password, match.name));
+        card.append(details);
         return card;
     });
-    const content = rooms.length ? rooms : [element("p", next.username ? "Your approved tournament rooms will appear here." : "Sign in to view your approved tournament rooms.")];
-    if (!next.username) content.push(button("Sign in", () => authDialog()));
-    select("room-list").replaceChildren(...content);
+    select("room-list").replaceChildren(...rooms);
 }
 
 function matchCard(match) {
@@ -494,7 +507,10 @@ function refreshDashboard({ reuse = false } = {}) {
         if (!dashboard) select("tournament-list").replaceChildren(element("p", error.message));
         else message("feedback", error.message);
     }).finally(() => {
-        if (sequence === refreshSequence) dashboardRequest = null;
+        if (sequence === refreshSequence) {
+            dashboardRequest = null;
+            lastDashboardRefreshAt = Date.now();
+        }
     });
     return dashboardRequest;
 }
@@ -579,6 +595,7 @@ async function refreshPayouts() {
     const list = select("payout-list");
     try {
         const payouts = await api("/payouts");
+        lastPayoutRefreshAt = Date.now();
         list.replaceChildren(...(payouts.length ? payouts.map(payout => {
             const row = element("article", undefined, "payout-card");
             const details = element("div");
@@ -593,6 +610,7 @@ async function refreshPayouts() {
             return row;
         }) : [element("p", "No payout announcements yet.")]));
     } catch (error) {
+        lastPayoutRefreshAt = Date.now();
         list.replaceChildren(element("p", error.message));
     }
 }
@@ -607,8 +625,11 @@ document.addEventListener("visibilitychange", () => {
 });
 setInterval(() => {
     if (document.hidden || dialog.open) return;
-    refreshDashboard({ reuse: true });
-    if (location.hash === "#announcements") {
+    const now = Date.now();
+    if (location.hash === "#rooms" || now - lastDashboardRefreshAt >= 30000) {
+        refreshDashboard({ reuse: true });
+    }
+    if (location.hash === "#announcements" && now - lastPayoutRefreshAt >= 30000) {
         refreshPayouts();
     }
-}, 30000);
+}, 10000);

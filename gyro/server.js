@@ -55,9 +55,13 @@ function tournamentView(tournament, userId) {
         : null;
     return {
         id, name, map, mode, entryType, entryFee, prizes, startsAt, capacity, status, room,
-        roomExpired: entry?.status === "approved" && Boolean(tournament.roomCredentialsExpiredAt),
         reserved: participants.filter(active).length,
-        entry: entry ? { status: entry.status, slot: assignedSlotNumber(tournament, entry) } : null
+        entry: entry ? {
+            status: entry.status,
+            slot: assignedSlotNumber(tournament, entry),
+            gameName: entry.gameName,
+            gameUid: entry.gameUid
+        } : null
     };
 }
 
@@ -98,7 +102,7 @@ function mountGyro(app, client) {
         const visibility = [{ startsAt: { $gte: new Date(Date.now() - 7 * 86400000) } }];
         if (user) visibility.push({ participants: { $elemMatch: { userId: user._id, status: { $in: ["pending", "approved"] } } } });
         const tournamentFields = "name map mode entryType entryFee prizes startsAt capacity status participants.status";
-        const privateFields = " participants.userId participants.slotNumber participants.reviewedAt participants.joinedAt participants.reviewMessageId roomCredentials roomCredentialsExpiredAt";
+        const privateFields = " participants.userId participants.gameName participants.gameUid participants.slotNumber participants.reviewedAt participants.joinedAt participants.reviewMessageId roomCredentials";
         const fields = tournamentFields + (user ? privateFields : "");
         const [openTournaments, recentTournaments, wallet, activity] = await Promise.all([
             Tournament.find({ guildId, status: "open" }).select(fields).sort({ startsAt: -1 }).lean(),

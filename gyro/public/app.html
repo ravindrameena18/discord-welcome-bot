@@ -7,8 +7,8 @@
     <title>Gyro | Player app</title>
     <link rel="icon" href="/gyro/icon-192.png?v=silver-gr-clear">
     <link rel="apple-touch-icon" href="/gyro/icon-192.png?v=silver-gr-clear">
-    <link rel="stylesheet" href="/gyro/gyro.css?v=20261206-profile-handle">
-    <script src="/gyro/app.js?v=20261206-profile-handle" defer></script>
+    <link rel="stylesheet" href="/gyro/gyro.css?v=20261206-room-tab">
+    <script src="/gyro/app.js?v=20261206-room-tab" defer></script>
 </head>
 <body class="player-page">
     <div class="desktop-title" aria-hidden="true"></div>
@@ -52,7 +52,6 @@
             <button class="button secondary" type="button" id="refresh">Refresh</button>
         </div>
         <p role="status" class="feedback" id="feedback" hidden></p>
-        <p class="feedback" id="room-ready" hidden><a href="#rooms">Room information is ready</a></p>
         <div class="dashboard-views">
             <section id="tournaments">
                 <div class="lobby-intro">
@@ -93,19 +92,19 @@
             </section>
             <section class="panel" id="rooms" hidden>
                 <h2>Room information</h2>
-                <div id="room-list" class="stack"><p>Loading rooms…</p></div>
+                <div id="room-list" class="room-list"></div>
+                <footer class="social-footer" aria-label="Join Gyro communities">
+                    <h2>Join the Gyro community</h2>
+                    <nav class="social-links" aria-label="Gyro social links">
+                        <a class="button secondary" href="https://www.youtube.com/@GYRORISHABH" target="_blank" rel="noopener noreferrer">YouTube channel</a>
+                        <a class="button secondary" href="https://discord.openinapp.co/gyro" target="_blank" rel="noopener noreferrer">Discord server</a>
+                        <a class="button secondary" href="https://chat.whatsapp.com/KO6ybZYXSlf6n3BWP0zw5C?s=cl&amp;p=a&amp;iam=2" target="_blank" rel="noopener noreferrer">WhatsApp group</a>
+                    </nav>
+                </footer>
             </section>
         </div>
     </main>
     </div>
-    <footer class="social-footer wrap" aria-label="Join Gyro communities">
-        <h2>Join the Gyro community</h2>
-        <nav class="social-links" aria-label="Gyro social links">
-            <a class="button secondary" href="https://www.youtube.com/@GYRORISHABH" target="_blank" rel="noopener noreferrer">YouTube channel</a>
-            <a class="button secondary" href="https://discord.openinapp.co/gyro" target="_blank" rel="noopener noreferrer">Discord server</a>
-            <a class="button secondary" href="https://chat.whatsapp.com/KO6ybZYXSlf6n3BWP0zw5C?s=cl&amp;p=a&amp;iam=2" target="_blank" rel="noopener noreferrer">WhatsApp group</a>
-        </nav>
-    </footer>
     <dialog id="action-dialog" aria-labelledby="dialog-title">
         <div class="dialog-header">
             <h2 id="dialog-title"></h2>

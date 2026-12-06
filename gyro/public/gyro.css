@@ -69,6 +69,16 @@ h1 { font-size: clamp(2.7rem, 7vw, 6.2rem); line-height: .99; letter-spacing: -.
 .social-footer { padding-block: 1rem 3rem; border-top: 1px solid var(--line); }
 .social-footer h2 { margin-bottom: .85rem; font-size: 1.2rem; }
 .social-links { display: flex; flex-wrap: wrap; gap: .65rem; }
+.player-page .social-footer { margin-top: 1.25rem; padding-block: 1rem .75rem; }
+.room-list { display: grid; gap: .7rem; }
+.room-card { padding: .85rem; border: 1px solid var(--line); border-radius: .7rem; background: #141722; }
+.room-card h3 { margin: 0 0 .65rem; font-size: 1.1rem; }
+.room-player { margin: .1rem 0 .55rem; font-size: .9rem; overflow-wrap: anywhere; }
+.room-credentials { display: grid; gap: .45rem; }
+.room-credential { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr) auto; align-items: center; gap: .55rem; min-height: 3rem; padding: .3rem .45rem; border: 1px solid var(--line); border-radius: .5rem; background: var(--bg); }
+.room-credential-label { color: var(--muted); font-size: .9rem; }
+.room-secret { min-width: 0; overflow-wrap: anywhere; color: var(--text); font: 600 .95rem ui-monospace, SFMono-Regular, Consolas, monospace; }
+.room-reveal { min-width: 4.25rem; min-height: 2.5rem; padding: .35rem .55rem; }
 .field-hint { color: var(--muted); font-size: .82rem; font-weight: 400; line-height: 1.4; }
 .dashboard { padding-block: clamp(1.25rem, 3vw, 2.5rem) 4rem; }
 .dashboard-title { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1.25rem; }
@@ -162,6 +172,7 @@ input::-webkit-inner-spin-button, input::-webkit-outer-spin-button { -webkit-app
     .player-page .profile > summary span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: .04em; }
     .profile-panel { max-width: calc(100vw - 2rem); }
     .social-links .button { flex: 1 1 9rem; }
+    .room-credential { grid-template-columns: 4.7rem minmax(0, 1fr) auto; gap: .35rem; padding-inline: .4rem; }
     .match-action { align-self: stretch; }
 }
 @media (max-width: 760px) {
