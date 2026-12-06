@@ -22,7 +22,7 @@ work="$(mktemp -d)"
 trap 'rm -rf -- "$work"' EXIT
 mkdir -p "$work/res/values" "$work/res/drawable-nodpi" "$work/java" "$work/dex"
 printf '<resources><string name="gyro_url">%s</string></resources>\n' "$app_url" > "$work/res/values/strings.xml"
-cp "$source_dir/../public/icon-192.png" "$work/res/drawable-nodpi/gyro_icon.png"
+cp "$source_dir/launcher-icon.png" "$work/res/drawable-nodpi/gyro_icon.png"
 
 "$tools/aapt2" compile --dir "$work/res" -o "$work/resources.zip"
 "$tools/aapt2" link -I "$platform" --manifest "$source_dir/AndroidManifest.xml" \
