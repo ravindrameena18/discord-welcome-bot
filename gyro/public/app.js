@@ -440,7 +440,7 @@ function renderDashboard(next) {
         : "";
     select("player-account").textContent = accountName;
     const profile = next.profile || {};
-    select("profile-trigger-name").textContent = profile.displayName || "GYRO";
+    select("profile-trigger-name").textContent = profile.displayName || profile.username || next.username || "GYRO";
     select("profile-display-name").textContent = profile.displayName || "—";
     const handle = profile.username || next.username;
     select("profile-username").textContent = handle ? "@" + handle : "—";
