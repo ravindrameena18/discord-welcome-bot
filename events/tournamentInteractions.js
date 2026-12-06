@@ -15,6 +15,7 @@ const config = require("../config/config.json");
 const Tournament = require("../models/Tournament");
 const Wallet = require("../models/Wallet");
 const WalletTransaction = require("../models/WalletTransaction");
+const { Account } = require("../models/GyroAccount");
 const { withWalletTransaction, ensureWallet, debitTournamentEntryWallet, creditWallet, refundTournamentEntryWallet } = require("../services/wallet");
 const {
     assignedSlotNumber,
@@ -99,9 +100,17 @@ function buildJoinComponents(tournament) {
     )];
 }
 
-function buildReviewEmbed(tournament, participant, status) {
+function buildReviewEmbed(tournament, participant, status, appAccount) {
     const resolvedStatus = status || participant.status;
     const color = resolvedStatus === "approved" ? "Green" : resolvedStatus === "rejected" ? "Red" : "Orange";
+    const appPlayer = participant.userId.startsWith("gyro_");
+    const identity = appPlayer
+        ? [
+            appAccount?.displayName || "Name unavailable",
+            "@" + (appAccount?.handle || appAccount?.username || participant.userId),
+            appAccount?.phone || "Mobile number unavailable"
+        ].join("\n")
+        : "<@" + participant.userId + ">";
 
     return new EmbedBuilder()
         .setColor(color)
@@ -114,11 +123,16 @@ function buildReviewEmbed(tournament, participant, status) {
         .addFields(
             { name: "Tournament", value: tournament.name, inline: true },
             { name: "Entry", value: tournament.entryType === "paid" ? "₹" + tournament.entryFee : "Free", inline: true },
-            { name: "Player", value: participant.userId.startsWith("gyro_") ? "Gyro · " + participant.userId : "<@" + participant.userId + ">", inline: true },
+            { name: "Player", value: identity, inline: true },
             ...playerDetailsFields(participant, tournament),
             { name: "Status", value: resolvedStatus }
         )
         .setFooter({ text: "Tournament ID: " + tournament._id });
+}
+
+async function reviewAccount(participant) {
+    if (!participant.userId.startsWith("gyro_")) return null;
+    return Account.findById(participant.userId).select("displayName handle username phone").lean();
 }
 
 function buildReviewComponents(tournament, participant) {
@@ -411,7 +425,7 @@ async function submitTournamentJoin(client, tournament, userId, gameName, gameUi
     let reviewMessage = null;
     try {
         reviewMessage = await staffChannel.send({
-            embeds: [buildReviewEmbed(updatedTournament, participant)],
+            embeds: [buildReviewEmbed(updatedTournament, participant, undefined, await reviewAccount(participant))],
             components: buildReviewComponents(updatedTournament, participant),
             allowedMentions: { parse: [] }
         });
@@ -582,7 +596,10 @@ async function handleTournamentReview(interaction, tournamentId, userId, decisio
         dmDelivered = false;
     }
 
-    await interaction.update({ embeds: [buildReviewEmbed(tournament, participant)], components: [] });
+    await interaction.update({
+        embeds: [buildReviewEmbed(tournament, participant, undefined, await reviewAccount(participant))],
+        components: []
+    });
     await refreshTournamentPost(interaction.client, tournament);
     if (!dmDelivered) {
         await interaction.followUp({
