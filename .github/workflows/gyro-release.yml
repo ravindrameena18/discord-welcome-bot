@@ -118,6 +118,7 @@ jobs:
           if-no-files-found: error
   release:
     needs: [android, windows]
+    if: ${{ !cancelled() && needs.windows.result == 'success' }}
     permissions:
       contents: write
     runs-on: ubuntu-latest
@@ -131,9 +132,17 @@ jobs:
       - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
+          ANDROID_RESULT: ${{ needs.android.result }}
         run: |
           set -euo pipefail
           test -s release/Gyro-Windows.exe
+          if [[ "$ANDROID_RESULT" != success ]]; then
+            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease --latest=false \
+              release/Gyro-Windows.exe --title "Gyro Windows demo $GITHUB_REF_NAME" \
+              --notes "Unsigned Windows x64 demo installer. Download updates manually from GitHub Releases."
+            exit 0
+          fi
+          test -s release/Gyro-Android.apk
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
             release/Gyro-Android.apk release/Gyro-Windows.exe \
             --title "Gyro Esports $GITHUB_REF_NAME" \
