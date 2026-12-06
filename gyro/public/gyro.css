@@ -120,11 +120,6 @@ h1 { font-size: clamp(2.7rem, 7vw, 6.2rem); line-height: .99; letter-spacing: -.
 .features h2 { margin-bottom: .45rem; font-size: 1.15rem; }
 .social-footer { padding-block: 1rem 3rem; border-top: 1px solid var(--line); }
 .social-footer h2 { margin-bottom: .85rem; font-size: 1.2rem; }
-.social-links { display: flex; flex-wrap: wrap; gap: .65rem; }
-.social-links .social-youtube { background: #c90016; border-color: #ff5362; color: #fff; }
-.social-links .social-discord { background: #4f5bd5; border-color: #8290ff; color: #fff; }
-.social-links .social-whatsapp { background: #25d366; border-color: #6cf09d; color: #082b17; }
-.social-links .button:hover { filter: brightness(1.08); }
 .player-page .social-footer { margin-top: 1.25rem; padding-block: 1rem .75rem; }
 .room-list { display: grid; gap: .7rem; }
 .room-card { padding: .85rem; border: 1px solid var(--line); border-radius: .7rem; background: #141722; }
@@ -311,7 +306,6 @@ input::-webkit-inner-spin-button, input::-webkit-outer-spin-button { -webkit-app
     .player-page .profile > summary { max-width: min(52vw, 15rem); overflow: hidden; }
     .player-page .profile > summary span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: .04em; }
     .profile-panel { max-width: calc(100vw - 2rem); }
-    .social-links .button { flex: 1 1 9rem; }
     .room-credential { grid-template-columns: 4.7rem minmax(0, 1fr) auto; gap: .35rem; padding-inline: .4rem; }
     .match-action { align-self: stretch; }
 }
