@@ -69,6 +69,10 @@ async function showReferral(i) {
     const profile = await getReferralProfile(i.guildId, i.user.id);
     await i.editReply("Your referral code: \u0060"+profile.code+"\u0060\nQualified friends: "+profile.qualified+"\nYou each get ₹5 after your friend's first deposit is approved.");
 }
+async function canUseDepositReferral(guildId, userId) {
+    return !(await Ledger.exists({guildId, userId, kind: "deposit", status: "approved"}));
+}
+
 async function resolveDepositReferral(guildId, userId, input) {
     if (input == null || (typeof input === "string" && !input.trim())) return {};
     const error = "Enter a valid referral code from another player, or leave it blank.";
@@ -77,8 +81,7 @@ async function resolveDepositReferral(guildId, userId, input) {
     if (!shortCode.test(code) && !/^[A-F0-9]{16}$/.test(code)) return { error };
     const owner = await Profile.findOne({guildId, $or: [{code}, {legacyCode: code}]}).select("userId").lean();
     if (!owner || owner.userId === userId) return { error };
-    const approved = await Ledger.exists({guildId, userId, kind: "deposit", status: "approved"});
-    if (approved) return { error: "Referral codes are available only before your first approved deposit." };
+    if (!(await canUseDepositReferral(guildId, userId))) return { error: "Referral codes are available only before your first approved deposit." };
     return { referrerId: owner.userId };
 }
 async function settleReferral(session, deposit) {
@@ -95,4 +98,4 @@ async function settleReferral(session, deposit) {
     await reward(userId,"welcome:"+guildId+":"+userId);
     await reward(referrerId,"referral-bonus:"+guildId+":"+userId);
 }
-module.exports = { ensureReferralPanel, showReferral, getReferralProfile, resolveDepositReferral, settleReferral, REFERRAL_REWARD };
+module.exports = { ensureReferralPanel, showReferral, getReferralProfile, canUseDepositReferral, resolveDepositReferral, settleReferral, REFERRAL_REWARD };

@@ -12,7 +12,7 @@ const { submitWalletDeposit, submitWalletWithdrawal, validUpiId, walletQrBuffer,
 const { mountAuth, requireAccount, limitRequests } = require("./auth");
 const { mountDiscordAuth } = require("./discordAuth");
 const { normalizePaymentReference, isDuplicatePaymentReference } = require("../services/paymentReference");
-const { getReferralProfile, resolveDepositReferral, REFERRAL_REWARD } = require("../services/referrals");
+const { getReferralProfile, canUseDepositReferral, resolveDepositReferral, REFERRAL_REWARD } = require("../services/referrals");
 
 const publicDir = path.join(__dirname, "public");
 const upload = multer({ limits: { fileSize: MAX_PROOF_BYTES, files: 1, fields: 4, parts: 6, fieldSize: 1024 } }).single("proof");
@@ -120,6 +120,10 @@ function mountGyro(app, client) {
     api.get("/payment-qr", requireAccount, (req, res) => {
         if (!qr) return res.sendStatus(404);
         res.type("png").send(qr);
+    });
+
+    api.get("/deposit/referral-eligibility", requireAccount, async (req, res) => {
+        res.json({ eligible: await canUseDepositReferral(guildId, req.gyroUser._id) });
     });
 
     api.post("/referral", requireAccount, limitRequests(10, 10 * 60 * 1000), async (req, res) => {

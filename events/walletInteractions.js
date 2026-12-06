@@ -126,11 +126,11 @@ function buildDepositModal(includeReferral) {
                     .setRequired(true)
                     .setMaxLength(6)),
             new LabelBuilder()
-                .setLabel("Name on the payment")
+                .setLabel("UPI payer name")
+                .setDescription("Enter the sender's name as shown on the payment receipt.")
                 .setTextInputComponent(new TextInputBuilder()
                     .setCustomId("payer_name")
                     .setStyle(TextInputStyle.Short)
-                    .setPlaceholder("Name used for the payment")
                     .setRequired(true)
                     .setMaxLength(80)),
             new LabelBuilder()
@@ -636,7 +636,9 @@ async function handleWalletInteraction(interaction) {
     if (interaction.isButton()) {
         if (interaction.customId === "wallet:deposit:proof") {
             if (!isWalletChannel(interaction.channelId)) return false;
-            await interaction.showModal(buildDepositModal(interaction.channelId === config.REFERRAL_WALLET_CHANNEL_ID));
+            const includeReferral = interaction.channelId === config.REFERRAL_WALLET_CHANNEL_ID &&
+                await require("../services/referrals").canUseDepositReferral(interaction.guildId, interaction.user.id);
+            await interaction.showModal(buildDepositModal(includeReferral));
             return true;
         }
         if (/^wallet:history(?::\d+)?$/.test(interaction.customId)) {

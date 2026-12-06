@@ -260,7 +260,7 @@ async function referralDialog() {
     }
 }
 
-function depositDialog() {
+async function depositDialog() {
     if (!dashboard?.username) return authDialog(false, depositDialog);
     const payment = dashboard.payment;
     if (!payment) {
@@ -280,20 +280,30 @@ function depositDialog() {
         qr.alt = "Gyro wallet payment QR";
         method.append(qr);
     }
-    content.append(method);
-    content.append(form([
+    const status = element("p", "Loading deposit form…");
+    status.setAttribute("role", "status");
+    content.append(method, status);
+    showDialog("Add funds", content, "deposit-dialog");
+    const fields = [
         field("Amount in rupees", "amount", { type: "number", min: payment.minimum, max: payment.maximum, step: 1 }),
-        field("Name on payment", "payerName", { maxLength: 80 }),
-        field("UPI payment reference (UTR)", "paymentReference", { minLength: 8, maxLength: 32, pattern: "[A-Za-z0-9]{8,32}" }),
-        field("Referral code (optional, first approved deposit)", "referralCode", { required: false, maxLength: 16, autocapitalize: "characters" }),
-        field("Payment screenshot (up to 8 MB)", "proof", { type: "file", accept: "image/png,image/jpeg,image/webp" })
-    ], "Send for approval", async data => {
+        field("UPI payer name", "payerName", { maxLength: 80, placeholder: "Sender’s name as shown on the receipt" }),
+        field("UPI reference number (UTR)", "paymentReference", { minLength: 8, maxLength: 32, pattern: "[A-Za-z0-9]{8,32}" })
+    ];
+    try {
+        const { eligible } = await api("/deposit/referral-eligibility");
+        if (eligible) fields.push(field("Referral code (optional)", "referralCode", { required: false, maxLength: 16, autocapitalize: "characters" }));
+    } catch (error) {
+        status.textContent = error.message;
+    }
+    fields.push(field("Payment screenshot (up to 8 MB)", "proof", { type: "file", accept: "image/png,image/jpeg,image/webp" }));
+    const depositForm = form(fields, "Send for approval", async data => {
         const result = await api("/deposit", { method: "POST", body: data });
         dialog.close();
         message("feedback", result.message);
         await refreshDashboard();
-    }));
-    showDialog("Add funds", content, "deposit-dialog");
+    });
+    if (status.textContent === "Loading deposit form…") status.replaceWith(depositForm);
+    else status.after(depositForm);
 }
 
 function joinable(match) {

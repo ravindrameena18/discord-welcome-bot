@@ -8,7 +8,7 @@ const Tournament = require("../models/Tournament");
 const Wallet = require("../models/Wallet");
 const WalletTransaction = require("../models/WalletTransaction");
 const { model } = require("mongoose");
-const { resolveDepositReferral, settleReferral } = require("../services/referrals");
+const { canUseDepositReferral, resolveDepositReferral, settleReferral } = require("../services/referrals");
 const { normalizePaymentReference, isDuplicatePaymentReference } = require("../services/paymentReference");
 
 async function serve(t, app) {
@@ -50,6 +50,8 @@ test("Gyro pages load and wallet and room routes require authorization", async t
     const rooms = await fetch(host + "/gyro/api/room-alerts");
     assert.equal(rooms.status, 401);
     assert.equal(rooms.headers.get("cache-control"), "no-store");
+    const eligibility = await fetch(host + "/gyro/api/deposit/referral-eligibility");
+    assert.equal(eligibility.status, 401);
     for (const route of ["deposit", "withdrawal", "referral", "tournaments/example/join"]) {
         const url = host + "/gyro/api/" + route;
         assert.equal((await fetch(url, { method: "POST" })).status, 403);
@@ -141,12 +143,15 @@ test("the first approved referred deposit credits ₹5 to each account in the ap
         assert.deepEqual(update.$inc, { qualified: 1 });
         return { qualified: 1 };
     });
-    t.mock.method(WalletTransaction, "exists", () => ({
+    t.mock.method(WalletTransaction, "exists", query => ({
         session: async actual => {
             assert.equal(actual, session);
             return approved;
         },
-        then: resolve => resolve(approved)
+        then: resolve => {
+            assert.deepEqual(query, { guildId: "guild", userId: "new-player", kind: "deposit", status: "approved" });
+            return resolve(approved);
+        }
     }));
     const rewards = [];
     t.mock.method(WalletTransaction, "create", async ([reward], options) => {
@@ -158,10 +163,12 @@ test("the first approved referred deposit credits ₹5 to each account in the ap
         assert.equal(options.session, session);
         if (update.$inc) credits.push([filter._id, update.$inc.balance]);
     });
+    assert.equal(await canUseDepositReferral("guild", "new-player"), true);
     assert.deepEqual(await resolveDepositReferral("guild", "new-player", " a7k2 "), { referrerId: "inviter" });
     assert.match((await resolveDepositReferral("guild", "inviter", "A7K2")).error, /another player/);
     await settleReferral(session, deposit);
     approved = true;
+    assert.equal(await canUseDepositReferral("guild", "new-player"), false);
     await settleReferral(session, { ...deposit, _id: "later-deposit" });
     assert.match((await resolveDepositReferral("guild", "new-player", "A7K2")).error, /first approved deposit/);
     assert.deepEqual(rewards.map(reward => [reward.userId, reward.amount, reward.status]), [
