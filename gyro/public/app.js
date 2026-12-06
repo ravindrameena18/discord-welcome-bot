@@ -156,11 +156,14 @@ function authDialog(registering = false, afterSignIn) {
     const content = element("div", undefined, "stack");
     content.append(form([
         ...(registering ? [field("Name", "displayName", { autocomplete: "name", maxLength: 80 })] : []),
+        ...(registering ? [field("Referral code (optional)", "referralCode", { required: false, maxLength: 16, autocapitalize: "characters", hint: "Enter your inviter’s code now. You both get ₹5 as a locked tournament bonus." })] : []),
         field("Mobile number", "identifier", {
             type: "tel", inputMode: "numeric", autocomplete: "tel-national", maxLength: 10, minLength: 10,
             pattern: "[0-9]{10}", placeholder: "10-digit number", prefix: "+91",
             ariaLabel: "10-digit mobile number without country code",
-            hint: "Enter 10 digits. +91 is added automatically. SMS verification is not available."
+            hint: registering
+                ? "Enter 10 digits. +91 is added automatically. Twilio checks carrier status; no OTP is sent and ownership is not verified."
+                : "Enter 10 digits. +91 is added automatically. SMS verification is not available."
         }),
         field("Password", "password", { type: "password", minLength: 10, maxLength: 128, autocomplete: registering ? "new-password" : "current-password" }),
         ...(registering ? [field("Confirm password", "confirmPassword", { type: "password", minLength: 10, maxLength: 128, autocomplete: "new-password" })] : [])
@@ -278,7 +281,7 @@ async function referralDialog() {
         }, "secondary");
         content.prepend(
             element("strong", "Invite a friend and earn " + money.format(reward) + " each."),
-            element("p", "You both get the bonus when your friend’s first deposit with your code is approved. The bonus can be used for tournament entry; winnings from a played match are withdrawable."),
+            element("p", "Your friend enters this code while creating a Gyro account. You both receive ₹5 right away as a locked tournament bonus; winnings from a played match are withdrawable."),
             element("code", code, "referral-code"),
             element("p", "Qualified referrals: " + qualified), copy
         );
@@ -317,12 +320,6 @@ async function depositDialog() {
         field("UPI payer name", "payerName", { maxLength: 80, placeholder: "Sender’s name as shown on the receipt" }),
         field("UPI reference number (UTR)", "paymentReference", { minLength: 8, maxLength: 32, pattern: "[A-Za-z0-9]{8,32}" })
     ];
-    try {
-        const { eligible } = await api("/deposit/referral-eligibility");
-        if (eligible) fields.push(field("Referral code (optional)", "referralCode", { required: false, maxLength: 16, autocapitalize: "characters" }));
-    } catch (error) {
-        status.textContent = error.message;
-    }
     fields.push(field("Payment screenshot (up to 8 MB)", "proof", { type: "file", accept: "image/png,image/jpeg,image/webp" }));
     const depositForm = form(fields, "Send for approval", async data => {
         const result = await api("/deposit", { method: "POST", body: data });

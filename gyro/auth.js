@@ -2,6 +2,9 @@ const { createHash, randomBytes, scrypt, timingSafeEqual } = require("node:crypt
 const { promisify } = require("node:util");
 const { Account, Session } = require("../models/GyroAccount");
 const { buildGyroHandle, HANDLE_VERSION } = require("../services/gyroHandle");
+const { withWalletTransaction } = require("../services/wallet");
+const { resolveSignupReferrer, settleSignupReferral } = require("../services/referrals");
+const { isActiveIndianMobile } = require("../services/phoneLookup");
 
 const hashPassword = promisify(scrypt);
 const sessionAge = 7 * 24 * 60 * 60 * 1000;
@@ -45,7 +48,7 @@ async function startSession(req, res, userId, discordName, authMethod, authIdent
     res.cookie(cookieName, accountSession, { ...expires, maxAge: sessionAge, secure: secureCookies(req) });
 }
 
-function mountAuth(api) {
+function mountAuth(api, guildId) {
     api.use(async (req, res, next) => {
         const id = sessionId(req);
         if (id) {
@@ -78,6 +81,7 @@ function mountAuth(api) {
     });
 
     const limitAuth = limitRequests(20, 10 * 60 * 1000, req => req.ip);
+    const limitRegistration = limitRequests(8, 10 * 60 * 1000, req => req.ip);
     let activePasswordChecks = 0;
     const limitPasswordWork = async (req, res) => {
         if (activePasswordChecks >= 4) {
@@ -114,18 +118,46 @@ function mountAuth(api) {
             const displayName = typeof req.body?.displayName === "string" ? req.body.displayName.trim() : "";
             if (!displayName || displayName.length > 80) return res.status(400).json({ error: "Enter your name (up to 80 characters)." });
             if (password !== req.body?.confirmPassword) return res.status(400).json({ error: "Passwords do not match." });
+            const referralCode = req.body?.referralCode;
+            if (referralCode != null && typeof referralCode !== "string") return res.status(400).json({ error: "Enter a valid referral code, or leave it blank." });
+            let referrerId;
+            try {
+                referrerId = referralCode?.trim() ? await resolveSignupReferrer(guildId, null, referralCode) : null;
+            } catch (error) {
+                if (error.code === "INVALID_REFERRAL_CODE") return res.status(400).json({ error: error.message });
+                throw error;
+            }
             await Account.init();
+            if (await Account.exists({ phone: { $in: phoneAliases } })) {
+                return res.status(409).json({ error: "An account already uses this mobile number." });
+            }
+            try {
+                if (!(await isActiveIndianMobile(phone))) return res.status(400).json({ error: "This number does not appear to be active. Check it and try again." });
+            } catch (error) {
+                if (error.code === "PHONE_LOOKUP_UNAVAILABLE") return res.status(503).json({ error: error.message });
+                throw error;
+            }
             const salt = randomBytes(16).toString("hex");
             const passwordHash = (await hashPassword(password, salt, 64)).toString("hex");
             for (let attempt = 0; attempt < 5 && !account; attempt++) {
                 const id = "gyro_" + randomBytes(9).toString("hex");
                 const handle = await buildGyroHandle(displayName, id);
                 try {
-                    account = await Account.create({
+                    if (referrerId === id) return res.status(400).json({ error: "You cannot use your own referral code." });
+                    const accountRecord = {
                         _id: id, username: handle, handle, handleVersion: HANDLE_VERSION, phone,
                         displayName, salt, passwordHash
-                    });
+                    };
+                    if (referrerId) {
+                        await withWalletTransaction(async session => {
+                            [account] = await Account.create([accountRecord], { session });
+                            await settleSignupReferral(session, guildId, id, referrerId);
+                        });
+                    } else {
+                        account = await Account.create(accountRecord);
+                    }
                 } catch (error) {
+                    if (error.code === "INVALID_REFERRAL_CODE") return res.status(400).json({ error: error.message });
                     if (error.code !== 11000) throw error;
                     const identityTaken = await Account.findOne({ phone: { $in: phoneAliases } }).select("_id").lean();
                     if (identityTaken) return res.status(409).json({ error: "An account already uses this mobile number." });
@@ -145,7 +177,8 @@ function mountAuth(api) {
         await startSession(req, res, account._id, undefined, authMethod, authIdentifier);
         res.json({ username: account.handle || account.username, displayName: account.displayName, provider: authMethod });
     }
-    api.post("/auth/:action", limitAuth, limitPasswordWork);
+    api.post("/auth/:action", (req, res, next) =>
+        (req.params.action === "register" ? limitRegistration : limitAuth)(req, res, next), limitPasswordWork);
 
     api.post("/logout", async (req, res) => {
         const id = sessionId(req);

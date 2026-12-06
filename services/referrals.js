@@ -19,8 +19,8 @@ async function ensureReferralPanel(client) {
     const payload = {
         embeds: [new EmbedBuilder().setColor("Gold").setTitle("🎮 GYRO Refer & Earn")
             .setDescription([
-                "**Invite a friend and earn ₹5 each.** After their first deposit is approved, both bonuses are locked for tournament entry. Winnings from a played match can be withdrawn.",
-                "👇 **Tap “Referral Code” and invite your friend.**",
+                "**Invite a friend and earn ₹5 each.** Your friend enters your code while creating a Gyro account. Both bonuses are credited right away and are locked for tournament entry; winnings from a played match can be withdrawn.",
+                "👇 **Tap “Referral Code” to get your code.**",
                 config.REFERRAL_INVITE_URL
             ].join("\n\n"))
             .setFooter({ text: marker })],
@@ -87,35 +87,30 @@ async function showReferral(i) {
     if (i.customId === "referral:link") return i.reply({...privateReply,content:"Copy this invite link:\n\u0060\u0060\u0060\n"+config.REFERRAL_INVITE_URL+"\n\u0060\u0060\u0060"});
     await i.deferReply(privateReply);
     const profile = await getReferralProfile(i.guildId, i.user.id);
-    await i.editReply("Your referral code: \u0060"+profile.code+"\u0060\nQualified friends: "+profile.qualified+"\nYou each get ₹5 after your friend's first deposit is approved. The bonus is locked for tournament entry; winnings are withdrawable.");
+    await i.editReply("Your referral code: \u0060"+profile.code+"\u0060\nReferred accounts: "+profile.qualified+"\nYou and your friend each get ₹5 as soon as they create a Gyro account with your code. The bonus is locked for tournament entry; winnings are withdrawable.");
 }
-async function canUseDepositReferral(guildId, userId) {
-    return !(await Ledger.exists({guildId, userId, kind: "deposit", status: "approved"}));
+async function resolveSignupReferrer(guildId, inviteeId, input) {
+    if (input == null || (typeof input === "string" && !input.trim())) return null;
+    const error = new Error("Enter a valid referral code from another player, or leave it blank.");
+    error.code = "INVALID_REFERRAL_CODE";
+    if (typeof input !== "string" || input.trim().length > 16) throw error;
+    const code = input.trim().toUpperCase();
+    if (!customCode.test(code)) throw error;
+    const owner = await Profile.findOne({guildId, code}).select("userId").lean();
+    if (!owner || (inviteeId && owner.userId === inviteeId)) throw error;
+    return owner.userId;
 }
 
-async function resolveDepositReferral(guildId, userId, input) {
-    if (input == null || (typeof input === "string" && !input.trim())) return {};
-    const error = "Enter a valid referral code from another player, or leave it blank.";
-    if (typeof input !== "string") return { error };
-    const code = input.trim().toUpperCase();
-    if (!customCode.test(code) && !/^[A-F0-9]{16}$/.test(code)) return { error };
-    const owner = await Profile.findOne({guildId, code}).select("userId").lean();
-    if (!owner || owner.userId === userId) return { error };
-    if (!(await canUseDepositReferral(guildId, userId))) return { error: "Referral codes are available only before your first approved deposit." };
-    return { referrerId: owner.userId };
-}
-async function settleReferral(session, deposit) {
-    const {guildId,userId,referrerId} = deposit;
-    if (!referrerId || referrerId === userId) return;
-    const earlier = await Ledger.exists({_id:{$ne:deposit._id},guildId,userId,kind:"deposit",status:"approved"}).session(session);
-    if (earlier) return;
+async function settleSignupReferral(session, guildId, inviteeId, referrerId) {
+    if (!referrerId) return;
     const profile = await Profile.findOneAndUpdate({_id:guildId+":"+referrerId},{$inc:{qualified:1}},{new:true,session});
     if (!profile) throw Error("Referral profile missing");
     async function reward(recipient, key) {
         await Ledger.create([{_id:key,guildId,userId:recipient,kind:"referral_reward",amount:REFERRAL_REWARD,status:"paid"}],{session});
         await creditBonusWallet(session,guildId,recipient,REFERRAL_REWARD);
     }
-    await reward(userId,"welcome:"+guildId+":"+userId);
-    await reward(referrerId,"referral-bonus:"+guildId+":"+userId);
+    await reward(inviteeId,"welcome:"+guildId+":"+inviteeId);
+    await reward(referrerId,"referral-bonus:"+guildId+":"+inviteeId);
+    return referrerId;
 }
-module.exports = { ensureReferralPanel, showReferral, getReferralProfile, setCustomReferralCode, canUseDepositReferral, resolveDepositReferral, settleReferral, REFERRAL_REWARD };
+module.exports = { ensureReferralPanel, showReferral, getReferralProfile, setCustomReferralCode, resolveSignupReferrer, settleSignupReferral, REFERRAL_REWARD };

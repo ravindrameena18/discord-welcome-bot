@@ -111,7 +111,7 @@ async function ensureWalletChannelPanel(client, channelId) {
     await channel.send(panel);
 }
 
-function buildDepositModal(includeReferral) {
+function buildDepositModal() {
     const modal = new ModalBuilder()
         .setCustomId("wallet:deposit:submit")
         .setTitle("Request a wallet deposit")
@@ -150,9 +150,6 @@ function buildDepositModal(includeReferral) {
                     .setMaxValues(1)
                     .setRequired(true))
         );
-    if (includeReferral) modal.addLabelComponents(new LabelBuilder().setLabel("Referral code (optional)")
-        .setDescription("For your first approved deposit only. Otherwise, leave blank.")
-        .setTextInputComponent(new TextInputBuilder().setCustomId("referral_code").setPlaceholder("Example: A7K2").setStyle(TextInputStyle.Short).setRequired(false).setMaxLength(16)));
     return modal;
 }
 
@@ -370,13 +367,6 @@ async function handleDepositSubmit(interaction) {
         ? interaction.fields.getTextInputValue("payment_reference") : null);
     if (!paymentReference) return interaction.editReply("Reopen the deposit form and enter the UPI reference from your receipt.");
 
-    const code = interaction.fields.fields.has("referral_code") ? interaction.fields.getTextInputValue("referral_code").trim().toUpperCase() : "";
-    if (code && interaction.channelId !== config.REFERRAL_WALLET_CHANNEL_ID) {
-        return interaction.editReply("Enter referral codes in the referral-enabled wallet channel.");
-    }
-    const { referrerId, error: referralError } = await require("../services/referrals")
-        .resolveDepositReferral(interaction.guildId, interaction.user.id, code);
-    if (referralError) return interaction.editReply(referralError + " Reopen the deposit form to retry.");
     const uploadedFiles = interaction.fields.getUploadedFiles("proof", true);
     const proof = uploadedFiles?.first();
     const allowedTypes = new Set(["image/png", "image/jpeg", "image/webp"]);
@@ -396,7 +386,7 @@ async function handleDepositSubmit(interaction) {
     let sent;
     try {
         sent = await submitWalletDeposit(interaction.client, interaction.guildId, interaction.user.id, {
-            transactionId, amount, payerName, paymentReference, referrerId, proofBuffer, storedName
+            transactionId, amount, payerName, paymentReference, proofBuffer, storedName
         });
     } catch (error) {
         if (isDuplicatePaymentReference(error)) return interaction.editReply("This payment reference already has an active deposit request.");
@@ -407,7 +397,7 @@ async function handleDepositSubmit(interaction) {
         : "Your deposit request could not be sent to staff. Please try again later.");
 }
 
-async function submitWalletDeposit(client, guildId, userId, { transactionId, amount, payerName, paymentReference, referrerId, proofBuffer, storedName }) {
+async function submitWalletDeposit(client, guildId, userId, { transactionId, amount, payerName, paymentReference, proofBuffer, storedName }) {
     paymentReference = normalizePaymentReference(paymentReference);
     if (!paymentReference) throw new Error("A valid payment reference is required.");
     await WalletTransaction.init();
@@ -419,7 +409,6 @@ async function submitWalletDeposit(client, guildId, userId, { transactionId, amo
         amount,
         payerName,
         paymentReference,
-        referrerId,
         proofFileName: storedName,
         status: "pending"
     });
@@ -552,7 +541,6 @@ async function handleWalletReview(interaction, parts) {
 
         if (expectedKind === "deposit" && nextStatus === "approved") {
             await creditLockedWallet(session, pending.guildId, pending.userId, pending.amount);
-            await require("../services/referrals").settleReferral(session,pending);
         } else if (expectedKind === "withdrawal" && nextStatus === "rejected") {
             await refundWithdrawalWallet(session, pending.guildId, pending.userId, pending.amount, pending.balancePool);
         }
@@ -638,9 +626,7 @@ async function handleWalletInteraction(interaction) {
     if (interaction.isButton()) {
         if (interaction.customId === "wallet:deposit:proof") {
             if (!isWalletChannel(interaction.channelId)) return false;
-            const includeReferral = interaction.channelId === config.REFERRAL_WALLET_CHANNEL_ID &&
-                await require("../services/referrals").canUseDepositReferral(interaction.guildId, interaction.user.id);
-            await interaction.showModal(buildDepositModal(includeReferral));
+            await interaction.showModal(buildDepositModal());
             return true;
         }
         if (/^wallet:history(?::\d+)?$/.test(interaction.customId)) {
