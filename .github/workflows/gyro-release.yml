@@ -100,7 +100,7 @@ jobs:
             if (origin.protocol !== "https:" || origin.username || origin.password ||
                 origin.pathname !== "/" || origin.search || origin.hash) throw Error("Set the public Gyro HTTPS origin.");
             if (!/^gyro-v[0-9]+\.[0-9]+\.[0-9]+$/.test(process.env.GITHUB_REF_NAME)) throw Error("Use a gyro-vX.Y.Z tag.");
-            fs.writeFileSync("config.json", JSON.stringify({ origin: origin.origin, manualUpdates: true }));
+            fs.writeFileSync("config.json", JSON.stringify({ origin: origin.origin, manualUpdates: false }));
           '
           npm ci
           npm version "${GITHUB_REF_NAME#gyro-v}" --no-git-tag-version --allow-same-version
@@ -111,10 +111,16 @@ jobs:
           if ((Get-Item -LiteralPath 'dist/Gyro-Windows.exe' -ErrorAction Stop).Length -le 0) {
             throw 'Windows installer is empty'
           }
+          $manifest = Get-Content -LiteralPath 'dist/latest.yml' -Raw -ErrorAction Stop
+          if ($manifest -notmatch '(?m)^version: \d+\.\d+\.\d+$' -or $manifest -notmatch '(?m)^path: Gyro-Windows\.exe$' -or $manifest -notmatch '(?m)^sha512: .+') {
+            throw 'Windows auto-update manifest is missing its version, installer path, or checksum'
+          }
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: gyro-windows
-          path: gyro/desktop/dist/Gyro-Windows.exe
+          path: |
+            gyro/desktop/dist/Gyro-Windows.exe
+            gyro/desktop/dist/latest.yml
           if-no-files-found: error
   release:
     needs: [android, windows]
@@ -139,11 +145,16 @@ jobs:
           if [[ "$ANDROID_RESULT" != success ]]; then
             gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease --latest=false \
               release/Gyro-Windows.exe --title "Gyro Windows demo $GITHUB_REF_NAME" \
-              --notes "Unsigned Windows x64 demo installer. Download updates manually from GitHub Releases."
+              --notes "Unsigned Windows x64 demo installer. Auto-update metadata is published with stable releases."
             exit 0
           fi
           test -s release/Gyro-Android.apk
+          test -s release/latest.yml
+          notes="Download Gyro-Android.apk for Android or Gyro-Windows.exe for Windows x64. Android downloads updates and asks you to approve installation. Windows downloads updates automatically over HTTPS and offers an install action. Web app: ${GYRO_PUBLIC_ORIGIN%/}/gyro/"
+          if [[ "$GITHUB_REF_NAME" == gyro-v1.2.15 ]]; then
+            notes+=" Existing Windows installs need one manual install of this version to enable future auto-updates."
+          fi
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
-            release/Gyro-Android.apk release/Gyro-Windows.exe \
+            release/Gyro-Android.apk release/Gyro-Windows.exe release/latest.yml \
             --title "Gyro Esports $GITHUB_REF_NAME" \
-            --notes "Download Gyro-Android.apk for Android or Gyro-Windows.exe for Windows x64. Android downloads updates and asks you to approve installation. The unsigned Windows demo uses manual updates from GitHub Releases. Web app: ${GYRO_PUBLIC_ORIGIN%/}/gyro/"
+            --notes "$notes"

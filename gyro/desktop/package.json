@@ -6,7 +6,7 @@
   "author": "Gyro Esports",
   "main": "main.js",
   "scripts": {
-    "build": "electron-builder --win nsis --x64 --publish never"
+    "build": "electron-builder --win nsis --x64 --publish always"
   },
   "dependencies": {
     "electron-updater": "6.8.11"
@@ -21,7 +21,7 @@
     "artifactName": "Gyro-Windows.${ext}",
     "files": ["main.js", "update-preload.js", "config.json", "package.json"],
     "directories": { "output": "dist" },
-    "win": { "icon": "../public/icon-512.png", "forceCodeSigning": false },
+    "win": { "icon": "../public/icon-512.png", "forceCodeSigning": false, "verifyUpdateCodeSignature": false },
     "nsis": { "perMachine": false },
     "publish": {
       "provider": "generic",
