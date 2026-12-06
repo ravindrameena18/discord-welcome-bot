@@ -510,6 +510,9 @@ select("tournament-filter").addEventListener("change", () => {
     if (dashboard) renderTournaments(dashboard.tournaments);
 });
 const profile = select("profile");
+window.addEventListener("scroll", () => {
+    if (profile.open) profile.open = false;
+}, { passive: true });
 document.addEventListener("click", event => {
     if (profile.open && !profile.contains(event.target)) profile.open = false;
 }, true);
