@@ -181,13 +181,13 @@ public final class LauncherActivity extends Activity {
 
     private void checkForUpdate(boolean interactive) {
         Updates.run(this, (version, ready, failed) -> runOnUiThread(() -> {
-            if (isFinishing() || isDestroyed() || !interactive) return;
+            if (isFinishing() || isDestroyed()) return;
             if (ready != null) {
                 new AlertDialog.Builder(this).setTitle("Gyro " + version + " is ready")
-                    .setMessage("Install this signed update now?")
+                    .setMessage("The update has been downloaded. Android will ask you to confirm installation.")
                     .setNegativeButton("Later", null)
                     .setPositiveButton("Install", (dialog, which) -> install(ready)).show();
-            } else {
+            } else if (interactive) {
                 String message = failed ? "Update check failed. Try again later."
                     : version == null ? "Gyro is up to date." : "Downloading Gyro " + version + "…";
                 Toast.makeText(this, message, Toast.LENGTH_LONG).show();
