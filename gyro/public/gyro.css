@@ -26,7 +26,7 @@ h1, h2, h3, p { margin: 0 0 .75rem; overflow-wrap: anywhere; }
 .wrap { max-width: 76rem; margin-inline: auto; padding-inline: clamp(1rem, 4vw, 3rem); }
 .topbar { display: flex; align-items: center; justify-content: space-between; gap: .8rem; min-height: 5rem; border-bottom: 1px solid var(--line); }
 .brand { display: inline-flex; align-items: center; gap: .55rem; font-weight: 950; letter-spacing: .14em; font-size: 1.1rem; text-decoration: none; }
-.brand img { width: 2rem; height: 2rem; border-radius: .5rem; }
+.player-page .brand img { display: block; flex: none; width: 5rem; height: 2.4rem; object-fit: contain; border-radius: 0; }
 .actions { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem; }
 .topbar .actions { justify-content: flex-end; }
 .desktop-updates { display: inline-flex; gap: .35rem; align-items: center; }
