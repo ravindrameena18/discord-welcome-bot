@@ -69,6 +69,10 @@ h1 { font-size: clamp(2.7rem, 7vw, 6.2rem); line-height: .99; letter-spacing: -.
 .social-footer { padding-block: 1rem 3rem; border-top: 1px solid var(--line); }
 .social-footer h2 { margin-bottom: .85rem; font-size: 1.2rem; }
 .social-links { display: flex; flex-wrap: wrap; gap: .65rem; }
+.social-links .social-youtube { background: #c90016; border-color: #ff5362; color: #fff; }
+.social-links .social-discord { background: #4f5bd5; border-color: #8290ff; color: #fff; }
+.social-links .social-whatsapp { background: #25d366; border-color: #6cf09d; color: #082b17; }
+.social-links .button:hover { filter: brightness(1.08); }
 .player-page .social-footer { margin-top: 1.25rem; padding-block: 1rem .75rem; }
 .room-list { display: grid; gap: .7rem; }
 .room-card { padding: .85rem; border: 1px solid var(--line); border-radius: .7rem; background: #141722; }
