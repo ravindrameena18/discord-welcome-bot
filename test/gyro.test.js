@@ -8,7 +8,7 @@ const Tournament = require("../models/Tournament");
 const Wallet = require("../models/Wallet");
 const WalletTransaction = require("../models/WalletTransaction");
 const { model } = require("mongoose");
-const { canUseDepositReferral, resolveDepositReferral, settleReferral } = require("../services/referrals");
+const { canUseDepositReferral, resolveDepositReferral, settleReferral, settleReferralWithdrawal } = require("../services/referrals");
 const { normalizePaymentReference, isDuplicatePaymentReference } = require("../services/paymentReference");
 
 async function serve(t, app) {
@@ -175,4 +175,37 @@ test("the first approved referred deposit credits ₹5 to each account in the ap
         ["new-player", 5, "paid"], ["inviter", 5, "paid"]
     ]);
     assert.deepEqual(credits, [["guild:new-player", 5], ["guild:inviter", 5]]);
+});
+
+test("successful withdrawal credits each referred account once, including existing referrals", async t => {
+    const session = {};
+    let claimed = false;
+    t.mock.method(WalletTransaction, "findOneAndUpdate", async (filter, update, options) => {
+        assert.equal(filter._id, "welcome:guild:friend");
+        assert.equal(filter.referralWithdrawalRewardedAt, null);
+        assert.ok(update.$set.referralWithdrawalRewardedAt instanceof Date);
+        assert.equal(options.session, session);
+        if (claimed) return null;
+        claimed = true;
+        return { amount: 5 };
+    });
+    t.mock.method(WalletTransaction, "findOne", filter => {
+        assert.deepEqual(filter, { guildId: "guild", userId: "friend", kind: "deposit", status: "approved" });
+        return { sort: () => ({ select: () => ({ session: async () => ({ referrerId: "inviter" }) }) }) };
+    });
+    const rewards = [];
+    t.mock.method(WalletTransaction, "create", async ([reward], options) => {
+        assert.equal(options.session, session);
+        rewards.push([reward.userId, reward.amount]);
+    });
+    const credits = [];
+    t.mock.method(Wallet, "updateOne", async (filter, update, options) => {
+        assert.equal(options.session, session);
+        if (update.$inc) credits.push([filter._id, update.$inc.balance]);
+    });
+    const withdrawal = { guildId: "guild", userId: "friend" };
+    await settleReferralWithdrawal(session, withdrawal);
+    await settleReferralWithdrawal(session, withdrawal);
+    assert.deepEqual(rewards, [["friend", 5], ["inviter", 5]]);
+    assert.deepEqual(credits, [["guild:friend", 5], ["guild:inviter", 5]]);
 });

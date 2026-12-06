@@ -128,7 +128,7 @@ function mountGyro(app, client) {
 
     api.post("/referral", requireAccount, limitRequests(10, 10 * 60 * 1000), async (req, res) => {
         const profile = await getReferralProfile(guildId, req.gyroUser._id);
-        res.json({ code: profile.code, qualified: profile.qualified, reward: REFERRAL_REWARD });
+        res.json({ code: profile.code, qualified: profile.qualified, reward: REFERRAL_REWARD, withdrawalReward: REFERRAL_REWARD });
     });
 
     api.get("/room-alerts", requireAccount, async (req, res) => {

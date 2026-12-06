@@ -240,7 +240,7 @@ async function referralDialog() {
     content.append(status);
     showDialog("Refer & earn", content);
     try {
-        const { code, qualified, reward } = await api("/referral", { method: "POST" });
+        const { code, qualified, reward, withdrawalReward } = await api("/referral", { method: "POST" });
         const copy = button("Copy code", async () => {
             try {
                 await navigator.clipboard.writeText(code);
@@ -250,7 +250,9 @@ async function referralDialog() {
             }
         }, "secondary");
         content.prepend(
-            element("p", "Share your code. You and your friend each get " + money.format(reward) + " when their first deposit with your code is approved."),
+            element("strong", "Invite a friend and earn up to " + money.format(reward + withdrawalReward) + " each."),
+            element("p", "You each get " + money.format(reward) + " when your friend’s first deposit with your code is approved, and " +
+                money.format(withdrawalReward) + " more when they complete their first successful withdrawal."),
             element("code", code, "referral-code"),
             element("p", "Qualified referrals: " + qualified), copy
         );
