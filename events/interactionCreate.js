@@ -268,9 +268,6 @@ module.exports = {
 
     async execute(interaction) {
         try {
-            if (interaction.isUserSelectMenu() && interaction.customId === "referral-code:discord-user") {
-                return await require("../commands/referralCode").handleUserSelect(interaction);
-            }
             if (interaction.isModalSubmit() && interaction.customId.startsWith("referral-code:")) {
                 return await require("../commands/referralCode").handleModal(interaction);
             }
@@ -330,8 +327,18 @@ module.exports = {
                 if (!command) return;
                 await command.execute(interaction);
             }
+
+            if (interaction.isAutocomplete()) {
+                const command = interaction.client.commands.get(interaction.commandName);
+                if (command?.autocomplete) await command.autocomplete(interaction);
+                else await interaction.respond([]);
+            }
         } catch (err) {
             console.error("INTERACTION ERROR:", err);
+            if (interaction.isAutocomplete()) {
+                await interaction.respond([]).catch(() => null);
+                return;
+            }
             const message = "❌ There was a problem processing this interaction.";
 
             if (interaction.replied || interaction.deferred) {

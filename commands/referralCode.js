@@ -1,6 +1,6 @@
 const {
     ActionRowBuilder, MessageFlags, ModalBuilder, PermissionsBitField,
-    SlashCommandBuilder, TextInputBuilder, TextInputStyle, UserSelectMenuBuilder
+    SlashCommandBuilder, TextInputBuilder, TextInputStyle
 } = require("discord.js");
 const config = require("../config/config.json");
 const { Account } = require("../models/GyroAccount");
@@ -8,29 +8,15 @@ const { setCustomReferralCode } = require("../services/referrals");
 
 const privateReply = { flags: MessageFlags.Ephemeral };
 
-function accountFilter(identifier) {
-    const username = identifier.trim().replace(/^@/, "").toLowerCase();
-    if (!/^[a-z0-9_]{3,32}$/.test(username)) return null;
-    return { $or: [{ handle: username }, { username }] };
-}
-
 function adminCanUse(interaction) {
     return interaction.guildId &&
         interaction.memberPermissions?.has(PermissionsBitField.Flags.Administrator) &&
         interaction.channelId === config.WALLET_ADMIN_CHANNEL_ID;
 }
 
-function referralCodeModal(customId, includeUsername = false) {
+function referralCodeModal(customId) {
     const modal = new ModalBuilder().setCustomId(customId).setTitle("Set referral code");
-    const fields = [];
-    if (includeUsername) fields.push(new ActionRowBuilder().addComponents(new TextInputBuilder()
-        .setCustomId("gyro-username")
-        .setLabel("Gyro username")
-        .setPlaceholder("Enter the player's @username")
-        .setStyle(TextInputStyle.Short)
-        .setMaxLength(32)
-        .setRequired(true)));
-    fields.push(new ActionRowBuilder().addComponents(new TextInputBuilder()
+    return modal.addComponents(new ActionRowBuilder().addComponents(new TextInputBuilder()
         .setCustomId("new-code")
         .setLabel("New referral code")
         .setPlaceholder("3–16 letters or numbers")
@@ -38,7 +24,14 @@ function referralCodeModal(customId, includeUsername = false) {
         .setMinLength(3)
         .setMaxLength(16)
         .setRequired(true)));
-    return modal.addComponents(...fields);
+}
+
+function escapeRegex(value) {
+    return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function referralUserType(interaction) {
+    return interaction.options.getString("user-type");
 }
 
 async function applyCode(interaction, userId, playerLabel, code) {
@@ -62,7 +55,38 @@ module.exports = {
             .addChoices(
                 { name: "Discord user", value: "discord" },
                 { name: "Gyro account", value: "account" }
-            )),
+            ))
+        .addStringOption(option => option
+            .setName("target")
+            .setDescription("Type a member name or Gyro username to search")
+            .setAutocomplete(true)
+            .setMaxLength(32)
+            .setRequired(false)),
+
+    async autocomplete(interaction) {
+        if (!adminCanUse(interaction)) return interaction.respond([]);
+        const query = interaction.options.getFocused().trim().replace(/^@/, "");
+        if (!query || !referralUserType(interaction)) return interaction.respond([]);
+
+        if (referralUserType(interaction) === "discord") {
+            const members = await interaction.guild.members.search({ query, limit: 25 }).catch(() => null);
+            const choices = [...(members?.values() || [])]
+                .filter(member => !member.user.bot)
+                .map(member => ({
+                    name: `${member.displayName} (@${member.user.username})`.slice(0, 100),
+                    value: member.id
+                }));
+            return interaction.respond(choices);
+        }
+
+        const prefix = new RegExp("^" + escapeRegex(query), "i");
+        const accounts = await Account.find({ $or: [{ handle: prefix }, { username: prefix }] })
+            .select("_id handle username displayName").limit(25).lean();
+        return interaction.respond(accounts.map(account => ({
+            name: `${account.displayName || account.handle || account.username} (@${account.handle || account.username})`.slice(0, 100),
+            value: account.handle || account.username
+        })));
+    },
 
     async execute(interaction) {
         if (!interaction.guildId || !interaction.memberPermissions?.has(PermissionsBitField.Flags.Administrator)) {
@@ -72,37 +96,32 @@ module.exports = {
             return interaction.reply({ ...privateReply, content: "Use `/referral-code` in the admin commands channel." });
         }
         const userType = interaction.options.getString("user-type", true);
-        if (userType === "account") {
-            return interaction.showModal(referralCodeModal("referral-code:account", true));
+        const target = interaction.options.getString("target");
+        if (!target) {
+            return interaction.reply({
+                ...privateReply,
+                content: "Type the player's name in the `target` field and choose a matching suggestion before submitting."
+            });
         }
-        return interaction.reply({
-            ...privateReply,
-            content: "Type the Discord member's name in the box to filter the server list, then choose the match whose referral code you want to change.",
-            components: [new ActionRowBuilder().addComponents(new UserSelectMenuBuilder()
-                .setCustomId("referral-code:discord-user")
-                .setPlaceholder("Type a member name to search")
-                .setMinValues(1)
-                .setMaxValues(1))]
-        });
-    },
-
-    async handleUserSelect(interaction) {
-        if (!adminCanUse(interaction)) return interaction.reply({ ...privateReply, content: "Only administrators can change referral codes in the admin commands channel." });
-        const user = await interaction.client.users.fetch(interaction.values[0]).catch(() => null);
-        if (!user) return interaction.reply({ ...privateReply, content: "That Discord user could not be found." });
-        if (user.bot) return interaction.reply({ ...privateReply, content: "Bot accounts cannot have player referral codes." });
-        return interaction.showModal(referralCodeModal(`referral-code:discord:${user.id}`));
+        if (userType === "discord") {
+            if (!/^\d{17,20}$/.test(target)) return interaction.reply({ ...privateReply, content: "Select a Discord member from the name suggestions." });
+            const user = await interaction.client.users.fetch(target).catch(() => null);
+            if (!user || user.bot) return interaction.reply({ ...privateReply, content: "That Discord player could not be found." });
+            return interaction.showModal(referralCodeModal(`referral-code:discord:${user.id}`));
+        }
+        const account = await Account.findOne({ $or: [{ handle: target }, { username: target }] })
+            .select("_id handle username displayName").lean();
+        if (!account) return interaction.reply({ ...privateReply, content: "That Gyro account could not be found. Search and choose it again." });
+        return interaction.showModal(referralCodeModal(`referral-code:account:${account._id}`));
     },
 
     async handleModal(interaction) {
         if (!adminCanUse(interaction)) return interaction.reply({ ...privateReply, content: "Only administrators can change referral codes in the admin commands channel." });
         const code = interaction.fields.getTextInputValue("new-code").trim();
-        if (interaction.customId === "referral-code:account") {
-            const identifier = interaction.fields.getTextInputValue("gyro-username").trim();
-            const filter = accountFilter(identifier);
-            if (!filter) return interaction.reply({ ...privateReply, content: "Enter the player's exact Gyro username." });
-            const account = await Account.findOne(filter).select("_id handle displayName username").lean();
-            if (!account) return interaction.reply({ ...privateReply, content: "No Gyro account matched that username." });
+        const accountMatch = interaction.customId.match(/^referral-code:account:([a-zA-Z0-9_-]{1,128})$/);
+        if (accountMatch) {
+            const account = await Account.findById(accountMatch[1]).select("_id handle displayName username").lean();
+            if (!account) return interaction.reply({ ...privateReply, content: "That Gyro account could not be found." });
             return applyCode(interaction, account._id, account.displayName || account.handle || account.username, code);
         }
         const match = interaction.customId.match(/^referral-code:discord:(\d{17,20})$/);
