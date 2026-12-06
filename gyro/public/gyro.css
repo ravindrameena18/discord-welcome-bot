@@ -82,7 +82,11 @@ h1, h2, h3, p { margin: 0 0 .75rem; overflow-wrap: anywhere; }
 .profile-actions { gap: .5rem; }
 .profile-actions .button { flex: 1; }
 .profile-history-action { width: 100%; margin-bottom: .5rem; }
-.match-history-list { display: grid; gap: .65rem; max-height: min(65vh, 36rem); overflow-y: auto; }
+.match-history-list { display: grid; gap: .65rem; max-height: min(65vh, 36rem); overflow-y: auto; padding-right: .45rem; scrollbar-width: thin; scrollbar-color: #555b70 transparent; }
+.match-history-list::-webkit-scrollbar { width: .55rem; }
+.match-history-list::-webkit-scrollbar-track { background: transparent; }
+.match-history-list::-webkit-scrollbar-thumb { min-height: 2.5rem; border: 2px solid transparent; border-radius: 999px; background: #555b70; background-clip: padding-box; }
+.match-history-list::-webkit-scrollbar-thumb:hover { background: var(--accent); background-clip: padding-box; }
 .match-history-item { padding: .8rem; border: 1px solid var(--line); border-radius: .75rem; background: #0e101b66; }
 .match-history-item h3 { margin: 0; font-size: 1rem; }
 .match-history-item .tournament-id { margin-top: .3rem; }
