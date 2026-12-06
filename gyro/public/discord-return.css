@@ -1,0 +1,66 @@
+body {
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: grid;
+    place-items: center;
+    padding: 1rem;
+    background: radial-gradient(ellipse at 50% 20%, #302638, transparent 65%), var(--bg);
+}
+
+.return-card {
+    width: min(100%, 30rem);
+    padding: clamp(1.25rem, 5vw, 2.5rem);
+    text-align: center;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 1.25rem;
+}
+
+.return-card img { display: block; margin: 0 auto 1rem; }
+.return-card h1 { font-size: clamp(1.8rem, 7vw, 2.65rem); letter-spacing: -.045em; }
+.return-card .button { width: 100%; margin-top: .65rem; }
+.return-status { margin: .75rem 0 0; font-size: .875rem; }
+.return-status:empty { display: none; }
+
+.return-check {
+    display: grid;
+    place-items: center;
+    position: relative;
+    width: 5rem;
+    height: 5rem;
+    margin: 0 auto 1.4rem;
+    border: 2px solid var(--accent);
+    border-radius: 50%;
+    background: var(--accent-surface);
+    animation: check-in 550ms cubic-bezier(.2, .85, .3, 1.2) both;
+}
+
+.return-check::before {
+    content: "";
+    position: absolute;
+    inset: -.3rem;
+    border: 2px solid var(--accent);
+    border-radius: inherit;
+    animation: check-ring 950ms ease-out both;
+}
+
+.return-check span {
+    width: 1.3rem;
+    height: 2.15rem;
+    margin-top: -.45rem;
+    border: solid var(--accent);
+    border-width: 0 .25rem .25rem 0;
+    transform: rotate(45deg);
+}
+
+.return-progress { height: .3rem; margin: 1rem 0 .4rem; overflow: hidden; border-radius: 1rem; background: var(--line); }
+.return-progress::before { content: ""; display: block; height: 100%; background: var(--accent); transform-origin: left; animation: return-progress 3s linear both; }
+
+@keyframes check-in { from { opacity: 0; transform: scale(.55); } to { opacity: 1; transform: scale(1); } }
+@keyframes check-ring { from { opacity: .7; transform: scale(.9); } to { opacity: 0; transform: scale(1.45); } }
+@keyframes return-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+@media (prefers-reduced-motion: reduce) {
+    .return-check, .return-progress::before { animation: none; }
+    .return-check::before, .return-progress { display: none; }
+}

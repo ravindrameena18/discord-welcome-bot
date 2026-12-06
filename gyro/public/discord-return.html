@@ -5,12 +5,18 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Return to Gyro</title>
     <link rel="stylesheet" href="/gyro/gyro.css">
+    <link rel="stylesheet" href="/gyro/discord-return.css">
+    <script src="/gyro/discord-return.js" defer></script>
 </head>
 <body>
-    <main class="wrap dashboard">
-        <h1>Return to Gyro</h1>
-        <p>Open the Android app to finish Discord sign-in.</p>
-        <a class="button" href="gyro-esports://discord-return">Open Gyro</a>
+    <main class="return-card" aria-labelledby="return-title">
+        <img src="/gyro/icon-192.png" alt="Gyro" width="48" height="48">
+        <div class="return-check" id="return-check" aria-hidden="true" hidden><span></span></div>
+        <h1 id="return-title">Return to Gyro</h1>
+        <p id="return-detail">Open the Android app to finish Discord sign-in.</p>
+        <div class="return-progress" id="return-progress" aria-hidden="true" hidden></div>
+        <a class="button" id="return-link" href="gyro-esports://discord-return">Redirect to Gyro</a>
+        <p class="return-status" id="return-status" role="status"></p>
     </main>
 </body>
 </html>

@@ -94,7 +94,7 @@ function mountDiscordAuth(api, guildId) {
                 return finish(result);
             }
             await MobileLogin.updateOne({ _id: mobile._id, result: { $exists: false } }, { $set: { result, userId, discordName } });
-            return res.redirect("/gyro/discord-return.html");
+            return res.redirect("/gyro/discord-return.html#" + result);
         };
         if (error === "access_denied") return complete("cancelled");
         if (typeof code !== "string" || !code || code.length > 512) return complete("expired");
