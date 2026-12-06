@@ -139,7 +139,7 @@ function downloadUpdate() {
 }
 
 async function checkForUpdates() {
-    if (!app.isPackaged || checking || downloading || updateState.phase === "ready") return;
+    if (config.manualUpdates || !app.isPackaged || checking || downloading || updateState.phase === "ready") return;
     checking = true;
     setUpdate("checking");
     try {

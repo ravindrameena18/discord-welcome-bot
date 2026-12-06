@@ -21,7 +21,7 @@
     "artifactName": "Gyro-Windows.${ext}",
     "files": ["main.js", "update-preload.js", "config.json", "package.json"],
     "directories": { "output": "dist" },
-    "win": { "icon": "../public/icon-512.png", "forceCodeSigning": true },
+    "win": { "icon": "../public/icon-512.png", "forceCodeSigning": false },
     "nsis": { "perMachine": false },
     "publish": {
       "provider": "generic",
