@@ -8,7 +8,6 @@ const walletTransactionSchema = new mongoose.Schema({
     amount: { type: Number, min: 0, required: true },
     status: { type: String, enum: ["pending", "approved", "rejected", "paid"], default: "pending", required: true },
     referrerId: String,
-    referralWithdrawalRewardedAt: Date,
     payerName: { type: String, default: null },
     paymentReference: String,
     upiId: { type: String, default: null },

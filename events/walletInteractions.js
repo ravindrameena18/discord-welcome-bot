@@ -553,8 +553,6 @@ async function handleWalletReview(interaction, parts) {
             await require("../services/referrals").settleReferral(session,pending);
         } else if (expectedKind === "withdrawal" && nextStatus === "rejected") {
             await creditWallet(session, pending.guildId, pending.userId, pending.amount);
-        } else if (expectedKind === "withdrawal" && nextStatus === "paid") {
-            await require("../services/referrals").settleReferralWithdrawal(session, pending);
         }
 
         return WalletTransaction.findById(transactionId).session(session);
