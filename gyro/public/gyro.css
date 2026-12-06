@@ -273,11 +273,14 @@ dialog::backdrop { background: #070811ce; }
 .deposit-method { display: grid; gap: .6rem; padding: .7rem; border: 1px solid #62688275; border-radius: .75rem; background: #0e101b66; }
 .deposit-instructions p { margin: .2rem 0 0; line-height: 1.35; font-size: .875rem; }
 .deposit-instructions .deposit-upi { color: var(--accent); font-weight: 700; }
-.deposit-instructions .deposit-minimum { display: inline-flex; margin-top: .45rem; padding: .25rem .5rem; border: 1px solid #ef6470; border-radius: 999px; color: #ff8790; background: rgb(239 68 80 / 12%); font-size: .8rem; font-weight: 800; letter-spacing: .01em; }
+.deposit-instructions .deposit-minimum { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-top: .45rem; padding: .42rem .55rem; border: 1px solid var(--accent-line); border-left: 3px solid var(--accent); border-radius: .55rem; color: var(--text); background: linear-gradient(100deg, var(--accent-surface), #ffda850a); font-size: .78rem; font-weight: 700; }
+.deposit-minimum strong { flex: 0 0 auto; padding: .16rem .42rem; border: 1px solid #ffda854d; border-radius: 999px; color: var(--accent); background: #ffda8514; font-size: .78rem; white-space: nowrap; }
 .deposit-dialog form { gap: .55rem; }
 .deposit-dialog label { gap: .2rem; font-size: .875rem; }
 .deposit-dialog input { min-height: 2.5rem; padding: .42rem .55rem; font-size: 1rem; }
-.deposit-dialog input::file-selector-button { font: inherit; padding: .18rem .4rem; }
+.deposit-dialog input[type="file"] { padding: .35rem .45rem; border-color: #51576c; border-radius: .55rem; color: var(--muted); background: linear-gradient(110deg, #11141e, #191c27); font-size: .85rem; }
+.deposit-dialog input[type="file"]::file-selector-button { margin-right: .6rem; padding: .38rem .65rem; border: 1px solid var(--accent-line); border-radius: .42rem; color: var(--accent); background: var(--accent-surface); font: inherit; font-weight: 750; cursor: pointer; transition: background 140ms ease, color 140ms ease, border-color 140ms ease; }
+.deposit-dialog input[type="file"]:hover::file-selector-button { border-color: var(--accent); color: var(--accent-ink); background: var(--accent); }
 .dialog-header { display: flex; gap: .8rem; justify-content: space-between; align-items: start; margin-bottom: 1rem; }
 dialog form { display: grid; gap: .9rem; }
 label { display: grid; gap: .35rem; font-weight: 650; }
