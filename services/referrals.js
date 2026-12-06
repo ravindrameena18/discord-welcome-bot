@@ -7,7 +7,6 @@ const { creditWallet } = require("./wallet");
 
 const schema = new mongoose.Schema({
     _id: String, guildId: String, userId: String, code: { type: String, unique: true },
-    legacyCode: String,
     qualified: { type: Number, default: 0 }
 });
 const Profile = mongoose.models.ReferralProfile || mongoose.model("ReferralProfile", schema);
@@ -34,6 +33,7 @@ async function ensureReferralPanel(client) {
 }
 const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 const shortCode = /^(?=.*[A-Z])(?=.*[0-9])[A-Z0-9]{4}$/;
+const customCode = /^[A-Z0-9]{3,16}$/;
 
 function generateCode() {
     let code;
@@ -52,13 +52,33 @@ async function getReferralProfile(guildId, userId) {
         try {
             if (!existing) return await Profile.create({_id: id, guildId, userId, code});
             const updated = await Profile.findOneAndUpdate({_id: id, code: existing.code},
-                {$set: {code, legacyCode: existing.code}}, {new: true});
+                {$set: {code}, $unset: {legacyCode: 1}}, {new: true});
             if (updated) return updated;
         } catch (error) {
             if (error.code !== 11000) throw error;
         }
     }
     throw new Error("Unable to allocate a unique referral code.");
+}
+
+async function setCustomReferralCode(guildId, userId, input) {
+    const code = typeof input === "string" ? input.trim().toUpperCase() : "";
+    if (!customCode.test(code)) {
+        return { error: "Use 3–16 letters or numbers for the custom referral code." };
+    }
+
+    const profile = await getReferralProfile(guildId, userId);
+    try {
+        const updated = await Profile.findOneAndUpdate(
+            { _id: profile._id },
+            { $set: { code }, $unset: { legacyCode: 1 } },
+            { new: true, runValidators: true }
+        );
+        return { profile: updated };
+    } catch (error) {
+        if (error.code === 11000) return { error: "That referral code is already in use. Choose another one." };
+        throw error;
+    }
 }
 
 async function showReferral(i) {
@@ -79,7 +99,7 @@ async function resolveDepositReferral(guildId, userId, input) {
     if (typeof input !== "string") return { error };
     const code = input.trim().toUpperCase();
     if (!shortCode.test(code) && !/^[A-F0-9]{16}$/.test(code)) return { error };
-    const owner = await Profile.findOne({guildId, $or: [{code}, {legacyCode: code}]}).select("userId").lean();
+    const owner = await Profile.findOne({guildId, code}).select("userId").lean();
     if (!owner || owner.userId === userId) return { error };
     if (!(await canUseDepositReferral(guildId, userId))) return { error: "Referral codes are available only before your first approved deposit." };
     return { referrerId: owner.userId };
@@ -98,4 +118,4 @@ async function settleReferral(session, deposit) {
     await reward(userId,"welcome:"+guildId+":"+userId);
     await reward(referrerId,"referral-bonus:"+guildId+":"+userId);
 }
-module.exports = { ensureReferralPanel, showReferral, getReferralProfile, canUseDepositReferral, resolveDepositReferral, settleReferral, REFERRAL_REWARD };
+module.exports = { ensureReferralPanel, showReferral, getReferralProfile, setCustomReferralCode, canUseDepositReferral, resolveDepositReferral, settleReferral, REFERRAL_REWARD };

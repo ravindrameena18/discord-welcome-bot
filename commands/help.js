@@ -15,6 +15,7 @@ module.exports = {
                 { name: "/ping", value: "Check bot latency" },
                 { name: "/help", value: "Show help menu" },
                 { name: "/userinfo", value: "Show information about a user" },
+                { name: "/referral-code", value: "Admin: set a player's custom referral code in the admin commands channel" },
                 { name: "/setupverify", value: "Send the game/content verification panel" }
             )
             .setFooter({ text: "GYRO RISHABH BOT" });
