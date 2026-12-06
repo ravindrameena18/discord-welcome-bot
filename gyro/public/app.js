@@ -13,8 +13,10 @@ if (window.gyroUpdate && select("desktop-updates")) {
         const [label, command] = info;
         const downloading = state.phase === "downloading";
         const action = select("desktop-update-action");
-        action.title = downloading ? label + " · " + Math.floor(state.percent) + "% downloaded" : label;
-        action.setAttribute("aria-label", action.title);
+        const progressLabel = Math.floor(state.percent) + "% downloaded";
+        action.title = "";
+        action.dataset.tooltip = downloading ? progressLabel : "";
+        action.setAttribute("aria-label", downloading ? label + " · " + progressLabel : label);
         action.dataset.ready = String(state.phase === "ready");
         action.dataset.downloading = String(downloading);
         action.disabled = !command;
