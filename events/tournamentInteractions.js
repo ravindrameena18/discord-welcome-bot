@@ -256,6 +256,23 @@ async function handleTournamentJoin(interaction, tournamentId) {
         return interaction.reply({ content: "Open this join form from a tournament announcement in the server.", flags: MessageFlags.Ephemeral });
     }
 
+    const tournament = await Tournament.findOne({
+        _id: tournamentId,
+        guildId: interaction.guildId,
+        channelId: interaction.channelId,
+        messageId: interaction.message.id
+    }).select("participants.status participants.userId").lean();
+    if (!tournament) {
+        return interaction.reply({ content: "This tournament announcement could not be found.", flags: MessageFlags.Ephemeral });
+    }
+    const existing = tournament.participants.find(entry => entry.userId === interaction.user.id && ["pending", "approved"].includes(entry.status));
+    if (existing) {
+        return interaction.reply({
+            content: "You already have a " + existing.status + " entry for this tournament. This RSVP is shared with Gyro when you sign in with Discord.",
+            flags: MessageFlags.Ephemeral
+        });
+    }
+
     return interaction.showModal(buildJoinModal(tournamentId, interaction.message.id));
 }
 

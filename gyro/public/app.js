@@ -400,6 +400,7 @@ function matchCard(match) {
         details.append(item);
     }
     article.append(header, details);
+    article.append(element("p", "Tournament ID · " + match.id, "tournament-id"));
     const prizes = Object.entries(prizeLabels).filter(([key]) => match.prizes?.[key] != null);
     if (prizes.length) {
         const prizeList = element("div", undefined, "match-prizes");
