@@ -42,7 +42,10 @@ h1, h2, h3, p { margin: 0 0 .75rem; overflow-wrap: anywhere; }
     top: 50%;
     right: calc(100% + .55rem);
     transform: translateY(-50%);
-    padding: .45rem .65rem;
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding-inline: .8rem;
     border: 1px solid var(--line);
     border-radius: .5rem;
     background: var(--panel);
