@@ -147,7 +147,7 @@ input::-webkit-inner-spin-button, input::-webkit-outer-spin-button { -webkit-app
 @media (max-width: 760px) {
     .player-shell { display: block; }
     .player-page .dashboard { padding-bottom: calc(6.25rem + env(safe-area-inset-bottom, 0px)); }
-    .app-nav { position: fixed; z-index: 3; inset: auto .5rem max(.5rem, env(safe-area-inset-bottom, 0px)); grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .25rem; margin: 0; padding: .4rem; box-shadow: 0 .25rem 1.5rem #0008; }
+    .app-nav { position: fixed; z-index: 3; inset: auto .5rem max(.5rem, env(safe-area-inset-bottom, 0px)); grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .25rem; margin: 0; padding: .4rem; box-shadow: 0 .25rem 1.5rem #0008; }
     .app-nav a { justify-content: center; padding: .3rem .12rem; text-align: center; overflow-wrap: anywhere; }
     .app-nav a:focus-visible { outline-offset: 1px; }
     .nav-wide { display: none; }

@@ -37,7 +37,7 @@ let refreshSequence = 0;
 let dashboardRequest;
 let dashboardSnapshot;
 let selectedMode = "";
-const sectionLinks = [...document.querySelectorAll(".app-nav a")];
+const sectionLinks = [...document.querySelectorAll(".app-nav a"), select("wallet-shortcut")];
 
 function showSection() {
     const active = sectionLinks.find(link => link.hash === location.hash) || sectionLinks[0];
