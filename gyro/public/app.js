@@ -162,7 +162,7 @@ function authDialog(registering = false, afterSignIn) {
             pattern: "[0-9]{10}", placeholder: "10-digit number", prefix: "+91",
             ariaLabel: "10-digit mobile number without country code",
             hint: registering
-                ? "Enter 10 digits. +91 is added automatically. Twilio checks carrier status; no OTP is sent and ownership is not verified."
+                ? "Enter 10 digits. +91 is added automatically. No phone verification is required."
                 : "Enter 10 digits. +91 is added automatically. SMS verification is not available."
         }),
         field("Password", "password", { type: "password", minLength: 10, maxLength: 128, autocomplete: registering ? "new-password" : "current-password" }),

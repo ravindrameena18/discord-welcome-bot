@@ -4,7 +4,6 @@ const { Account, Session } = require("../models/GyroAccount");
 const { buildGyroHandle, HANDLE_VERSION } = require("../services/gyroHandle");
 const { withWalletTransaction } = require("../services/wallet");
 const { resolveSignupReferrer, settleSignupReferral } = require("../services/referrals");
-const { isActiveIndianMobile } = require("../services/phoneLookup");
 
 const hashPassword = promisify(scrypt);
 const sessionAge = 7 * 24 * 60 * 60 * 1000;
@@ -130,12 +129,6 @@ function mountAuth(api, guildId) {
             await Account.init();
             if (await Account.exists({ phone: { $in: phoneAliases } })) {
                 return res.status(409).json({ error: "An account already uses this mobile number." });
-            }
-            try {
-                if (!(await isActiveIndianMobile(phone))) return res.status(400).json({ error: "This number does not appear to be active. Check it and try again." });
-            } catch (error) {
-                if (error.code === "PHONE_LOOKUP_UNAVAILABLE") return res.status(503).json({ error: error.message });
-                throw error;
             }
             const salt = randomBytes(16).toString("hex");
             const passwordHash = (await hashPassword(password, salt, 64)).toString("hex");
