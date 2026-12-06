@@ -27,7 +27,7 @@ h1, h2, h3, p { margin: 0 0 .75rem; overflow-wrap: anywhere; }
 .topbar { display: flex; align-items: center; justify-content: space-between; gap: .8rem; min-height: 5rem; border-bottom: 1px solid var(--line); }
 .brand { display: inline-flex; align-items: center; gap: .55rem; font-weight: 950; letter-spacing: .14em; font-size: 1.1rem; text-decoration: none; }
 .landing-brand { display: grid; justify-items: center; align-content: center; gap: .1rem; padding-block: .45rem; letter-spacing: .2em; font-size: .75rem; }
-.landing-brand img { display: block; width: 5.2rem; height: 3.1rem; object-fit: contain; }
+.landing-brand img { display: block; width: 7.5rem; height: 4.35rem; object-fit: contain; }
 .landing-brand span { color: var(--muted); }
 .player-page .brand img { display: block; flex: none; width: 5rem; height: 2.4rem; object-fit: contain; border-radius: 0; }
 .actions { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem; }
@@ -306,7 +306,7 @@ input::-webkit-inner-spin-button, input::-webkit-outer-spin-button { -webkit-app
     .hero-art img { width: min(49%, 15rem); }
     .features { gap: .85rem; }
     .feature-card { min-height: 0; }
-    .landing-brand img { width: 4.5rem; height: 2.65rem; }
+    .landing-brand img { width: 6.25rem; height: 3.65rem; }
     .topbar { min-height: 4rem; }
     .player-page .profile > summary { max-width: min(52vw, 15rem); overflow: hidden; }
     .player-page .profile > summary span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: .04em; }
