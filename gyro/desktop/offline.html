@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#10121a">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+    <title>Gyro | Check your internet</title>
+    <style>
+        :root { color-scheme: dark; --bg:#10121a; --panel:#191c27; --line:#393e50; --muted:#c1c6d6; --accent:#ffda85; font:600 16px system-ui,sans-serif; background:var(--bg); color:#f6f7fb; }
+        * { box-sizing:border-box; }
+        body { margin:0; min-height:100dvh; background:var(--bg); }
+        .desktop-title { display:none; }
+        .wrap { max-width:76rem; margin-inline:auto; padding-inline:clamp(1rem,4vw,3rem); }
+        .topbar { display:flex; align-items:center; justify-content:space-between; gap:.8rem; min-height:5rem; border-bottom:1px solid var(--line); }
+        .brand { display:flex; align-items:center; gap:.75rem; }
+        .logo { width:3.4rem; height:2.3rem; border-radius:.35rem; transform:skew(-22deg); }
+        .brand-copy { display:grid; gap:.4rem; width:9rem; }
+        .brand-copy i:first-child { width:100%; height:.8rem; }
+        .brand-copy i:last-child { width:68%; height:.7rem; }
+        .wallet { width:9rem; height:2.75rem; border-radius:.65rem; }
+        .offline-note { display:flex; align-items:center; justify-content:space-between; gap:1rem; margin-top:1.2rem; padding:1rem 1.15rem; border:1px solid #816837; border-radius:.8rem; background:linear-gradient(110deg,#2e2820,#191c27 85%); }
+        .offline-note strong { color:var(--accent); font-size:1rem; }
+        .offline-note p { margin:.2rem 0 0; color:var(--muted); font-size:.9rem; line-height:1.4; }
+        .retry { flex:none; display:inline-flex; align-items:center; justify-content:center; min-height:2.75rem; padding:.65rem 1rem; border:1px solid #9c8045; border-radius:.65rem; background:var(--accent); color:#241709; font:750 .9rem system-ui,sans-serif; text-decoration:none; cursor:pointer; }
+        .retry:hover { filter:brightness(1.08); }
+        .shell { display:grid; grid-template-columns:12rem minmax(0,1fr); align-items:start; gap:clamp(1.25rem,3vw,2.75rem); padding-top:clamp(1.25rem,3vw,2.5rem); }
+        .nav { display:grid; gap:.75rem; margin-top:.75rem; padding:.75rem; border:1px solid var(--line); border-radius:.85rem; background:var(--panel); }
+        .nav i { height:2.75rem; border-radius:.55rem; }
+        .main { min-width:0; }
+        .title { display:flex; justify-content:space-between; align-items:center; gap:1rem; margin-bottom:1.5rem; }
+        .title i:first-child { width:min(18rem,58%); height:3.4rem; border-radius:.65rem; }
+        .title i:last-child { width:5.5rem; height:2.75rem; border-radius:.65rem; }
+        .lobby { margin-bottom:1.5rem; padding:clamp(1rem,3vw,1.5rem); border:1px solid #816837; border-radius:.9rem; background:linear-gradient(115deg,#2e2820,var(--panel) 80%); }
+        .line { display:block; height:.9rem; border-radius:2rem; }
+        .line-title { width:min(17rem,70%); height:1.65rem; margin-bottom:.65rem; }
+        .line-copy { width:min(25rem,88%); margin-bottom:1.2rem; }
+        .modes { display:flex; flex-wrap:wrap; gap:.5rem; }
+        .modes i { width:6.5rem; height:3rem; border-radius:.65rem; }
+        .toolbar { display:flex; justify-content:space-between; align-items:end; gap:.75rem; margin-bottom:1rem; }
+        .toolbar .line { width:min(14rem,45%); height:1.4rem; }
+        .filter { width:10rem; height:2.75rem; border-radius:.65rem; }
+        .matches { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,21rem),1fr)); gap:1rem; }
+        .match { display:grid; align-content:start; gap:1rem; min-height:20rem; padding:1.15rem; border:1px solid var(--line); border-radius:.85rem; background:var(--panel); }
+        .match-head { display:flex; justify-content:space-between; align-items:center; gap:.8rem; padding-bottom:.8rem; border-bottom:1px solid var(--line); }
+        .match-head .line { width:min(12rem,60%); height:1.3rem; }
+        .price { width:4rem; height:2rem; border-radius:.5rem; }
+        .details { display:grid; grid-template-columns:1fr 1fr; gap:.55rem 1rem; }
+        .details i { height:.75rem; border-radius:2rem; }
+        .details i:nth-child(even) { width:78%; }
+        .prizes { display:flex; flex-wrap:wrap; gap:.4rem; }
+        .prizes i { width:4.3rem; height:1.45rem; border-radius:.4rem; }
+        .join { width:100%; height:2.75rem; margin-top:auto; border-radius:.65rem; }
+        .bottom-nav { display:none; }
+        .skeleton { position:relative; display:block; overflow:hidden; background:#414452; }
+        .skeleton::after { position:absolute; inset:0; background:linear-gradient(105deg,transparent 20%,#8c909c55 45%,transparent 70%); content:""; transform:translateX(-100%); animation:shimmer 1.5s ease-in-out infinite; }
+        @keyframes shimmer { to { transform:translateX(100%); } }
+        :focus-visible { outline:3px solid #d9bcff; outline-offset:3px; }
+        @media (max-width:760px) {
+            .desktop-title { display:block; height:32px; -webkit-app-region:drag; }
+            .topbar { min-height:4rem; }
+            .brand-copy,.nav { display:none; }
+            .logo { width:3.4rem; height:2.1rem; }
+            .wallet { width:8.5rem; height:2.75rem; }
+            .offline-note { align-items:flex-start; flex-direction:column; }
+            .shell { display:block; padding-top:1.25rem; padding-bottom:calc(6.25rem + env(safe-area-inset-bottom,0px)); }
+            .title { margin-bottom:1.25rem; }
+            .title i:first-child { width:min(15rem,56%); height:3.25rem; }
+            .title i:last-child { width:5.5rem; }
+            .lobby { padding:1.1rem; }
+            .line-title { width:62%; height:1.75rem; }
+            .line-copy { width:84%; height:1.25rem; }
+            .modes { flex-wrap:nowrap; overflow:hidden; }
+            .modes i { flex:0 0 5.4rem; height:3.2rem; }
+            .toolbar .line { width:42%; height:1.5rem; }
+            .filter { width:8.5rem; }
+            .matches { grid-template-columns:minmax(0,1fr); }
+            .match { min-height:20rem; padding:1rem; }
+            .bottom-nav { position:fixed; z-index:3; inset:auto .5rem max(.5rem,env(safe-area-inset-bottom,0px)); display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.5rem; padding:.75rem; border:1px solid var(--line); border-radius:1rem; background:#191c27ed; box-shadow:0 .25rem 1.5rem #0008; }
+            .bottom-nav i { height:3rem; border-radius:.65rem; }
+            .bottom-nav i:first-child { background:#493d2b; }
+        }
+        .gyro-windows .desktop-title { display:block; height:32px; -webkit-app-region:drag; }
+        @media (prefers-reduced-motion:reduce) { .skeleton::after { animation:none; transform:none; opacity:.16; } }
+    </style>
+</head>
+<body>
+    <div class="desktop-title" aria-hidden="true"></div>
+    <header class="topbar wrap" aria-hidden="true">
+        <div class="brand"><span class="skeleton logo"></span><span class="brand-copy"><i class="skeleton"></i><i class="skeleton"></i></span></div>
+        <span class="skeleton wallet"></span>
+    </header>
+    <section class="offline-note wrap" role="status" aria-live="polite">
+        <div><strong>Check your internet connection</strong><p>Gyro will be ready as soon as your connection is back.</p></div>
+        <a class="retry" id="retry-link" href="{{GYRO_RETRY_URL}}">Retry connection</a>
+    </section>
+    <div class="shell wrap" aria-hidden="true">
+        <nav class="nav"><i class="skeleton"></i><i class="skeleton"></i><i class="skeleton"></i></nav>
+        <main class="main">
+            <div class="title"><i class="skeleton"></i><i class="skeleton"></i></div>
+            <section class="lobby"><i class="skeleton line line-title"></i><i class="skeleton line line-copy"></i><div class="modes"><i class="skeleton"></i><i class="skeleton"></i><i class="skeleton"></i><i class="skeleton"></i></div></section>
+            <div class="toolbar"><i class="skeleton line"></i><i class="skeleton filter"></i></div>
+            <div class="matches">
+                <article class="match"><div class="match-head"><i class="skeleton line"></i><i class="skeleton price"></i></div><div class="details"><i class="skeleton"></i><i class="skeleton"></i><i class="skeleton"></i><i class="skeleton"></i><i class="skeleton"></i></div><div class="prizes"><i class="skeleton"></i><i class="skeleton"></i><i class="skeleton"></i><i class="skeleton"></i></div><i class="skeleton join"></i></article>
+                <article class="match"><div class="match-head"><i class="skeleton line"></i><i class="skeleton price"></i></div><div class="details"><i class="skeleton"></i><i class="skeleton"></i><i class="skeleton"></i><i class="skeleton"></i><i class="skeleton"></i></div><div class="prizes"><i class="skeleton"></i><i class="skeleton"></i><i class="skeleton"></i><i class="skeleton"></i></div><i class="skeleton join"></i></article>
+            </div>
+        </main>
+    </div>
+    <nav class="bottom-nav" aria-hidden="true"><i class="skeleton"></i><i class="skeleton"></i><i class="skeleton"></i></nav>
+    <script>
+        if (navigator.userAgent.includes("GyroWindows")) document.body.classList.add("gyro-windows");
+        const retry = new URLSearchParams(location.search).get("retry");
+        const link = document.getElementById("retry-link");
+        if (retry && new URL(retry).protocol === "https:") link.href = retry;
+    </script>
+</body>
+</html>

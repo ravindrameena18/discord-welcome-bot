@@ -1,6 +1,7 @@
-const { app, BrowserWindow, Menu, Notification, shell, session, ipcMain, screen } = require("electron");
+const { app, BrowserWindow, Menu, Notification, shell, session, ipcMain, screen, net } = require("electron");
 const fs = require("node:fs");
 const path = require("node:path");
+const { pathToFileURL } = require("node:url");
 const { autoUpdater } = require("electron-updater");
 const config = require("./config.json");
 
@@ -12,6 +13,7 @@ let checking = false;
 const notifications = new Set();
 let seenRooms = new Set();
 let checkingRooms = false;
+let showingOffline = false;
 
 function windowStatePath() {
     return path.join(app.getPath("userData"), "window-state.json");
@@ -73,6 +75,8 @@ function openLink(url, event) {
 
 function createWindow() {
     const savedWindowState = readWindowState();
+    const offlinePage = path.join(__dirname, "offline.html");
+    const offlinePageUrl = pathToFileURL(offlinePage).href;
     window = new BrowserWindow({
         ...(savedWindowState?.bounds || { width: 1140, height: 820 }), minWidth: 460, minHeight: 600,
         title: " ",
@@ -86,6 +90,19 @@ function createWindow() {
         }
     });
     window.webContents.on("will-navigate", (event, url) => openLink(url, event));
+    window.webContents.on("did-start-navigation", (_event, url, _isInPlace, isMainFrame) => {
+        if (isMainFrame && !url.startsWith(offlinePageUrl)) showingOffline = false;
+    });
+    const showOffline = () => {
+        if (!window || window.isDestroyed() || showingOffline) return;
+        showingOffline = true;
+        window.loadFile(offlinePage, { query: { retry: new URL("/gyro/app.html", origin).href } }).catch(error => {
+            console.error("Could not show Gyro's offline screen:", error);
+        });
+    };
+    window.webContents.on("did-fail-load", (_event, errorCode, _description, validatedURL, isMainFrame) => {
+        if (isMainFrame && errorCode !== -3 && !validatedURL.startsWith(offlinePageUrl)) showOffline();
+    });
     window.webContents.on("will-redirect", (event, url, isInPlace, isMainFrame) => {
         if (isMainFrame) openLink(url, event);
     });
@@ -96,7 +113,8 @@ function createWindow() {
     window.webContents.setUserAgent(window.webContents.getUserAgent() + " GyroWindows");
     if (savedWindowState?.isFullScreen) window.setFullScreen(true);
     else if (savedWindowState?.isMaximized || !savedWindowState) window.maximize();
-    window.loadURL(new URL("/gyro/app.html", origin).href).catch(console.error);
+    if (net.isOnline()) window.loadURL(new URL("/gyro/app.html", origin).href).catch(showOffline);
+    else showOffline();
     window.on("closed", () => { window = null; });
 }
 

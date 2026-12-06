@@ -5,6 +5,9 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -13,9 +16,12 @@ import android.webkit.CookieManager;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.Toast;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 
 public final class LauncherActivity extends Activity {
     private static final int GYRO_BACKGROUND = 0xff10121a;
@@ -92,15 +98,7 @@ public final class LauncherActivity extends Activity {
             @Override
             public void onReceivedError(WebView view, WebResourceRequest request, android.webkit.WebResourceError error) {
                 if (!request.isForMainFrame()) return;
-                web.setVisibility(android.view.View.GONE);
-                Button retry = new Button(LauncherActivity.this);
-                retry.setText("Retry Gyro connection");
-                retry.setOnClickListener(button -> {
-                    layout.removeView(retry);
-                    web.setVisibility(android.view.View.VISIBLE);
-                    web.loadUrl(app.toString());
-                });
-                if (layout.getChildCount() == 1) layout.addView(retry);
+                showOfflineScreen(view, app);
             }
 
             @Override
@@ -121,7 +119,8 @@ public final class LauncherActivity extends Activity {
         });
         layout.addView(web, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
         setContentView(layout);
-        if (getIntent().getBooleanExtra("showRooms", false)) web.loadUrl(app + "#rooms");
+        if (!hasValidatedInternet()) showOfflineScreen(web, app);
+        else if (getIntent().getBooleanExtra("showRooms", false)) web.loadUrl(app + "#rooms");
         else if (savedInstanceState == null || web.restoreState(savedInstanceState) == null) web.loadUrl(app.toString());
         Updates.schedule(this);
         if (getIntent().getBooleanExtra("showUpdate", false)) checkForUpdate(true);
@@ -134,6 +133,31 @@ public final class LauncherActivity extends Activity {
     }
 
     private android.webkit.ValueCallback<Uri[]> fileCallback;
+
+    private boolean hasValidatedInternet() {
+        ConnectivityManager connectivity = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+        if (connectivity == null) return false;
+        Network network = connectivity.getActiveNetwork();
+        NetworkCapabilities capabilities = network == null ? null : connectivity.getNetworkCapabilities(network);
+        return capabilities != null && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+    }
+
+    private void showOfflineScreen(WebView view, Uri app) {
+        try (InputStream input = getAssets().open("offline.html");
+             ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+            byte[] buffer = new byte[4096];
+            int count;
+            while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+            String retryUrl = app.toString().replace("&", "&amp;").replace("\"", "&quot;").replace("<", "&lt;");
+            String html = new String(output.toByteArray(), StandardCharsets.UTF_8)
+                .replace("{{GYRO_RETRY_URL}}", retryUrl);
+            view.loadDataWithBaseURL("https://gyro-offline.invalid/", html, "text/html", "UTF-8", null);
+        } catch (IOException error) {
+            android.util.Log.e("GyroWebView", "Could not load Gyro's offline screen", error);
+            view.loadDataWithBaseURL("https://gyro-offline.invalid/", "<html><body style='background:#10121a;color:#f6f7fb;font:16px sans-serif;padding:24px'>Check your internet connection.</body></html>", "text/html", "UTF-8", null);
+        }
+    }
 
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);

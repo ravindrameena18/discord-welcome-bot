@@ -20,12 +20,13 @@ tools="$ANDROID_HOME/build-tools/35.0.0"
 platform="$ANDROID_HOME/platforms/android-35/android.jar"
 work="$(mktemp -d)"
 trap 'rm -rf -- "$work"' EXIT
-mkdir -p "$work/res/values" "$work/res/drawable-nodpi" "$work/java" "$work/dex"
+mkdir -p "$work/res/values" "$work/res/drawable-nodpi" "$work/java" "$work/dex" "$work/assets"
 printf '<resources><string name="gyro_url">%s</string></resources>\n' "$app_url" > "$work/res/values/strings.xml"
 cp "$source_dir/launcher-icon.png" "$work/res/drawable-nodpi/gyro_icon.png"
+cp "$source_dir/../desktop/offline.html" "$work/assets/offline.html"
 
 "$tools/aapt2" compile --dir "$work/res" -o "$work/resources.zip"
-"$tools/aapt2" link -I "$platform" --manifest "$source_dir/AndroidManifest.xml" \
+"$tools/aapt2" link -I "$platform" --manifest "$source_dir/AndroidManifest.xml" -A "$work/assets" \
     --version-code "${GITHUB_RUN_NUMBER:-1}" --version-name "${GITHUB_REF_NAME:-gyro-local}" \
     --java "$work/java" -o "$work/unsigned.apk" "$work/resources.zip"
 mkdir -p "$work/classes"
