@@ -41,17 +41,34 @@
         <details class="profile" id="profile" hidden>
             <summary class="brand" aria-label="Open Gyro profile"><img src="/gyro/gr-mark.png?v=1" alt=""><span id="profile-trigger-name">GYRO</span></summary>
             <div class="panel profile-panel">
-                <h2>Profile</h2>
-                <dl class="profile-fields">
-                    <div><dt>Name</dt><dd id="profile-display-name"></dd></div>
-                    <div><dt>Username</dt><dd id="profile-username"></dd></div>
-                    <div><dt>Login ID</dt><dd id="profile-identity"></dd></div>
-                </dl>
-                <button type="button" class="button secondary profile-history-action" id="match-history">Match history</button>
-                <button type="button" class="button secondary profile-history-action" id="leaderboard">Leaderboard</button>
+                <div class="profile-hero">
+                    <span class="profile-avatar"><img src="/gyro/gr-mark.png?v=1" alt=""></span>
+                    <div class="profile-hero-copy">
+                        <span class="profile-kicker">PLAYER PROFILE</span>
+                        <strong id="profile-display-name"></strong>
+                        <span id="profile-username" class="profile-handle"></span>
+                        <span id="profile-provider" class="profile-provider"></span>
+                    </div>
+                </div>
+                <div class="profile-login">
+                    <span>Signed in with</span>
+                    <strong id="profile-identity"></strong>
+                </div>
+                <nav class="profile-tools" aria-label="Player profile tools">
+                    <button type="button" class="button secondary profile-tool" id="match-history">
+                        <span class="profile-tool-mark" aria-hidden="true">MH</span>
+                        <span class="profile-tool-copy"><strong>Match history</strong><small>Your tournament entries</small></span>
+                        <span class="profile-tool-arrow" aria-hidden="true">›</span>
+                    </button>
+                    <button type="button" class="button secondary profile-tool" id="leaderboard">
+                        <span class="profile-tool-mark" aria-hidden="true">TOP</span>
+                        <span class="profile-tool-copy"><strong>Leaderboard</strong><small>Prize winners and rankings</small></span>
+                        <span class="profile-tool-arrow" aria-hidden="true">›</span>
+                    </button>
+                </nav>
                 <div class="actions profile-actions">
                     <button type="button" class="button secondary" id="edit-profile-name">Change name</button>
-                    <button type="button" class="button secondary" id="sign-out">Sign out</button>
+                    <button type="button" class="button secondary profile-sign-out" id="sign-out">Sign out</button>
                 </div>
             </div>
         </details>

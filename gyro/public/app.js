@@ -451,6 +451,7 @@ function renderDashboard(next) {
     const handle = profile.username || next.username;
     select("profile-username").textContent = handle ? "@" + handle : "—";
     select("profile-identity").textContent = profile.loginIdentifier || (profile.provider === "discord" ? "Discord" : "");
+    select("profile-provider").textContent = profile.provider === "discord" ? "Discord linked" : "Gyro account";
     select("edit-profile-name").hidden = profile.provider === "discord";
     select("balance").textContent = next.username ? money.format(next.balance) : "—";
     select("locked-balance").textContent = next.username ? `Locked deposits: ${money.format(next.lockedBalance || 0)} · Enter a tournament with these funds; match winnings are withdrawable.` : "";
