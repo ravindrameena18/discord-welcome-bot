@@ -302,8 +302,8 @@ async function depositDialog() {
     const method = element("div", undefined, "deposit-method");
     const instructions = element("div", undefined, "deposit-instructions");
     instructions.append(element("strong", "Pay with UPI"));
-    instructions.append(element("p", `Minimum add amount: ₹${payment.minimum}.`));
     if (payment.upi) instructions.append(element("p", payment.upi, "deposit-upi"));
+    instructions.append(element("p", `Minimum deposit: ₹${payment.minimum}`, "deposit-minimum"));
     instructions.append(element("p", "Send your receipt after paying. Staff will verify it and add your deposit to locked tournament funds. Only match winnings can be withdrawn."));
     method.append(instructions);
     if (payment.qr) {
