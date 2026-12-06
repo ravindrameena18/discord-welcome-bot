@@ -7,10 +7,10 @@
     <title>Gyro | Player app</title>
     <link rel="icon" href="/gyro/icon-192.png">
     <link rel="apple-touch-icon" href="/gyro/icon-192.png">
-    <link rel="stylesheet" href="/gyro/gyro.css?v=profile-menu">
+    <link rel="stylesheet" href="/gyro/gyro.css?v=arena">
     <script src="/gyro/app.js?v=profile-menu" defer></script>
 </head>
-<body>
+<body class="player-page">
     <div class="desktop-title" aria-hidden="true"></div>
     <header class="topbar wrap">
         <a class="brand" id="player-brand" href="/gyro/app.html#tournaments" aria-label="Gyro tournaments"><img src="/gyro/icon-192.png" alt=""> GYRO</a>
@@ -32,16 +32,20 @@
             <button type="button" class="button" id="account">Sign in</button>
         </div>
     </header>
-    <main class="wrap dashboard">
+    <div class="wrap player-shell">
+        <nav class="app-nav" aria-label="App sections">
+            <a href="#tournaments" aria-current="page">Tournaments</a>
+            <a href="#wallet">Wallet</a>
+            <a href="#announcements">Announcements</a>
+            <a href="#rooms">Room information</a>
+        </nav>
+    <main class="dashboard">
         <div class="dashboard-title">
             <h1>Player app</h1>
             <button class="button secondary" type="button" id="refresh">Refresh</button>
         </div>
         <p role="status" class="feedback" id="feedback" hidden></p>
         <p class="feedback" id="room-ready" hidden><a href="#rooms">Room information is ready</a></p>
-        <nav class="app-nav" aria-label="App sections">
-            <a href="#tournaments" aria-current="page">Tournaments</a><a href="#wallet">Wallet</a><a href="#announcements">Announcements</a><a href="#rooms">Room information</a>
-        </nav>
         <div class="dashboard-views">
             <section id="tournaments">
                 <h2>Tournaments</h2>
@@ -71,6 +75,7 @@
             </section>
         </div>
     </main>
+    </div>
     <dialog id="action-dialog" aria-labelledby="dialog-title">
         <div class="dialog-header">
             <h2 id="dialog-title"></h2>
