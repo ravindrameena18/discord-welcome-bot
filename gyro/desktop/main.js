@@ -1,4 +1,5 @@
-const { app, BrowserWindow, Menu, Notification, shell, session, ipcMain } = require("electron");
+const { app, BrowserWindow, Menu, Notification, shell, session, ipcMain, screen } = require("electron");
+const fs = require("node:fs");
 const path = require("node:path");
 const { autoUpdater } = require("electron-updater");
 const config = require("./config.json");
@@ -11,6 +12,45 @@ let checking = false;
 const notifications = new Set();
 let seenRooms = new Set();
 let checkingRooms = false;
+
+function windowStatePath() {
+    return path.join(app.getPath("userData"), "window-state.json");
+}
+
+function readWindowState() {
+    try {
+        const state = JSON.parse(fs.readFileSync(windowStatePath(), "utf8"));
+        const { x, y, width, height } = state.bounds || {};
+        if (![x, y, width, height].every(Number.isFinite) || width < 460 || height < 600 || width > 10000 || height > 10000) return null;
+        const visible = screen.getAllDisplays().some(({ workArea }) => {
+            const visibleWidth = Math.min(x + width, workArea.x + workArea.width) - Math.max(x, workArea.x);
+            const visibleHeight = Math.min(y + height, workArea.y + workArea.height) - Math.max(y, workArea.y);
+            return visibleWidth >= 80 && visibleHeight >= 60;
+        });
+        return visible ? state : null;
+    } catch {
+        return null;
+    }
+}
+
+function saveWindowState(target) {
+    if (!target || target.isDestroyed()) return;
+    const state = {
+        bounds: target.getNormalBounds(),
+        isMaximized: target.isMaximized(),
+        isFullScreen: target.isFullScreen()
+    };
+    const filename = windowStatePath();
+    const temporary = filename + ".tmp";
+    try {
+        fs.mkdirSync(path.dirname(filename), { recursive: true });
+        fs.writeFileSync(temporary, JSON.stringify(state), "utf8");
+        fs.renameSync(temporary, filename);
+    } catch (error) {
+        console.warn("Could not save Gyro window state:", error.message);
+        try { fs.rmSync(temporary, { force: true }); } catch { /* Ignore a leftover temporary state file. */ }
+    }
+}
 
 function allowed(url) {
     try {
@@ -32,8 +72,9 @@ function openLink(url, event) {
 }
 
 function createWindow() {
+    const savedWindowState = readWindowState();
     window = new BrowserWindow({
-        width: 1140, height: 820, minWidth: 460, minHeight: 600,
+        ...(savedWindowState?.bounds || { width: 1140, height: 820 }), minWidth: 460, minHeight: 600,
         title: " ",
         titleBarStyle: "hidden",
         titleBarOverlay: { color: "#10121a", symbolColor: "#f6f7fb", height: 32 },
@@ -51,7 +92,10 @@ function createWindow() {
     window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
     window.webContents.on("will-attach-webview", event => event.preventDefault());
     window.on("page-title-updated", event => event.preventDefault());
+    window.on("close", () => saveWindowState(window));
     window.webContents.setUserAgent(window.webContents.getUserAgent() + " GyroWindows");
+    if (savedWindowState?.isFullScreen) window.setFullScreen(true);
+    else if (savedWindowState?.isMaximized || !savedWindowState) window.maximize();
     window.loadURL(new URL("/gyro/app.html", origin).href).catch(console.error);
     window.on("closed", () => { window = null; });
 }
