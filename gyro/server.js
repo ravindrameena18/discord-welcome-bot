@@ -117,7 +117,7 @@ function mountGyro(app, client) {
         const matchHistory = user ? await Tournament.find({
             guildId,
             participants: { $elemMatch: { userId: user._id } }
-        }).select("_id name startsAt status participants.userId participants.status")
+        }).select("_id name startsAt status entryType entryFee participants.userId participants.status")
             .sort({ startsAt: -1 }).limit(100).lean() : [];
         res.json({
             username: user ? (user.handle || user.username) : null, provider: user?.provider || null, discordSignIn,
@@ -134,7 +134,13 @@ function mountGyro(app, client) {
                 const status = entry?.status === "approved" && tournament.status === "closed"
                     ? "closed"
                     : entry?.status || "unknown";
-                return { tournamentId: tournament._id, name: tournament.name, startsAt: tournament.startsAt, status };
+                return {
+                    tournamentId: tournament._id,
+                    name: tournament.name,
+                    startsAt: tournament.startsAt,
+                    entryFee: tournament.entryType === "paid" ? tournament.entryFee : 0,
+                    status
+                };
             }),
             tournaments: [...tournaments.values()].map(item => tournamentView(item, user?._id)),
             payment: user && (upi || qr) ? { upi, qr: Boolean(qr), minimum: MIN_DEPOSIT, maximum: MAX_AMOUNT } : null

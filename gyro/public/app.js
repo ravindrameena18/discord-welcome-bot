@@ -673,6 +673,7 @@ select("match-history").addEventListener("click", () => {
         for (const match of history) {
             const card = element("article", undefined, "match-history-item");
             card.append(element("h3", match.name));
+            card.append(element("p", match.entryFee > 0 ? "Entry fee · " + money.format(match.entryFee) : "Entry fee · Free", "match-history-meta"));
             card.append(element("p", "Tournament ID · " + match.tournamentId, "tournament-id"));
             card.append(element("p", date.format(new Date(match.startsAt)) + " IST · " + (statuses[match.status] || match.status), "match-history-meta"));
             content.append(card);
