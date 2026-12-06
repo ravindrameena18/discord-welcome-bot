@@ -11,9 +11,28 @@ const { submitTournamentJoin } = require("../events/tournamentInteractions");
 const { submitWalletDeposit, submitWalletWithdrawal, validUpiId, walletQrBuffer, MIN_DEPOSIT, MIN_WITHDRAWAL, MAX_AMOUNT, MAX_PROOF_BYTES } = require("../events/walletInteractions");
 const { mountAuth, requireAccount, limitRequests } = require("./auth");
 const { mountDiscordAuth } = require("./discordAuth");
+const { normalizePaymentReference, isDuplicatePaymentReference } = require("../services/paymentReference");
 
 const publicDir = path.join(__dirname, "public");
-const upload = multer({ limits: { fileSize: MAX_PROOF_BYTES, files: 1, fields: 3, parts: 5, fieldSize: 1024 } });
+const upload = multer({ limits: { fileSize: MAX_PROOF_BYTES, files: 1, fields: 3, parts: 5, fieldSize: 1024 } }).single("proof");
+const MAX_CONCURRENT_DEPOSITS = 2;
+let activeDeposits = 0;
+
+function boundedDeposit(handler) {
+    return async (req, res) => {
+        if (activeDeposits >= MAX_CONCURRENT_DEPOSITS) {
+            res.set("Retry-After", "10");
+            return res.status(503).json({ error: "Deposit uploads are busy. Try again shortly." });
+        }
+        activeDeposits++;
+        try {
+            await new Promise((resolve, reject) => upload(req, res, error => error ? reject(error) : resolve()));
+            return await handler(req, res);
+        } finally {
+            activeDeposits--;
+        }
+    };
+}
 const text = (value, max) => typeof value === "string" && value.trim().length <= max ? value.trim() : "";
 const active = entry => entry.status === "pending" || entry.status === "approved";
 
@@ -122,19 +141,18 @@ function mountGyro(app, client) {
         res.json(payouts);
     });
 
-    api.post("/deposit", requireAccount, limitRequests(8, 10 * 60 * 1000), upload.single("proof"), async (req, res) => {
+    api.post("/deposit", requireAccount, limitRequests(8, 10 * 60 * 1000), boundedDeposit(async (req, res) => {
         if ((!upi && !qr) || !client.isReady()) return res.status(503).json({ error: "Deposits are temporarily unavailable." });
         const amountText = text(req.body?.amount, 6);
         const amount = Number(amountText);
         const payerName = text(req.body?.payerName, 80);
-        const paymentReference = text(req.body?.paymentReference, 32).toUpperCase();
+        const paymentReference = normalizePaymentReference(req.body?.paymentReference);
         const extension = proofExtension(req.file?.buffer);
         if (!/^\d+$/.test(amountText) || amount < MIN_DEPOSIT || amount > MAX_AMOUNT || !payerName ||
-            !/^[A-Z0-9]{8,32}$/.test(paymentReference) || !extension) {
+            !paymentReference || !extension) {
             return res.status(400).json({ error: "Enter a valid amount, payer name and payment reference, and upload a PNG, JPG or WebP screenshot up to 8 MB." });
         }
         const transactionId = randomUUID();
-        await WalletTransaction.init();
         let sent;
         try {
             sent = await submitWalletDeposit(client, guildId, req.gyroUser._id, {
@@ -142,14 +160,14 @@ function mountGyro(app, client) {
                 storedName: "deposit-" + transactionId + "." + extension
             });
         } catch (error) {
-            if (error.code === 11000 && error.keyPattern?.paymentReference) {
+            if (isDuplicatePaymentReference(error)) {
                 return res.status(409).json({ error: "This payment reference already has an active deposit request." });
             }
             throw error;
         }
         if (!sent) return res.status(503).json({ error: "Discord staff could not receive your request. Please try again." });
         res.status(201).json({ message: "Deposit request sent for approval." });
-    });
+    }));
 
     api.post("/withdrawal", requireAccount, limitRequests(8, 10 * 60 * 1000), async (req, res) => {
         if (!client.isReady()) return res.status(503).json({ error: "Withdrawals are temporarily unavailable." });

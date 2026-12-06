@@ -17,6 +17,7 @@ const config = require("../config/config.json");
 const Wallet = require("../models/Wallet");
 const WalletTransaction = require("../models/WalletTransaction");
 const { withWalletTransaction, ensureWallet, debitWallet, creditWallet } = require("../services/wallet");
+const { normalizePaymentReference, isDuplicatePaymentReference } = require("../services/paymentReference");
 
 const MIN_DEPOSIT = 10;
 const MIN_WITHDRAWAL = 15;
@@ -132,6 +133,14 @@ function buildDepositModal(includeReferral) {
                     .setPlaceholder("Name used for the payment")
                     .setRequired(true)
                     .setMaxLength(80)),
+            new LabelBuilder()
+                .setLabel("UPI payment reference (UTR)")
+                .setTextInputComponent(new TextInputBuilder()
+                    .setCustomId("payment_reference")
+                    .setStyle(TextInputStyle.Short)
+                    .setRequired(true)
+                    .setMinLength(8)
+                    .setMaxLength(32)),
             new LabelBuilder()
                 .setLabel("Payment screenshot")
                 .setDescription("Upload a clear PNG, JPG, or WebP screenshot")
@@ -357,6 +366,9 @@ async function handleDepositSubmit(interaction) {
     const payerName = interaction.fields.getTextInputValue("payer_name").trim();
     if (!amount) return interaction.editReply("Enter a whole-rupee deposit amount from ₹10 to ₹100,000.");
     if (!payerName || payerName.length > 80) return interaction.editReply("Enter the name shown on your payment.");
+    const paymentReference = normalizePaymentReference(interaction.fields.fields.has("payment_reference")
+        ? interaction.fields.getTextInputValue("payment_reference") : null);
+    if (!paymentReference) return interaction.editReply("Reopen the deposit form and enter the UPI reference from your receipt.");
 
     const code = interaction.fields.fields.has("referral_code") ? interaction.fields.getTextInputValue("referral_code").trim().toUpperCase() : "";
     let referrerId;
@@ -388,15 +400,24 @@ async function handleDepositSubmit(interaction) {
         return interaction.editReply("The screenshot must be no larger than 8 MB.");
     }
 
-    const sent = await submitWalletDeposit(interaction.client, interaction.guildId, interaction.user.id, {
-        transactionId, amount, payerName, referrerId, proofBuffer, storedName
-    });
+    let sent;
+    try {
+        sent = await submitWalletDeposit(interaction.client, interaction.guildId, interaction.user.id, {
+            transactionId, amount, payerName, paymentReference, referrerId, proofBuffer, storedName
+        });
+    } catch (error) {
+        if (isDuplicatePaymentReference(error)) return interaction.editReply("This payment reference already has an active deposit request.");
+        throw error;
+    }
     return interaction.editReply(sent
         ? "Deposit request sent. Staff will verify your screenshot before crediting " + amountText(amount) + " to your wallet."
         : "Your deposit request could not be sent to staff. Please try again later.");
 }
 
 async function submitWalletDeposit(client, guildId, userId, { transactionId, amount, payerName, paymentReference, referrerId, proofBuffer, storedName }) {
+    paymentReference = normalizePaymentReference(paymentReference);
+    if (!paymentReference) throw new Error("A valid payment reference is required.");
+    await WalletTransaction.init();
     const transaction = await WalletTransaction.create({
         _id: transactionId,
         guildId,
@@ -508,6 +529,12 @@ async function handleWalletReview(interaction, parts) {
     const original = await WalletTransaction.findOne({ _id: transactionId, guildId: interaction.guildId, kind: expectedKind });
     if (!original || original.reviewMessageId !== interaction.message.id) {
         return interaction.reply({ content: "This wallet review message is no longer active.", flags: MessageFlags.Ephemeral });
+    }
+    if (expectedKind === "deposit" && decision === "approve" && !original.paymentReference) {
+        return interaction.reply({
+            content: "This older request has no UPI reference. Reject it and ask the player to resubmit with a UTR before crediting.",
+            flags: MessageFlags.Ephemeral
+        });
     }
 
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
