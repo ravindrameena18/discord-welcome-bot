@@ -7,8 +7,8 @@
     <title>Gyro | Player app</title>
     <link rel="icon" href="/gyro/icon-192.png">
     <link rel="apple-touch-icon" href="/gyro/icon-192.png">
-    <link rel="stylesheet" href="/gyro/gyro.css?v=arena">
-    <script src="/gyro/app.js?v=profile-menu" defer></script>
+    <link rel="stylesheet" href="/gyro/gyro.css?v=match-lobby">
+    <script src="/gyro/app.js?v=match-lobby" defer></script>
 </head>
 <body class="player-page">
     <div class="desktop-title" aria-hidden="true"></div>
@@ -23,6 +23,7 @@
             </div>
         </details>
         <div class="actions">
+            <a class="button secondary wallet-shortcut" href="#wallet" id="wallet-shortcut" hidden>Wallet</a>
             <div class="desktop-updates" id="desktop-updates" hidden>
                 <button type="button" class="button secondary desktop-update-action" id="desktop-update-action">
                     <span class="download-icon" aria-hidden="true"></span>
@@ -34,10 +35,10 @@
     </header>
     <div class="wrap player-shell">
         <nav class="app-nav" aria-label="App sections">
-            <a href="#tournaments" aria-current="page">Tournaments</a>
+            <a href="#tournaments" aria-current="page" aria-label="Tournaments"><span class="nav-wide">Tournaments</span><span class="nav-compact">Matches</span></a>
             <a href="#wallet">Wallet</a>
-            <a href="#announcements">Announcements</a>
-            <a href="#rooms">Room information</a>
+            <a href="#announcements" aria-label="Announcements"><span class="nav-wide">Announcements</span><span class="nav-compact">Updates</span></a>
+            <a href="#rooms" aria-label="Room information"><span class="nav-wide">Room information</span><span class="nav-compact">Rooms</span></a>
         </nav>
     <main class="dashboard">
         <div class="dashboard-title">
@@ -48,7 +49,22 @@
         <p class="feedback" id="room-ready" hidden><a href="#rooms">Room information is ready</a></p>
         <div class="dashboard-views">
             <section id="tournaments">
-                <h2>Tournaments</h2>
+                <div class="lobby-intro">
+                    <h2>Match lobby</h2>
+                    <p>Pick a mode and find a tournament to join.</p>
+                    <div class="mode-picker" id="mode-picker" role="group" aria-label="Match mode"></div>
+                </div>
+                <div class="section-toolbar">
+                    <h2>Tournaments</h2>
+                    <label class="tournament-filter">Show matches
+                        <select id="tournament-filter">
+                            <option value="all">All tournaments</option>
+                            <option value="open">Open registration</option>
+                            <option value="free">Free entry</option>
+                            <option value="joined">My entries</option>
+                        </select>
+                    </label>
+                </div>
                 <div id="tournament-list"><p role="status">Loading tournaments…</p></div>
             </section>
             <section class="panel" id="wallet" hidden>

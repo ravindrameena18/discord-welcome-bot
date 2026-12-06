@@ -68,8 +68,19 @@ h1 { font-size: clamp(2.7rem, 7vw, 6.2rem); line-height: .99; letter-spacing: -.
 .app-nav a { display: flex; align-items: center; min-height: 3rem; padding: .45rem .75rem; border: 1px solid transparent; border-radius: .55rem; color: var(--muted); font-size: .875rem; font-weight: 750; text-decoration: none; }
 .app-nav a:hover { color: var(--text); background: #242837; }
 .app-nav a[aria-current="page"] { background: var(--accent-surface); color: var(--accent); border-color: var(--accent-line); }
+.nav-compact { display: none; }
 .dashboard-views > .panel { max-width: 52rem; }
 #tournament-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr)); gap: 1rem; }
+.section-toolbar { display: flex; justify-content: space-between; align-items: end; flex-wrap: wrap; gap: .75rem; margin-bottom: 1rem; }
+.section-toolbar h2 { margin: 0; }
+.tournament-filter { font-size: .875rem; color: var(--muted); }
+.tournament-filter select { min-height: 2.75rem; padding: .45rem .65rem; border: 1px solid var(--line); border-radius: .55rem; background: var(--panel); color: var(--text); font: inherit; }
+.lobby-intro { margin-bottom: 1.25rem; padding: clamp(1rem, 3vw, 1.5rem); border: 1px solid var(--accent-line); border-radius: .9rem; background: linear-gradient(115deg, var(--accent-surface), var(--panel) 80%); }
+.lobby-intro h2 { margin-bottom: .35rem; }
+.mode-picker { display: flex; flex-wrap: wrap; gap: .5rem; }
+.mode-choice { gap: .5rem; min-height: 3rem; }
+.mode-choice[aria-pressed="true"] { color: var(--accent); border-color: var(--accent-line); background: var(--accent-surface); }
+.mode-count { color: var(--muted); font-size: .8rem; font-variant-numeric: tabular-nums; }
 .stack { display: grid; gap: .85rem; }
 .panel, .match { border: 1px solid var(--line); border-radius: .85rem; background: var(--panel); padding: 1.15rem; }
 .match-header { display: flex; justify-content: space-between; gap: .8rem; align-items: start; }
@@ -139,6 +150,8 @@ input::-webkit-inner-spin-button, input::-webkit-outer-spin-button { -webkit-app
     .app-nav { position: fixed; z-index: 3; inset: auto .5rem max(.5rem, env(safe-area-inset-bottom, 0px)); grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .25rem; margin: 0; padding: .4rem; box-shadow: 0 .25rem 1.5rem #0008; }
     .app-nav a { justify-content: center; padding: .3rem .12rem; text-align: center; overflow-wrap: anywhere; }
     .app-nav a:focus-visible { outline-offset: 1px; }
+    .nav-wide { display: none; }
+    .nav-compact { display: inline; }
     .player-page { scroll-padding-bottom: 6rem; }
 }
 @media (prefers-reduced-motion: reduce) {

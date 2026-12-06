@@ -95,8 +95,11 @@ function mountGyro(app, client) {
         const user = req.gyroUser;
         const visibility = [{ status: "open" }, { startsAt: { $gte: new Date(Date.now() - 7 * 86400000) } }];
         if (user) visibility.push({ participants: { $elemMatch: { userId: user._id, status: { $in: ["pending", "approved"] } } } });
+        const tournamentFields = "name map mode entryType entryFee prizes startsAt capacity status participants.status";
+        const privateFields = " participants.userId participants.slotNumber participants.reviewedAt participants.joinedAt participants.reviewMessageId roomCredentials roomCredentialsExpiredAt";
         const [tournaments, wallet, activity] = await Promise.all([
-            Tournament.find({ guildId, $or: visibility }).sort({ startsAt: -1 }).limit(100).lean(),
+            Tournament.find({ guildId, $or: visibility }).select(tournamentFields + (user ? privateFields : ""))
+                .sort({ startsAt: -1 }).limit(100).lean(),
             user ? Wallet.findOne({ guildId, userId: user._id }).select("balance").lean() : null,
             user ? WalletTransaction.find({ guildId, userId: user._id })
                 .select("kind status amount tournamentName createdAt -_id").sort({ createdAt: -1 }).limit(30).lean() : []

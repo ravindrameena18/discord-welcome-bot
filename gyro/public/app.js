@@ -36,6 +36,7 @@ let dashboard;
 let refreshSequence = 0;
 let dashboardRequest;
 let dashboardSnapshot;
+let selectedMode = "";
 const sectionLinks = [...document.querySelectorAll(".app-nav a")];
 
 function showSection() {
@@ -367,8 +368,52 @@ function renderDashboard(next) {
     select("player-account").textContent = accountName;
     select("profile-name").textContent = accountName;
     select("balance").textContent = next.username ? money.format(next.balance) : "—";
+    select("wallet-shortcut").hidden = !next.username;
+    select("wallet-shortcut").textContent = "Wallet · " + money.format(next.balance);
+    renderModes(next.tournaments);
+    renderTournaments(next.tournaments);
+    const activity = next.activity.map(item => {
+        const kind = { deposit: "Deposit", tournament_entry: "Entry fee", tournament_win: "Prize", withdrawal: "Withdrawal", referral_reward: "Referral reward" }[item.kind];
+        const title = item.tournamentName || kind;
+        return element("p", title + " · " + money.format(item.amount) + " · " + item.status, "record");
+    });
+    select("activity").replaceChildren(...(activity.length ? activity : [element("p", next.username ? "No wallet activity yet." : "Sign in to see your wallet activity.")]));
+    renderRooms(next);
+}
+
+function renderModes(tournaments) {
+    const counts = new Map();
+    for (const match of tournaments) {
+        if (match.mode) counts.set(match.mode, (counts.get(match.mode) || 0) + 1);
+    }
+    if (!counts.has(selectedMode)) selectedMode = "";
+    const picker = select("mode-picker");
+    const modes = [["", tournaments.length], ...counts];
+    picker.replaceChildren(...modes.map(([mode, count]) => {
+        const choice = button(mode || "All modes", () => {
+            selectedMode = mode;
+            for (const control of picker.children) {
+                control.setAttribute("aria-pressed", String(control === choice));
+            }
+            renderTournaments(tournaments);
+        }, "secondary mode-choice");
+        choice.setAttribute("aria-pressed", String(mode === selectedMode));
+        choice.append(element("span", String(count), "mode-count"));
+        return choice;
+    }));
+}
+
+function renderTournaments(tournaments) {
+    const filter = select("tournament-filter").value;
+    const visible = tournaments.filter(match => {
+        if (selectedMode && match.mode !== selectedMode) return false;
+        if (filter === "open") return joinable(match);
+        if (filter === "free") return match.entryType !== "paid";
+        if (filter === "joined") return Boolean(match.entry);
+        return true;
+    });
     const now = Date.now();
-    const sorted = [...next.tournaments].sort((left, right) => {
+    const sorted = visible.sort((left, right) => {
         const priority = Number(joinable(right)) - Number(joinable(left));
         if (priority) return priority;
         const difference = new Date(left.startsAt) - new Date(right.startsAt);
@@ -377,14 +422,9 @@ function renderDashboard(next) {
         const rightStarted = new Date(right.startsAt).getTime() <= now;
         return Number(leftStarted) - Number(rightStarted) || (leftStarted ? -difference : difference);
     });
-    select("tournament-list").replaceChildren(...(sorted.length ? sorted.map(matchCard) : [element("p", "No tournaments to show yet.")]));
-    const activity = next.activity.map(item => {
-        const kind = { deposit: "Deposit", tournament_entry: "Entry fee", tournament_win: "Prize", withdrawal: "Withdrawal", referral_reward: "Referral reward" }[item.kind];
-        const title = item.tournamentName || kind;
-        return element("p", title + " · " + money.format(item.amount) + " · " + item.status, "record");
-    });
-    select("activity").replaceChildren(...(activity.length ? activity : [element("p", next.username ? "No wallet activity yet." : "Sign in to see your wallet activity.")]));
-    renderRooms(next);
+    const empty = filter === "joined" && !dashboard?.username
+        ? "Sign in to see your entries." : "No tournaments match this filter.";
+    select("tournament-list").replaceChildren(...(sorted.length ? sorted.map(matchCard) : [element("p", empty)]));
 }
 
 function refreshDashboard({ reuse = false } = {}) {
@@ -422,6 +462,9 @@ select("refresh").addEventListener("click", () => {
     }
 });
 select("account").addEventListener("click", () => authDialog());
+select("tournament-filter").addEventListener("change", () => {
+    if (dashboard) renderTournaments(dashboard.tournaments);
+});
 const profile = select("profile");
 document.addEventListener("click", event => {
     if (profile.open && !profile.contains(event.target)) profile.open = false;

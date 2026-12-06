@@ -14,7 +14,7 @@ function sessionId(req) {
     return token && digest(token);
 }
 
-function limitRequests(max, interval) {
+function limitRequests(max, interval, keyFor = req => req.gyroUser?._id || req.ip) {
     const attempts = new Map();
     const cleanup = setInterval(() => {
         for (const [key, attempt] of attempts) {
@@ -23,7 +23,7 @@ function limitRequests(max, interval) {
     }, interval);
     cleanup.unref();
     return (req, res, next) => {
-        const key = req.gyroUser?._id || req.ip;
+        const key = keyFor(req);
         const now = Date.now();
         const previous = attempts.get(key);
         const attempt = previous?.expiresAt > now ? previous : { count: 0, expiresAt: now + interval };
@@ -58,8 +58,21 @@ function mountAuth(api) {
         next();
     });
 
-    const limitAuth = limitRequests(20, 10 * 60 * 1000);
-    api.post("/auth/:action", limitAuth, async (req, res) => {
+    const limitAuth = limitRequests(20, 10 * 60 * 1000, req => req.ip);
+    let activePasswordChecks = 0;
+    const limitPasswordWork = async (req, res) => {
+        if (activePasswordChecks >= 4) {
+            res.set("Retry-After", "5");
+            return res.status(503).json({ error: "Sign-in is busy. Try again shortly." });
+        }
+        activePasswordChecks++;
+        try {
+            return await authenticate(req, res);
+        } finally {
+            activePasswordChecks--;
+        }
+    };
+    async function authenticate(req, res) {
         const registering = req.params.action === "register";
         if (!registering && req.params.action !== "login") return res.sendStatus(404);
         const signInId = typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase() : "";
@@ -95,7 +108,8 @@ function mountAuth(api) {
 
         await startSession(req, res, account._id);
         res.json({ username: account.displayName || account.email || account.username });
-    });
+    }
+    api.post("/auth/:action", limitAuth, limitPasswordWork);
 
     api.post("/logout", async (req, res) => {
         const id = sessionId(req);
