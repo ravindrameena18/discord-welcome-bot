@@ -58,10 +58,10 @@ module.exports = {
             ))
         .addStringOption(option => option
             .setName("target")
-            .setDescription("Type a member name or Gyro username to search")
+            .setDescription("Search by member name, username, or account ID")
             .setAutocomplete(true)
             .setMaxLength(32)
-            .setRequired(false)),
+            .setRequired(true)),
 
     async autocomplete(interaction) {
         if (!adminCanUse(interaction)) return interaction.respond([]);
@@ -69,6 +69,15 @@ module.exports = {
         if (!query || !referralUserType(interaction)) return interaction.respond([]);
 
         if (referralUserType(interaction) === "discord") {
+            if (/^\d{17,20}$/.test(query)) {
+                const member = await interaction.guild.members.fetch(query).catch(() => null);
+                if (member && !member.user.bot) {
+                    return interaction.respond([{
+                        name: `${member.displayName} (@${member.user.username})`.slice(0, 100),
+                        value: member.id
+                    }]);
+                }
+            }
             const members = await interaction.guild.members.search({ query, limit: 25 }).catch(() => null);
             const choices = [...(members?.values() || [])]
                 .filter(member => !member.user.bot)
@@ -80,8 +89,14 @@ module.exports = {
         }
 
         const prefix = new RegExp("^" + escapeRegex(query), "i");
-        const accounts = await Account.find({ $or: [{ handle: prefix }, { username: prefix }] })
-            .select("_id handle username displayName").limit(25).lean();
+        const [matches, exactId] = await Promise.all([
+            Account.find({ $or: [{ handle: prefix }, { username: prefix }] })
+                .select("_id handle username displayName").limit(25).lean(),
+            Account.findById(query).select("_id handle username displayName").lean().catch(() => null)
+        ]);
+        const accounts = exactId && !matches.some(account => String(account._id) === String(exactId._id))
+            ? [exactId, ...matches].slice(0, 25)
+            : matches;
         return interaction.respond(accounts.map(account => ({
             name: `${account.displayName || account.handle || account.username} (@${account.handle || account.username})`.slice(0, 100),
             value: account.handle || account.username
@@ -109,7 +124,7 @@ module.exports = {
             if (!user || user.bot) return interaction.reply({ ...privateReply, content: "That Discord player could not be found." });
             return interaction.showModal(referralCodeModal(`referral-code:discord:${user.id}`));
         }
-        const account = await Account.findOne({ $or: [{ handle: target }, { username: target }] })
+        const account = await Account.findOne({ $or: [{ _id: target }, { handle: target }, { username: target }] })
             .select("_id handle username displayName").lean();
         if (!account) return interaction.reply({ ...privateReply, content: "That Gyro account could not be found. Search and choose it again." });
         return interaction.showModal(referralCodeModal(`referral-code:account:${account._id}`));
