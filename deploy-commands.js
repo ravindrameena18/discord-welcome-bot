@@ -4,8 +4,14 @@ const fs = require("fs");
 const path = require("path");
 const { REST, Routes } = require("discord.js");
 
-const clientId = process.env.CLIENT_ID?.trim();
-const guildId = process.env.GUILD_ID?.trim();
+function snowflake(value) {
+    // Accept a bare ID or a copied value such as "Application ID=123...".
+    const match = String(value || "").match(/(?:^|\D)(\d{17,20})\s*$/);
+    return match?.[1] || "";
+}
+
+const clientId = snowflake(process.env.CLIENT_ID);
+const guildId = snowflake(process.env.GUILD_ID);
 
 const commands = [];
 

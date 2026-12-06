@@ -13,13 +13,13 @@ module.exports=async function history(i) {
             { $match: filter },
             { $group: { _id: { kind: "$kind", status: "$status" }, sum: { $sum: "$amount" } } }
         ]),
-        Wallet.findOne(filter).select("balance").lean()
+        Wallet.findOne(filter).select("balance bonusBalance").lean()
     ]);
     const sum = (kind, status) => totals.find(t => t._id.kind === kind && t._id.status === status)?.sum ?? 0;
     const games=await Tournament.find({_id:{$in:rows.filter(r=>r.tournamentId&&!r.tournamentName).map(r=>r.tournamentId)},guildId:i.guildId}).select("name").lean();
     const lines=rows.slice(0,8).map(r=>{
         const name=r.tournamentName||games.find(g=>g._id===r.tournamentId)?.name||r.tournamentId;
-        const label={referral_reward:"Referral reward",deposit:"Deposit",withdrawal:"Withdrawal",tournament_win:"Winnings",tournament_entry:"Match entry fee"}[r.kind];
+        const label={referral_reward:"Locked referral bonus",deposit:"Deposit",withdrawal:"Withdrawal",tournament_win:"Winnings",tournament_entry:"Match entry fee"}[r.kind];
         const status=r.status==="rejected" && ["withdrawal","tournament_entry"].includes(r.kind) ? "rejected / returned" : r.status;
         return "<t:"+Math.floor(new Date(r.createdAt)/1000)+":f> · "+label+(name?" · "+name:"")+" · ₹"+r.amount+" · "+status;
     });
@@ -31,7 +31,7 @@ module.exports=async function history(i) {
         `Deposited ₹${sum("deposit", "approved")} · Withdrawn ₹${sum("withdrawal", "paid")} · Won ₹${sum("tournament_win", "paid")}`,
         `Match fees paid ₹${sum("tournament_entry", "approved")} · Match fees on hold ₹${sum("tournament_entry", "pending")}`,
         ...(lines.length ? lines : ["No activity yet."]),
-        `**Available wallet balance: ₹${wallet?.balance ?? 0}**`
+        `**Withdrawable balance: ₹${wallet?.balance ?? 0}** · Locked referral bonus: ₹${wallet?.bonusBalance ?? 0}`
     ];
     return i.editReply({content:summary.join("\n"),components:buttons.length?[new ActionRowBuilder().addComponents(buttons)]:[],allowedMentions:{parse:[]}});
 };

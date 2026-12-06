@@ -108,7 +108,7 @@ function mountGyro(app, client) {
             Tournament.find({ guildId, status: "open" }).select(fields).sort({ startsAt: -1 }).lean(),
             Tournament.find({ guildId, status: { $ne: "open" }, $or: visibility }).select(fields)
                 .sort({ startsAt: -1 }).limit(100).lean(),
-            user ? Wallet.findOne({ guildId, userId: user._id }).select("balance").lean() : null,
+            user ? Wallet.findOne({ guildId, userId: user._id }).select("balance bonusBalance").lean() : null,
             user ? WalletTransaction.find({ guildId, userId: user._id })
                 .select("kind status amount tournamentName createdAt -_id").sort({ createdAt: -1 }).limit(30).lean() : []
         ]);
@@ -122,7 +122,8 @@ function mountGyro(app, client) {
                 provider: user.provider,
                 loginIdentifier: user.loginIdentifier || "Discord"
             } : null,
-            balance: wallet?.balance || 0, activity,
+            balance: wallet?.balance || 0, bonusBalance: wallet?.bonusBalance || 0,
+            totalBalance: (wallet?.balance || 0) + (wallet?.bonusBalance || 0), activity,
             tournaments: [...tournaments.values()].map(item => tournamentView(item, user?._id)),
             payment: user && (upi || qr) ? { upi, qr: Boolean(qr), minimum: MIN_DEPOSIT, maximum: MAX_AMOUNT } : null
         });
@@ -221,7 +222,7 @@ function mountGyro(app, client) {
         const accountName = text(req.body?.accountName, 80);
         const upiId = text(req.body?.upiId, 121);
         if (!/^\d+$/.test(raw) || amount < MIN_WITHDRAWAL || amount > MAX_AMOUNT || !accountName || !validUpiId(upiId)) {
-            return res.status(400).json({ error: "Enter a whole-rupee amount from ₹15 to ₹100,000, the account holder name and a valid UPI ID." });
+            return res.status(400).json({ error: `Enter a whole-rupee amount from ₹${MIN_WITHDRAWAL} to ₹100,000, the account holder name and a valid UPI ID.` });
         }
         const result = await submitWalletWithdrawal(client, guildId, req.gyroUser._id, { amount, accountName, upiId });
         if (!result.ok) return res.status(result.status).json({ error: result.message });

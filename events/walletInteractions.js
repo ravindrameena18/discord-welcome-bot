@@ -20,7 +20,7 @@ const { withWalletTransaction, ensureWallet, debitWallet, creditWallet } = requi
 const { normalizePaymentReference, isDuplicatePaymentReference } = require("../services/paymentReference");
 
 const MIN_DEPOSIT = 10;
-const MIN_WITHDRAWAL = 15;
+const MIN_WITHDRAWAL = 40;
 const MAX_AMOUNT = 100000;
 const MAX_PROOF_BYTES = 8 * 1024 * 1024;
 const PANEL_MARKER = "GYRO_WALLET_PANEL_V1";
@@ -449,7 +449,7 @@ async function handleWithdrawalSubmit(interaction) {
     const amount = parseAmount(interaction.fields.getTextInputValue("amount"), MIN_WITHDRAWAL);
     const accountName = interaction.fields.getTextInputValue("account_name").trim();
     const upiId = interaction.fields.getTextInputValue("upi_id").trim();
-    if (!amount) return interaction.editReply("Enter a whole-rupee withdrawal amount from ₹15 to ₹100,000.");
+    if (!amount) return interaction.editReply("Enter a whole-rupee withdrawal amount from ₹40 to ₹100,000.");
     if (!accountName || accountName.length > 80) return interaction.editReply("Enter the account holder name.");
     if (!validUpiId(upiId)) return interaction.editReply("Enter a valid UPI ID, such as name@upi.");
 
@@ -481,7 +481,7 @@ async function submitWalletWithdrawal(client, guildId, userId, { amount, account
     });
 
     if (!result.ok) {
-        return { ok: false, status: 409, message: "Insufficient wallet balance. Available: " + amountText(result.balance) + "." };
+        return { ok: false, status: 409, message: "Insufficient withdrawable balance. Available to withdraw: " + amountText(result.balance) + ". Locked referral bonus cannot be withdrawn; use it for tournament entry first." };
     }
 
     const transaction = await WalletTransaction.findById(transactionId);
@@ -663,7 +663,7 @@ async function handleWalletInteraction(interaction) {
 
             const wallet = await Wallet.findOne({ guildId: interaction.guildId, userId: interaction.user.id });
             await interaction.reply({
-                content: "Your available wallet balance is " + amountText(wallet?.balance || 0) + ". Pending deposits are not included; withdrawal and tournament fees are held when requested.",
+                content: "Withdrawable balance: " + amountText(wallet?.balance || 0) + ". Locked referral bonus: " + amountText(wallet?.bonusBalance || 0) + " (usable for tournament entry). Pending deposits are not included.",
                 flags: MessageFlags.Ephemeral
             });
             return true;

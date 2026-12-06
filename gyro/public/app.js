@@ -263,7 +263,7 @@ async function referralDialog() {
         }, "secondary");
         content.prepend(
             element("strong", "Invite a friend and earn " + money.format(reward) + " each."),
-            element("p", "You both get the bonus when your friend’s first deposit with your code is approved."),
+            element("p", "You both get the bonus when your friend’s first deposit with your code is approved. The bonus can be used for tournament entry; winnings from a played match are withdrawable."),
             element("code", code, "referral-code"),
             element("p", "Qualified referrals: " + qualified), copy
         );
@@ -328,7 +328,7 @@ function withdrawalDialog() {
     const content = element("div", undefined, "stack");
     content.append(element("p", "Staff will review your request and send the payout to your UPI ID. The amount is held while they review it."));
     content.append(form([
-        field("Amount in rupees", "amount", { type: "number", min: 15, max: 100000, step: 1 }),
+        field("Amount in rupees (minimum ₹40)", "amount", { type: "number", min: 40, max: 100000, step: 1 }),
         field("UPI account holder name", "accountName", { maxLength: 80, autocomplete: "name" }),
         field("UPI ID", "upiId", { maxLength: 121 })
     ], "Request withdrawal", async data => {
@@ -434,12 +434,13 @@ function renderDashboard(next) {
     select("profile-identity").textContent = profile.loginIdentifier || (profile.provider === "discord" ? "Discord" : "");
     select("edit-profile-name").hidden = profile.provider === "discord";
     select("balance").textContent = next.username ? money.format(next.balance) : "—";
+    select("bonus-balance").textContent = next.username ? `Locked referral bonus: ${money.format(next.bonusBalance || 0)} · Use it to join tournaments; winnings are withdrawable.` : "";
     select("wallet-shortcut").hidden = !next.username;
-    select("wallet-shortcut").textContent = "Wallet · " + money.format(next.balance);
+    select("wallet-shortcut").textContent = "Wallet · " + money.format(next.totalBalance ?? next.balance);
     renderModes(next.tournaments);
     renderTournaments(next.tournaments);
     const activity = next.activity.map(item => {
-        const kind = { deposit: "Deposit", tournament_entry: "Entry fee", tournament_win: "Prize", withdrawal: "Withdrawal", referral_reward: "Referral reward" }[item.kind];
+        const kind = { deposit: "Deposit", tournament_entry: "Entry fee", tournament_win: "Prize", withdrawal: "Withdrawal", referral_reward: "Locked referral bonus" }[item.kind];
         const title = item.tournamentName || kind;
         return element("p", title + " · " + money.format(item.amount) + " · " + item.status, "record");
     });

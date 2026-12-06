@@ -9,7 +9,7 @@ const {
 const config = require("../config/config.json");
 const Tournament = require("../models/Tournament");
 const WalletTransaction = require("../models/WalletTransaction");
-const { withWalletTransaction, creditWallet } = require("../services/wallet");
+const { withWalletTransaction, refundTournamentEntryWallet } = require("../services/wallet");
 
 const DELETE_PREFIX = "tournament-delete";
 
@@ -73,7 +73,7 @@ async function purgeTournamentData(guildId, adminId) {
             }, { session });
 
             if (updated.modifiedCount === 1) {
-                await creditWallet(session, guildId, entry.userId, entry.amount);
+                await refundTournamentEntryWallet(session, guildId, entry.userId, entry);
                 refundedCount++;
                 refundedAmount += entry.amount;
             }

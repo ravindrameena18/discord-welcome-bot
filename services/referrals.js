@@ -3,7 +3,7 @@ const { randomInt } = require("node:crypto");
 const { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, MessageFlags } = require("discord.js");
 const config = require("../config/config.json");
 const Ledger = require("../models/WalletTransaction");
-const { creditWallet } = require("./wallet");
+const { creditBonusWallet } = require("./wallet");
 
 const schema = new mongoose.Schema({
     _id: String, guildId: String, userId: String, code: { type: String, unique: true },
@@ -19,7 +19,7 @@ async function ensureReferralPanel(client) {
     const payload = {
         embeds: [new EmbedBuilder().setColor("Gold").setTitle("🎮 GYRO Refer & Earn")
             .setDescription([
-                "**Invite a friend and earn ₹5 each.** You both get the bonus when your friend’s first deposit with your code is approved.",
+                "**Invite a friend and earn ₹5 each.** After their first deposit is approved, both bonuses are locked for tournament entry. Winnings from a played match can be withdrawn.",
                 "👇 **Tap “Referral Code” and invite your friend.**",
                 config.REFERRAL_INVITE_URL
             ].join("\n\n"))
@@ -87,7 +87,7 @@ async function showReferral(i) {
     if (i.customId === "referral:link") return i.reply({...privateReply,content:"Copy this invite link:\n\u0060\u0060\u0060\n"+config.REFERRAL_INVITE_URL+"\n\u0060\u0060\u0060"});
     await i.deferReply(privateReply);
     const profile = await getReferralProfile(i.guildId, i.user.id);
-    await i.editReply("Your referral code: \u0060"+profile.code+"\u0060\nQualified friends: "+profile.qualified+"\nYou each get ₹5 after your friend's first deposit is approved.");
+    await i.editReply("Your referral code: \u0060"+profile.code+"\u0060\nQualified friends: "+profile.qualified+"\nYou each get ₹5 after your friend's first deposit is approved. The bonus is locked for tournament entry; winnings are withdrawable.");
 }
 async function canUseDepositReferral(guildId, userId) {
     return !(await Ledger.exists({guildId, userId, kind: "deposit", status: "approved"}));
@@ -98,7 +98,7 @@ async function resolveDepositReferral(guildId, userId, input) {
     const error = "Enter a valid referral code from another player, or leave it blank.";
     if (typeof input !== "string") return { error };
     const code = input.trim().toUpperCase();
-    if (!shortCode.test(code) && !/^[A-F0-9]{16}$/.test(code)) return { error };
+    if (!customCode.test(code) && !/^[A-F0-9]{16}$/.test(code)) return { error };
     const owner = await Profile.findOne({guildId, code}).select("userId").lean();
     if (!owner || owner.userId === userId) return { error };
     if (!(await canUseDepositReferral(guildId, userId))) return { error: "Referral codes are available only before your first approved deposit." };
@@ -113,7 +113,7 @@ async function settleReferral(session, deposit) {
     if (!profile) throw Error("Referral profile missing");
     async function reward(recipient, key) {
         await Ledger.create([{_id:key,guildId,userId:recipient,kind:"referral_reward",amount:REFERRAL_REWARD,status:"paid"}],{session});
-        await creditWallet(session,guildId,recipient,REFERRAL_REWARD);
+        await creditBonusWallet(session,guildId,recipient,REFERRAL_REWARD);
     }
     await reward(userId,"welcome:"+guildId+":"+userId);
     await reward(referrerId,"referral-bonus:"+guildId+":"+userId);

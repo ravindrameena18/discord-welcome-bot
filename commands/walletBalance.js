@@ -62,6 +62,7 @@ module.exports = {
 
         const wallet = await Wallet.findOne({ guildId: interaction.guildId, userId: player.id });
         const balance = Number(wallet?.balance || 0);
+        const bonusBalance = Number(wallet?.bonusBalance || 0);
         const formattedBalance = "₹" + balance.toLocaleString("en-IN");
 
         return interaction.reply({
@@ -70,9 +71,10 @@ module.exports = {
                 .setTitle("💰 Player wallet balance")
                 .addFields(
                     { name: "Player", value: member.toString(), inline: true },
-                    { name: "Available balance", value: formattedBalance, inline: true }
+                    { name: "Withdrawable balance", value: formattedBalance, inline: true },
+                    { name: "Locked referral bonus", value: "₹" + bonusBalance.toLocaleString("en-IN"), inline: true }
                 )
-                .setFooter({ text: "Pending deposits are not included; held fees are already deducted." })],
+                .setFooter({ text: "Referral bonus is usable for tournament entries; winnings are withdrawable. Pending deposits are excluded." })],
             flags: MessageFlags.Ephemeral,
             allowedMentions: { parse: [] }
         });

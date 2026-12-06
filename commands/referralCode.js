@@ -23,6 +23,12 @@ module.exports = {
         .setName("referral-code")
         .setDescription("Set a player's custom referral code")
         .setDefaultMemberPermissions(PermissionsBitField.Flags.Administrator)
+        .addStringOption(option => option
+            .setName("new-code")
+            .setDescription("New code (3–16 letters or numbers; old code will stop working)")
+            .setMinLength(3)
+            .setMaxLength(16)
+            .setRequired(true))
         .addUserOption(option => option
             .setName("discord-user")
             .setDescription("Select a player who signs in with Discord")
@@ -31,13 +37,7 @@ module.exports = {
             .setName("gyro-account")
             .setDescription("Gyro @username, full email address, or phone number")
             .setMaxLength(254)
-            .setRequired(false))
-        .addStringOption(option => option
-            .setName("new-code")
-            .setDescription("New code (3–16 letters or numbers; old code will stop working)")
-            .setMinLength(3)
-            .setMaxLength(16)
-            .setRequired(true)),
+            .setRequired(false)),
 
     async execute(interaction) {
         if (!interaction.guildId || !interaction.memberPermissions?.has(PermissionsBitField.Flags.Administrator)) {
