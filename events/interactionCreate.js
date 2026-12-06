@@ -271,6 +271,9 @@ module.exports = {
             if (interaction.isModalSubmit() && interaction.customId.startsWith("referral-code:")) {
                 return await require("../commands/referralCode").handleModal(interaction);
             }
+            if (interaction.isButton() && interaction.customId.startsWith("information:page:")) {
+                return await require("../commands/information").handlePage(interaction);
+            }
             if (interaction.isButton() && ["referral:link","referral:code"].includes(interaction.customId)) return await require("../services/referrals").showReferral(interaction);
             if (interaction.customId?.startsWith("award:")) return await require("../commands/add").interact(interaction);
             if (interaction.isButton() && interaction.customId.startsWith("tournament-delete:")) {

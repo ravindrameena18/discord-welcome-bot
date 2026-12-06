@@ -4,6 +4,7 @@ const Tournament = require("../models/Tournament");
 const Ledger = require("../models/WalletTransaction");
 const config = require("../config/config.json");
 const { creditWallet, withWalletTransaction } = require("../services/wallet");
+const { Account } = require("../models/GyroAccount");
 
 async function publishProofs(guild, tournament) {
     const pending = { guildId: guild.id, tournamentId: tournament.id, kind: "tournament_win", status: "paid", proofBatch: { $exists: true }, proofPosted: false };
@@ -50,6 +51,9 @@ async function page(i,t,pageIndex,notice = "") {
     const slice = players.slice(pageIndex*5,pageIndex*5+5);
     if (!slice.length) return i.editReply({content:"No approved players on this page.", components:[]});
     const paid = await Ledger.find({guildId:i.guildId,tournamentId:t.id,kind:"tournament_win",userId:{$in:slice.map(p=>p.userId)}}).lean();
+    const appIds = slice.filter(player=>player.userId.startsWith("gyro_")).map(player=>player.userId);
+    const accounts = appIds.length ? await Account.find({_id:{$in:appIds}}).select("_id handle username displayName").lean() : [];
+    const accountById = new Map(accounts.map(account=>[account._id,account]));
     const button = (action,label,n) => new ButtonBuilder().setStyle(ButtonStyle.Secondary).setLabel(label).setCustomId(["award",action,t.id,n,i.user.id].join(":"));
     const buttons = [];
     if(pageIndex>0) buttons.push(button("page","Previous",pageIndex-1));
@@ -57,7 +61,11 @@ async function page(i,t,pageIndex,notice = "") {
     if((pageIndex+1)*5<players.length) buttons.push(button("page","Next",pageIndex+1));
     const lines = slice.map(p => {
         const win = paid.find(w=>w.userId===p.userId);
-        return "#" + (p.slotNumber || "—") + " " + (p.gameName || "Player") + " · <@" + p.userId + "> · " + (win ? "Credited ₹"+win.amount : "Unpaid");
+        const account = accountById.get(p.userId);
+        const identity = p.userId.startsWith("gyro_")
+            ? "Gyro · " + (account?.displayName || (account?.handle || account?.username ? "@" + (account.handle || account.username) : "account"))
+            : "<@" + p.userId + ">";
+        return "#" + (p.slotNumber || "—") + " " + (p.gameName || "Player") + " · " + identity + " · " + (win ? "Credited ₹"+win.amount : "Unpaid");
     });
     return i.editReply({content:[notice,"**"+t.name+"** · Page "+(pageIndex+1)+"/"+Math.ceil(players.length/5),...lines].filter(Boolean).join("\n"),components:[new ActionRowBuilder().addComponents(buttons)],allowedMentions:{parse:[]}});
 }

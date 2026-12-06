@@ -53,7 +53,7 @@ function mountAuth(api) {
             if (session?.discordName) {
                 req.gyroUser = { _id: session.userId, username: session.discordName, displayName: session.discordName, provider: "discord", loginIdentifier: "Discord" };
             } else if (session) {
-                const account = await Account.findById(session.userId).select("username handle handleVersion email phone displayName").lean();
+                const account = await Account.findById(session.userId).select("username handle handleVersion phone displayName").lean();
                 if (account) {
                     if (account.handleVersion !== HANDLE_VERSION || !account.handle) {
                         const handle = await buildGyroHandle(account.displayName, account._id);
@@ -68,10 +68,8 @@ function mountAuth(api) {
                             if (current) Object.assign(account, current);
                         }
                     }
-                    const provider = session.authMethod || (account.phone && !account.email ? "mobile" : "email");
-                    const loginIdentifier = provider === "username"
-                        ? "@" + account.handle
-                        : session.authIdentifier || (provider === "mobile" ? account.phone : provider === "email" ? account.email : account.email || account.phone || account.username);
+                    const provider = "mobile";
+                    const loginIdentifier = account.phone || "Mobile number not linked";
                     req.gyroUser = { ...account, provider, loginIdentifier };
                 }
             }
@@ -96,17 +94,13 @@ function mountAuth(api) {
     async function authenticate(req, res) {
         const registering = req.params.action === "register";
         if (!registering && req.params.action !== "login") return res.sendStatus(404);
-        const submittedId = req.body?.identifier ?? req.body?.email;
+        const submittedId = req.body?.identifier;
         const signInId = typeof submittedId === "string" ? submittedId.trim() : "";
-        const email = signInId.toLowerCase();
-        const emailValid = email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
         const phone = signInId.replace(/[\s().-]/g, "");
         const phoneValid = /^\+?[1-9]\d{7,14}$/.test(phone);
-        const handleCandidate = signInId.replace(/^@/, "").toLowerCase();
-        const legacyUsername = !registering && /^[a-z0-9_]{3,32}$/.test(handleCandidate);
         const password = req.body?.password;
-        if ((!emailValid && !phoneValid && !legacyUsername) || typeof password !== "string" || password.length < 10 || password.length > 128) {
-            return res.status(400).json({ error: "Enter a valid email or mobile number and a password of 10–128 characters." });
+        if (signInId.length > 24 || !phoneValid || typeof password !== "string" || password.length < 10 || password.length > 128) {
+            return res.status(400).json({ error: "Enter a valid mobile number and a password of 10–128 characters." });
         }
 
         let account;
@@ -122,28 +116,26 @@ function mountAuth(api) {
                 const handle = await buildGyroHandle(displayName, id);
                 try {
                     account = await Account.create({
-                        _id: id, username: handle, handle, handleVersion: HANDLE_VERSION, ...(emailValid ? { email } : { phone }),
+                        _id: id, username: handle, handle, handleVersion: HANDLE_VERSION, phone,
                         displayName, salt, passwordHash
                     });
                 } catch (error) {
                     if (error.code !== 11000) throw error;
-                    const identityTaken = await Account.findOne(emailValid ? { email } : { phone }).select("_id").lean();
-                    if (identityTaken) return res.status(409).json({ error: "An account already uses this email address or mobile number." });
+                    const identityTaken = await Account.findOne({ phone }).select("_id").lean();
+                    if (identityTaken) return res.status(409).json({ error: "An account already uses this mobile number." });
                     if (attempt === 4) throw error;
                 }
             }
         } else {
-            account = await Account.findOne(emailValid
-                ? { email }
-                : phoneValid ? { phone } : { $or: [{ username: handleCandidate }, { handle: handleCandidate }] }).lean();
+            account = await Account.findOne({ phone }).lean();
             const candidate = await hashPassword(password, account?.salt || "gyro-login-placeholder-salt", 64);
             if (!account || !timingSafeEqual(candidate, Buffer.from(account.passwordHash, "hex"))) {
                 return res.status(401).json({ error: "Sign-in details are incorrect." });
             }
         }
 
-        const authMethod = emailValid ? "email" : phoneValid ? "mobile" : "username";
-        const authIdentifier = authMethod === "email" ? email : authMethod === "mobile" ? phone : handleCandidate;
+        const authMethod = "mobile";
+        const authIdentifier = phone;
         await startSession(req, res, account._id, undefined, authMethod, authIdentifier);
         res.json({ username: account.handle || account.username, displayName: account.displayName, provider: authMethod });
     }

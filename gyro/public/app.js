@@ -148,9 +148,10 @@ function authDialog(registering = false, afterSignIn) {
     const content = element("div", undefined, "stack");
     content.append(form([
         ...(registering ? [field("Name", "displayName", { autocomplete: "name", maxLength: 80 })] : []),
-        field(registering ? "Email address or mobile number" : "Email, mobile number or Gyro username", "identifier", {
-            type: "text", inputMode: "text", autocomplete: "username", maxLength: 254,
-            ...(registering ? { hint: "Use one login ID. Mobile numbers are not verified by SMS." } : {})
+        field("Mobile number", "identifier", {
+            type: "tel", inputMode: "tel", autocomplete: "tel", maxLength: 24,
+            placeholder: "+91 9876543210",
+            ...(registering ? { hint: "Mobile numbers are not verified by SMS." } : {})
         }),
         field("Password", "password", { type: "password", minLength: 10, maxLength: 128, autocomplete: registering ? "new-password" : "current-password" }),
         ...(registering ? [field("Confirm password", "confirmPassword", { type: "password", minLength: 10, maxLength: 128, autocomplete: "new-password" })] : [])
@@ -171,7 +172,7 @@ function authDialog(registering = false, afterSignIn) {
             });
         }
         content.prepend(discord);
-        content.prepend(element("p", "Discord members use their existing server wallet and tournament entries. Email accounts have their own wallet."));
+        content.prepend(element("p", "Discord members use their existing server wallet and tournament entries. Gyro accounts have their own wallet."));
     }
     showDialog(label, content);
 }
