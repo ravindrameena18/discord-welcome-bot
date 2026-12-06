@@ -43,7 +43,7 @@ h1, h2, h3, p { margin: 0 0 .75rem; overflow-wrap: anywhere; }
 .profile-panel { position: absolute; z-index: 2; top: calc(100% + .5rem); left: 0; width: min(19rem, calc(100vw - 2rem)); }
 .profile-panel h2 { font-size: 1rem; }
 .profile-fields { display: grid; gap: .65rem; margin: 0 0 1rem; }
-.profile-fields > div { display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: .65rem; }
+.profile-fields > div { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); gap: .65rem; }
 .profile-fields dt { color: var(--muted); }
 .profile-fields dd { margin: 0; overflow-wrap: anywhere; }
 .profile-actions { gap: .5rem; }

@@ -3,6 +3,7 @@ const mongoose = require("mongoose");
 const accountSchema = new mongoose.Schema({
     _id: String,
     username: { type: String, required: true, unique: true },
+    handle: String,
     email: String,
     phone: String,
     displayName: String,
@@ -16,6 +17,10 @@ accountSchema.index({ email: 1 }, {
 accountSchema.index({ phone: 1 }, {
     unique: true,
     partialFilterExpression: { phone: { $type: "string" } }
+});
+accountSchema.index({ handle: 1 }, {
+    unique: true,
+    partialFilterExpression: { handle: { $type: "string" } }
 });
 
 const sessionSchema = new mongoose.Schema({

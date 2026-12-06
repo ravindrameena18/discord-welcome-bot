@@ -1,6 +1,7 @@
 const { createHash, randomBytes, scrypt, timingSafeEqual } = require("node:crypto");
 const { promisify } = require("node:util");
 const { Account, Session } = require("../models/GyroAccount");
+const { buildGyroHandle } = require("../services/gyroHandle");
 
 const hashPassword = promisify(scrypt);
 const sessionAge = 7 * 24 * 60 * 60 * 1000;
@@ -52,10 +53,19 @@ function mountAuth(api) {
             if (session?.discordName) {
                 req.gyroUser = { _id: session.userId, username: session.discordName, displayName: session.discordName, provider: "discord", loginIdentifier: "Discord" };
             } else if (session) {
-                const account = await Account.findById(session.userId).select("username email phone displayName").lean();
+                const account = await Account.findById(session.userId).select("username handle email phone displayName").lean();
                 if (account) {
+                    if (!account.handle) {
+                        account.handle = buildGyroHandle(account.displayName, account._id);
+                        await Account.updateOne({
+                            _id: account._id,
+                            $or: [{ handle: { $exists: false } }, { handle: null }]
+                        }, { $set: { handle: account.handle } });
+                    }
                     const provider = session.authMethod || (account.phone && !account.email ? "mobile" : "email");
-                    const loginIdentifier = session.authIdentifier || (provider === "mobile" ? account.phone : provider === "email" ? account.email : account.email || account.phone || account.username);
+                    const loginIdentifier = provider === "username"
+                        ? "@" + account.handle
+                        : session.authIdentifier || (provider === "mobile" ? account.phone : provider === "email" ? account.email : account.email || account.phone || account.username);
                     req.gyroUser = { ...account, provider, loginIdentifier };
                 }
             }
@@ -86,7 +96,8 @@ function mountAuth(api) {
         const emailValid = email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
         const phone = signInId.replace(/[\s().-]/g, "");
         const phoneValid = /^\+?[1-9]\d{7,14}$/.test(phone);
-        const legacyUsername = !registering && /^[a-z0-9_]{3,24}$/.test(signInId);
+        const handleCandidate = signInId.replace(/^@/, "").toLowerCase();
+        const legacyUsername = !registering && /^[a-z0-9_]{3,32}$/.test(handleCandidate);
         const password = req.body?.password;
         if ((!emailValid && !phoneValid && !legacyUsername) || typeof password !== "string" || password.length < 10 || password.length > 128) {
             return res.status(400).json({ error: "Enter a valid email or mobile number and a password of 10–128 characters." });
@@ -103,7 +114,7 @@ function mountAuth(api) {
             try {
                 const id = "gyro_" + randomBytes(9).toString("hex");
                 account = await Account.create({
-                    _id: id, username: id, ...(emailValid ? { email } : { phone }),
+                    _id: id, username: id, handle: buildGyroHandle(displayName, id), ...(emailValid ? { email } : { phone }),
                     displayName, salt, passwordHash
                 });
             } catch (error) {
@@ -113,7 +124,7 @@ function mountAuth(api) {
         } else {
             account = await Account.findOne(emailValid
                 ? { email }
-                : phoneValid ? { phone } : { username: signInId }).lean();
+                : phoneValid ? { phone } : { $or: [{ username: handleCandidate }, { handle: handleCandidate }] }).lean();
             const candidate = await hashPassword(password, account?.salt || "gyro-login-placeholder-salt", 64);
             if (!account || !timingSafeEqual(candidate, Buffer.from(account.passwordHash, "hex"))) {
                 return res.status(401).json({ error: "Sign-in details are incorrect." });
@@ -121,9 +132,9 @@ function mountAuth(api) {
         }
 
         const authMethod = emailValid ? "email" : phoneValid ? "mobile" : "username";
-        const authIdentifier = authMethod === "email" ? email : authMethod === "mobile" ? phone : signInId;
+        const authIdentifier = authMethod === "email" ? email : authMethod === "mobile" ? phone : handleCandidate;
         await startSession(req, res, account._id, undefined, authMethod, authIdentifier);
-        res.json({ username: account.username, displayName: account.displayName, provider: authMethod });
+        res.json({ username: account.handle || account.username, displayName: account.displayName, provider: authMethod });
     }
     api.post("/auth/:action", limitAuth, limitPasswordWork);
 

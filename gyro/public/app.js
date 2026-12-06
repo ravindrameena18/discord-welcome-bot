@@ -417,11 +417,9 @@ function renderDashboard(next) {
     const profile = next.profile || {};
     select("profile-trigger-name").textContent = profile.displayName || "GYRO";
     select("profile-display-name").textContent = profile.displayName || "—";
-    select("profile-username").textContent = profile.username || next.username || "—";
-    const identityLabel = profile.provider === "discord" ? "Discord" : profile.provider === "mobile" ? "Mobile number" : profile.provider === "username" ? "Gyro username" : "Email address";
-    select("profile-identity").textContent = profile.provider === "discord"
-        ? "Discord · " + (profile.loginIdentifier || profile.username || "")
-        : identityLabel + " · " + (profile.loginIdentifier || "");
+    const handle = profile.username || next.username;
+    select("profile-username").textContent = handle ? "@" + handle : "—";
+    select("profile-identity").textContent = profile.loginIdentifier || (profile.provider === "discord" ? "Discord" : "");
     select("edit-profile-name").hidden = profile.provider === "discord";
     select("balance").textContent = next.username ? money.format(next.balance) : "—";
     select("wallet-shortcut").hidden = !next.username;

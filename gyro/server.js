@@ -111,10 +111,10 @@ function mountGyro(app, client) {
         const tournaments = new Map(recentTournaments.map(match => [match._id, match]));
         for (const match of openTournaments) tournaments.set(match._id, match);
         res.json({
-            username: user?.username || null, provider: user?.provider || null, discordSignIn,
+            username: user ? (user.handle || user.username) : null, provider: user?.provider || null, discordSignIn,
             profile: user ? {
                 displayName: user.displayName || user.username,
-                username: user.username,
+                username: user.handle || user.username,
                 provider: user.provider,
                 loginIdentifier: user.loginIdentifier || "Discord"
             } : null,
@@ -134,9 +134,9 @@ function mountGyro(app, client) {
             req.gyroUser._id,
             { $set: { displayName } },
             { new: true, runValidators: true }
-        ).select("username displayName").lean();
+        ).select("username handle displayName").lean();
         if (!account) return res.status(401).json({ error: "Sign in again to update your profile." });
-        res.json({ profile: { username: account.username, displayName: account.displayName } });
+        res.json({ profile: { username: account.handle || account.username, displayName: account.displayName } });
     });
 
     api.get("/payment-qr", requireAccount, (req, res) => {
