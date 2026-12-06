@@ -77,10 +77,10 @@ module.exports = {
         }
         return interaction.reply({
             ...privateReply,
-            content: "Select the Discord player whose referral code you want to change.",
+            content: "Type the Discord member's name in the box to filter the server list, then choose the match whose referral code you want to change.",
             components: [new ActionRowBuilder().addComponents(new UserSelectMenuBuilder()
                 .setCustomId("referral-code:discord-user")
-                .setPlaceholder("Select a Discord user")
+                .setPlaceholder("Type a member name to search")
                 .setMinValues(1)
                 .setMaxValues(1))]
         });
