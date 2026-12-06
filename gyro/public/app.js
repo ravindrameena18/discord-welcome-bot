@@ -713,11 +713,13 @@ select("leaderboard").addEventListener("click", () => {
                 return;
             }
             for (const player of data.players) {
-                const row = element("article", undefined, "leaderboard-row" + (player.rank <= 3 ? " leaderboard-top" : ""));
-                const rank = element("span", String(player.rank).padStart(2, "0"), "leaderboard-rank");
+                const podium = { 1: "first", 2: "second", 3: "third" }[player.rank];
+                const row = element("article", undefined, "leaderboard-row" + (podium ? " leaderboard-top leaderboard-" + podium : ""));
+                const rank = element("span", "#" + String(player.rank).padStart(2, "0"), "leaderboard-rank");
                 rank.setAttribute("aria-label", "Rank " + player.rank);
                 const identity = element("div", undefined, "leaderboard-identity");
                 identity.append(element("strong", player.name));
+                if (player.rank === 1) identity.append(element("span", period.toUpperCase() + " CHAMPION", "leaderboard-champion"));
                 if (player.username) identity.append(element("span", player.username));
                 const winnings = element("strong", money.format(player.total), "leaderboard-winnings");
                 winnings.setAttribute("aria-label", money.format(player.total) + " prize winnings");
