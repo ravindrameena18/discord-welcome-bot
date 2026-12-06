@@ -25,7 +25,7 @@ async function ensureWallet(session, guildId, userId) {
         { $setOnInsert: { guildId, userId, balance: 0, lockedBalance: 0, bonusBalance: 0 } },
         { upsert: true, session }
     );
-    await Wallet.updateOne(
+    await Wallet.collection.updateOne(
         { _id: walletId(guildId, userId), lockedBalance: { $exists: false } },
         [{ $set: { lockedBalance: { $ifNull: ["$balance", 0] }, balance: 0 } }],
         { session }
@@ -38,7 +38,7 @@ async function ensureWallet(session, guildId, userId) {
 }
 
 async function migrateLegacyWalletBalances() {
-    const result = await Wallet.updateMany(
+    const result = await Wallet.collection.updateMany(
         { lockedBalance: { $exists: false } },
         [{ $set: { lockedBalance: { $ifNull: ["$balance", 0] }, balance: 0 } }]
     );
