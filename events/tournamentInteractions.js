@@ -353,6 +353,7 @@ async function submitTournamentJoin(client, tournament, userId, gameName, gameUi
                     kind: "tournament_entry",
                     amount: tournament.entryFee,
                     cashAmount: debit.cashAmount,
+                    lockedDepositAmount: debit.lockedDepositAmount,
                     bonusAmount: debit.bonusAmount,
                     status: "pending",
                     tournamentName: tournament.name,
@@ -364,11 +365,13 @@ async function submitTournamentJoin(client, tournament, userId, gameName, gameUi
         });
     } catch (error) {
         if (error.code === "INSUFFICIENT_WALLET_BALANCE") {
+            await withWalletTransaction(session => ensureWallet(session, guildId, userId));
             const wallet = await Wallet.findOne({ guildId, userId });
             return reply(
                 "Insufficient wallet balance. This tournament costs ₹" + tournament.entryFee +
-                ". Withdrawable balance is ₹" + (wallet?.balance || 0) +
-                " and locked referral bonus is ₹" + (wallet?.bonusBalance || 0) + ". Add funds or earn a referral bonus before joining."
+                ". Withdrawable winnings: ₹" + (wallet?.balance || 0) +
+                "; locked deposits: ₹" + (wallet?.lockedBalance || 0) +
+                "; locked referral bonus: ₹" + (wallet?.bonusBalance || 0) + ". Add funds or earn a referral bonus before joining."
             );
         }
         throw error;

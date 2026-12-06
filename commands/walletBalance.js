@@ -6,6 +6,7 @@ const {
 } = require("discord.js");
 const config = require("../config/config.json");
 const Wallet = require("../models/Wallet");
+const { withWalletTransaction, ensureWallet } = require("../services/wallet");
 const { Account } = require("../models/GyroAccount");
 
 function canViewPlayerBalance(interaction) {
@@ -87,8 +88,10 @@ module.exports = {
             label = `Gyro · ${account.displayName || account.handle || account.username} (@${account.handle || account.username})`;
         }
 
-        const wallet = await Wallet.findOne({ guildId: interaction.guildId, userId }).select("balance bonusBalance").lean();
+        await withWalletTransaction(session => ensureWallet(session, interaction.guildId, userId));
+        const wallet = await Wallet.findOne({ guildId: interaction.guildId, userId }).select("balance lockedBalance bonusBalance").lean();
         const balance = Number(wallet?.balance || 0);
+        const lockedBalance = Number(wallet?.lockedBalance || 0);
         const bonusBalance = Number(wallet?.bonusBalance || 0);
         const formattedBalance = "₹" + balance.toLocaleString("en-IN");
 
@@ -98,10 +101,11 @@ module.exports = {
                 .setTitle("💰 Player wallet balance")
                 .addFields(
                     { name: "Player", value: label, inline: false },
-                    { name: "Withdrawable balance", value: formattedBalance, inline: true },
+                    { name: "Withdrawable winnings", value: formattedBalance, inline: true },
+                    { name: "Locked deposits", value: "₹" + lockedBalance.toLocaleString("en-IN"), inline: true },
                     { name: "Locked referral bonus", value: "₹" + bonusBalance.toLocaleString("en-IN"), inline: true }
                 )
-                .setFooter({ text: "Referral bonus is usable for tournament entries; winnings are withdrawable. Pending deposits are excluded." })],
+                .setFooter({ text: "Use locked deposits and referral bonuses for tournament entry. Match winnings are withdrawable; pending deposits are excluded." })],
             flags: MessageFlags.Ephemeral,
             allowedMentions: { parse: [] }
         });

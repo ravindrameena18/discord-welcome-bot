@@ -108,7 +108,7 @@ function mountGyro(app, client) {
             Tournament.find({ guildId, status: "open" }).select(fields).sort({ startsAt: -1 }).lean(),
             Tournament.find({ guildId, status: { $ne: "open" }, $or: visibility }).select(fields)
                 .sort({ startsAt: -1 }).limit(100).lean(),
-            user ? Wallet.findOne({ guildId, userId: user._id }).select("balance bonusBalance").lean() : null,
+            user ? Wallet.findOne({ guildId, userId: user._id }).select("balance lockedBalance bonusBalance").lean() : null,
             user ? WalletTransaction.find({ guildId, userId: user._id })
                 .select("kind status amount tournamentName createdAt -_id").sort({ createdAt: -1 }).limit(30).lean() : []
         ]);
@@ -122,8 +122,8 @@ function mountGyro(app, client) {
                 provider: user.provider,
                 loginIdentifier: user.loginIdentifier || "Discord"
             } : null,
-            balance: wallet?.balance || 0, bonusBalance: wallet?.bonusBalance || 0,
-            totalBalance: (wallet?.balance || 0) + (wallet?.bonusBalance || 0), activity,
+            balance: wallet?.balance || 0, lockedBalance: wallet?.lockedBalance || 0, bonusBalance: wallet?.bonusBalance || 0,
+            totalBalance: (wallet?.balance || 0) + (wallet?.lockedBalance || 0) + (wallet?.bonusBalance || 0), activity,
             tournaments: [...tournaments.values()].map(item => tournamentView(item, user?._id)),
             payment: user && (upi || qr) ? { upi, qr: Boolean(qr), minimum: MIN_DEPOSIT, maximum: MAX_AMOUNT } : null
         });

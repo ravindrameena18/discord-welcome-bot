@@ -16,7 +16,7 @@ const { randomUUID } = require("node:crypto");
 const config = require("../config/config.json");
 const Wallet = require("../models/Wallet");
 const WalletTransaction = require("../models/WalletTransaction");
-const { withWalletTransaction, ensureWallet, debitWallet, creditWallet } = require("../services/wallet");
+const { withWalletTransaction, ensureWallet, debitWallet, creditWallet, creditLockedWallet, refundWithdrawalWallet } = require("../services/wallet");
 const { normalizePaymentReference, isDuplicatePaymentReference } = require("../services/paymentReference");
 
 const MIN_DEPOSIT = 10;
@@ -50,7 +50,7 @@ function depositInstructions() {
             "Minimum deposit: **" + amountText(MIN_DEPOSIT) + "**",
             qr ? "Scan the QR code to pay." : "",
             upi ? "UPI ID: `" + upi + "`" : "",
-            qr || upi ? "After paying, submit your screenshot below. Staff will verify the payment and credit your wallet." : "Ask staff for the payment details before making a deposit."
+            qr || upi ? "After paying, submit your screenshot below. Staff will verify it and add the deposit to locked tournament funds. Only match winnings can be withdrawn." : "Ask staff for the payment details before making a deposit."
         ].filter(Boolean).join("\n"));
     if (qr) embed.setImage("attachment://" + QR_FILE_NAME);
     const button = new ButtonBuilder().setCustomId("wallet:deposit:proof")
@@ -163,7 +163,7 @@ function buildWithdrawalModal() {
         .addLabelComponents(
             new LabelBuilder()
                 .setLabel("Amount in rupees")
-                .setDescription("Whole amount from ₹" + MIN_WITHDRAWAL + " to ₹100,000")
+                .setDescription("Only withdrawable match winnings · ₹" + MIN_WITHDRAWAL + " to ₹100,000")
                 .setTextInputComponent(new TextInputBuilder()
                     .setCustomId("amount")
                     .setStyle(TextInputStyle.Short)
@@ -279,7 +279,7 @@ function buildWalletReviewEmbed(transaction, status = transaction.status, proofU
         .setColor(color)
         .setTitle(title)
         .setDescription(transaction.kind === "deposit"
-            ? "Check the payment screenshot against the payment received. Approve only after confirming the money arrived."
+            ? "Check the payment screenshot against the payment received. Approve only after confirming the money arrived. Approved deposits stay locked until used for a tournament entry; only winnings are withdrawable."
             : transaction.kind === "withdrawal"
                 ? "Send the payout to the UPI ID below, then mark it paid. Rejecting returns the held amount to the player's wallet."
                 : "Tournament entry amount reserved from the player's wallet.")
@@ -475,6 +475,7 @@ async function submitWalletWithdrawal(client, guildId, userId, { amount, account
             amount,
             payerName: accountName,
             upiId,
+            balancePool: "withdrawable",
             status: "pending"
         }], { session });
         return { ok: true };
@@ -495,7 +496,8 @@ async function submitWalletWithdrawal(client, guildId, userId, { amount, account
                 { session }
             );
             if (rejected.modifiedCount === 1) {
-                await creditWallet(session, guildId, userId, amount);
+                const pending = await WalletTransaction.findById(transactionId).session(session);
+                await refundWithdrawalWallet(session, guildId, userId, amount, pending?.balancePool);
             }
         });
         console.error("WALLET WITHDRAWAL REVIEW POST FAILED:", error.message || error);
@@ -549,10 +551,10 @@ async function handleWalletReview(interaction, parts) {
         if (changed.modifiedCount !== 1) return null;
 
         if (expectedKind === "deposit" && nextStatus === "approved") {
-            await creditWallet(session, pending.guildId, pending.userId, pending.amount);
+            await creditLockedWallet(session, pending.guildId, pending.userId, pending.amount);
             await require("../services/referrals").settleReferral(session,pending);
         } else if (expectedKind === "withdrawal" && nextStatus === "rejected") {
-            await creditWallet(session, pending.guildId, pending.userId, pending.amount);
+            await refundWithdrawalWallet(session, pending.guildId, pending.userId, pending.amount, pending.balancePool);
         }
 
         return WalletTransaction.findById(transactionId).session(session);
@@ -593,7 +595,7 @@ async function handleWalletReview(interaction, parts) {
             : nextStatus === "paid" ? "✅ Withdrawal paid" : "↩️ Withdrawal not approved";
         const description = isDeposit
             ? isApproved
-                ? "Your payment was verified and the amount has been added to your wallet."
+                ? "Your payment was verified. The deposit is locked for tournament entry; only winnings from a played match can be withdrawn."
                 : "Staff could not verify this payment. Contact staff if you think this was a mistake."
             : nextStatus === "paid"
                 ? "Staff marked your withdrawal as paid."
@@ -661,9 +663,10 @@ async function handleWalletInteraction(interaction) {
                 return true;
             }
 
+            await withWalletTransaction(session => ensureWallet(session, interaction.guildId, interaction.user.id));
             const wallet = await Wallet.findOne({ guildId: interaction.guildId, userId: interaction.user.id });
             await interaction.reply({
-                content: "Withdrawable balance: " + amountText(wallet?.balance || 0) + ". Locked referral bonus: " + amountText(wallet?.bonusBalance || 0) + " (usable for tournament entry). Pending deposits are not included.",
+                content: "Withdrawable winnings: " + amountText(wallet?.balance || 0) + ". Locked deposits: " + amountText(wallet?.lockedBalance || 0) + ". Locked referral bonus: " + amountText(wallet?.bonusBalance || 0) + ". Use locked funds for tournament entry; match winnings are withdrawable.",
                 flags: MessageFlags.Ephemeral
             });
             return true;

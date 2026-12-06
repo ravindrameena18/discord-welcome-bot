@@ -2,18 +2,20 @@ const { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags } = require("
 const Ledger=require("../models/WalletTransaction");
 const Wallet = require("../models/Wallet");
 const Tournament=require("../models/Tournament");
+const { withWalletTransaction, ensureWallet } = require("./wallet");
 module.exports=async function history(i) {
     const page=Number(i.customId.split(":")[2] || 0);
     if(i.customId==="wallet:history") await i.deferReply({flags:MessageFlags.Ephemeral});
     else await i.deferUpdate();
     const filter={guildId:i.guildId,userId:i.user.id};
+    await withWalletTransaction(session => ensureWallet(session, i.guildId, i.user.id));
     const [rows,totals,wallet]=await Promise.all([
         Ledger.find(filter).sort({createdAt:-1,_id:-1}).skip(page*8).limit(9).lean(),
         Ledger.aggregate([
             { $match: filter },
             { $group: { _id: { kind: "$kind", status: "$status" }, sum: { $sum: "$amount" } } }
         ]),
-        Wallet.findOne(filter).select("balance bonusBalance").lean()
+        Wallet.findOne(filter).select("balance lockedBalance bonusBalance").lean()
     ]);
     const sum = (kind, status) => totals.find(t => t._id.kind === kind && t._id.status === status)?.sum ?? 0;
     const games=await Tournament.find({_id:{$in:rows.filter(r=>r.tournamentId&&!r.tournamentName).map(r=>r.tournamentId)},guildId:i.guildId}).select("name").lean();
@@ -31,7 +33,7 @@ module.exports=async function history(i) {
         `Deposited ₹${sum("deposit", "approved")} · Withdrawn ₹${sum("withdrawal", "paid")} · Won ₹${sum("tournament_win", "paid")}`,
         `Match fees paid ₹${sum("tournament_entry", "approved")} · Match fees on hold ₹${sum("tournament_entry", "pending")}`,
         ...(lines.length ? lines : ["No activity yet."]),
-        `**Withdrawable balance: ₹${wallet?.balance ?? 0}** · Locked referral bonus: ₹${wallet?.bonusBalance ?? 0}`
+        `**Withdrawable winnings: ₹${wallet?.balance ?? 0}** · Locked deposits: ₹${wallet?.lockedBalance ?? 0} · Locked referral bonus: ₹${wallet?.bonusBalance ?? 0}`
     ];
     return i.editReply({content:summary.join("\n"),components:buttons.length?[new ActionRowBuilder().addComponents(buttons)]:[],allowedMentions:{parse:[]}});
 };

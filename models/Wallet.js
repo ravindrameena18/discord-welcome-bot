@@ -5,6 +5,7 @@ const walletSchema = new mongoose.Schema({
     guildId: { type: String, required: true },
     userId: { type: String, required: true },
     balance: { type: Number, min: 0, default: 0, required: true },
+    lockedBalance: { type: Number, min: 0, default: 0, required: true },
     bonusBalance: { type: Number, min: 0, default: 0, required: true }
 }, { timestamps: true });
 

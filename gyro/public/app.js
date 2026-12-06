@@ -298,7 +298,7 @@ async function depositDialog() {
     const instructions = element("div", undefined, "deposit-instructions");
     instructions.append(element("strong", "Pay with UPI"));
     if (payment.upi) instructions.append(element("p", payment.upi, "deposit-upi"));
-    instructions.append(element("p", "Send your receipt after paying. Staff will verify it before crediting your wallet."));
+    instructions.append(element("p", "Send your receipt after paying. Staff will verify it and add your deposit to locked tournament funds. Only match winnings can be withdrawn."));
     method.append(instructions);
     if (payment.qr) {
         const qr = element("img", undefined, "payment-qr");
@@ -339,7 +339,7 @@ function joinable(match) {
 function withdrawalDialog() {
     if (!dashboard?.username) return authDialog(false, withdrawalDialog);
     const content = element("div", undefined, "stack");
-    content.append(element("p", "Staff will review your request and send the payout to your UPI ID. The amount is held while they review it."));
+    content.append(element("p", "Only match winnings are withdrawable. Deposits and referral bonuses stay locked until used for tournament entry. Staff will review your request and send the payout to your UPI ID."));
     content.append(form([
         field("Amount in rupees (minimum ₹40)", "amount", { type: "number", min: 40, max: 100000, step: 1 }),
         field("UPI account holder name", "accountName", { maxLength: 80, autocomplete: "name" }),
@@ -447,7 +447,8 @@ function renderDashboard(next) {
     select("profile-identity").textContent = profile.loginIdentifier || (profile.provider === "discord" ? "Discord" : "");
     select("edit-profile-name").hidden = profile.provider === "discord";
     select("balance").textContent = next.username ? money.format(next.balance) : "—";
-    select("bonus-balance").textContent = next.username ? `Locked referral bonus: ${money.format(next.bonusBalance || 0)} · Use it to join tournaments; winnings are withdrawable.` : "";
+    select("locked-balance").textContent = next.username ? `Locked deposits: ${money.format(next.lockedBalance || 0)} · Enter a tournament with these funds; match winnings are withdrawable.` : "";
+    select("bonus-balance").textContent = next.username ? `Locked referral bonus: ${money.format(next.bonusBalance || 0)} · Use it to join tournaments; match winnings are withdrawable.` : "";
     select("wallet-shortcut").hidden = !next.username;
     select("wallet-shortcut").textContent = "Wallet · " + money.format(next.totalBalance ?? next.balance);
     renderModes(next.tournaments);
