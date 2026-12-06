@@ -39,6 +39,7 @@ let dashboardSnapshot;
 let lastDashboardRefreshAt = 0;
 let lastPayoutRefreshAt = 0;
 let selectedMode = "";
+let tournamentFilter = "all";
 const sectionLinks = [...document.querySelectorAll(".app-nav a"), select("wallet-shortcut")];
 
 function showSection() {
@@ -474,7 +475,7 @@ function renderModes(tournaments) {
 }
 
 function renderTournaments(tournaments) {
-    const filter = select("tournament-filter").value;
+    const filter = tournamentFilter;
     const visible = tournaments.filter(match => {
         if (match.status !== "open") return false;
         if (selectedMode && match.mode !== selectedMode) return false;
@@ -536,8 +537,64 @@ select("refresh").addEventListener("click", () => {
     }
 });
 select("account").addEventListener("click", () => authDialog());
-select("tournament-filter").addEventListener("change", () => {
+const tournamentFilterPicker = select("tournament-filter");
+const tournamentFilterTrigger = select("tournament-filter-trigger");
+const tournamentFilterMenu = select("tournament-filter-menu");
+const tournamentFilterOptions = [...tournamentFilterMenu.querySelectorAll('[role="option"]')];
+
+function closeTournamentFilter({ restoreFocus = false } = {}) {
+    tournamentFilterMenu.hidden = true;
+    tournamentFilterTrigger.setAttribute("aria-expanded", "false");
+    if (restoreFocus) tournamentFilterTrigger.focus();
+}
+
+function openTournamentFilter() {
+    tournamentFilterMenu.hidden = false;
+    tournamentFilterTrigger.setAttribute("aria-expanded", "true");
+    tournamentFilterOptions.find(option => option.dataset.value === tournamentFilter)?.focus();
+}
+
+function chooseTournamentFilter(option) {
+    tournamentFilter = option.dataset.value;
+    select("tournament-filter-value").textContent = option.textContent;
+    for (const item of tournamentFilterOptions) item.setAttribute("aria-selected", String(item === option));
+    closeTournamentFilter({ restoreFocus: true });
     if (dashboard) renderTournaments(dashboard.tournaments);
+}
+
+tournamentFilterTrigger.addEventListener("click", () => {
+    if (tournamentFilterMenu.hidden) openTournamentFilter();
+    else closeTournamentFilter();
+});
+tournamentFilterTrigger.addEventListener("keydown", event => {
+    if (!["ArrowDown", "ArrowUp", "Enter", " "].includes(event.key)) return;
+    event.preventDefault();
+    openTournamentFilter();
+});
+tournamentFilterMenu.addEventListener("click", event => {
+    const option = event.target.closest('[role="option"]');
+    if (option) chooseTournamentFilter(option);
+});
+tournamentFilterMenu.addEventListener("keydown", event => {
+    const current = tournamentFilterOptions.indexOf(document.activeElement);
+    let next = current;
+    if (event.key === "Escape") {
+        event.preventDefault();
+        closeTournamentFilter({ restoreFocus: true });
+    } else if (event.key === "ArrowDown") next = (current + 1) % tournamentFilterOptions.length;
+    else if (event.key === "ArrowUp") next = (current - 1 + tournamentFilterOptions.length) % tournamentFilterOptions.length;
+    else if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = tournamentFilterOptions.length - 1;
+    else if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        if (current >= 0) chooseTournamentFilter(tournamentFilterOptions[current]);
+        return;
+    } else return;
+    event.preventDefault();
+    tournamentFilterOptions[next]?.focus();
+});
+document.addEventListener("click", event => {
+    if (!tournamentFilterMenu.hidden && !tournamentFilterPicker.contains(event.target)) closeTournamentFilter();
 });
 const profile = select("profile");
 window.addEventListener("scroll", () => {
