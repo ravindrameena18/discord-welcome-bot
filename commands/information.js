@@ -6,7 +6,6 @@ const {
     PermissionsBitField,
     SlashCommandBuilder
 } = require("discord.js");
-const { createHash } = require("node:crypto");
 const config = require("../config/config.json");
 const Tournament = require("../models/Tournament");
 const { Account } = require("../models/GyroAccount");
@@ -23,17 +22,17 @@ function inline(value) {
     return "`" + String(value || "—").replaceAll("`", "ˋ").replaceAll("\n", " ") + "`";
 }
 
-async function findTournament(guildId, identifier) {
-    const roomLookup = createHash("sha256").update(identifier).digest("hex");
-    return Tournament.find({
-        guildId,
-        $or: [{ _id: identifier }, { roomLookup }, { "roomCredentials.roomId": identifier }]
-    }).limit(2).lean();
+function maskedMobile(value) {
+    const digits = String(value || "").replace(/\D/g, "");
+    const local = digits.startsWith("91") && digits.length === 12 ? digits.slice(2) : digits;
+    return /^[1-9]\d{9}$/.test(local)
+        ? `+91 ${local.slice(0, 4)}****${local.slice(-2)}`
+        : "No mobile number recorded";
 }
 
 async function responseFor(interaction, tournamentId, pageIndex) {
     const tournament = await Tournament.findOne({ _id: tournamentId, guildId: interaction.guildId }).lean();
-    if (!tournament) return { content: "Tournament not found. Run `/information` again with its tournament ID or room ID.", components: [] };
+    if (!tournament) return { content: "Tournament not found. Run `/information` again with its tournament ID.", components: [] };
 
     const players = tournament.participants
         .filter(player => player.status === "approved" || player.status === "pending")
@@ -53,7 +52,7 @@ async function responseFor(interaction, tournamentId, pageIndex) {
     const phonesById = new Map(accounts.map(account => [account._id, account.phone]));
     const lines = pagePlayers.map(player => {
         const identity = player.userId.startsWith("gyro_")
-            ? `Contact number: ${phonesById.get(player.userId) || "No mobile number recorded"}`
+            ? `Contact number: ${maskedMobile(phonesById.get(player.userId))}`
             : `Discord ID: ${inline(player.userId)}`;
         return [
             `**#${player.slotNumber || "—"} · ${inline(player.gameName || "Player")} · ${player.status}**`,
@@ -89,24 +88,22 @@ module.exports = {
         .setDescription("Privately list tournament players and contact IDs")
         .setDefaultMemberPermissions(PermissionsBitField.Flags.Administrator)
         .addStringOption(option => option
-            .setName("tournament-or-room-id")
-            .setDescription("Tournament ID or custom room ID")
+            .setName("tournament-id")
+            .setDescription("Enter the tournament ID")
             .setRequired(true)
-            .setMaxLength(100)),
+            .setMinLength(36)
+            .setMaxLength(36)),
 
     async execute(interaction) {
         if (!authorized(interaction)) {
             return interaction.reply({ content: "Use `/information` in the admin commands channel as an Administrator.", flags: MessageFlags.Ephemeral });
         }
         await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-        const identifier = interaction.options.getString("tournament-or-room-id", true).trim();
-        const matches = await findTournament(interaction.guildId, identifier);
-        if (matches.length !== 1) {
-            return interaction.editReply(matches.length
-                ? "This room ID was reused. Use the tournament ID to find the correct roster."
-                : "Tournament not found. Enter its tournament ID or custom room ID.");
+        const identifier = interaction.options.getString("tournament-id", true).trim();
+        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(identifier)) {
+            return interaction.editReply("Enter the 36-character tournament ID.");
         }
-        return interaction.editReply(await responseFor(interaction, matches[0]._id, 0));
+        return interaction.editReply(await responseFor(interaction, identifier, 0));
     },
 
     async handlePage(interaction) {

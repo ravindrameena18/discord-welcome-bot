@@ -108,9 +108,15 @@ function showDialog(title, content, variant = "") {
 function field(label, name, options = {}) {
     const wrapper = element("label", label);
     const input = element("input");
-    const { hint, ...inputOptions } = options;
+    const { hint, prefix, ...inputOptions } = options;
     Object.assign(input, { name, required: true, ...inputOptions });
-    wrapper.append(input);
+    if (prefix) {
+        const control = element("div", undefined, "phone-control");
+        control.append(element("span", prefix, "phone-country-code"), input);
+        wrapper.append(control);
+    } else {
+        wrapper.append(input);
+    }
     if (hint) {
         const hintId = "field-hint-" + name;
         input.setAttribute("aria-describedby", hintId);
@@ -149,15 +155,20 @@ function authDialog(registering = false, afterSignIn) {
     content.append(form([
         ...(registering ? [field("Name", "displayName", { autocomplete: "name", maxLength: 80 })] : []),
         field("Mobile number", "identifier", {
-            type: "tel", inputMode: "tel", autocomplete: "tel", maxLength: 24,
-            placeholder: "+91 9876543210",
-            ...(registering ? { hint: "Mobile numbers are not verified by SMS." } : {})
+            type: "tel", inputMode: "numeric", autocomplete: "tel-national", maxLength: 10, minLength: 10,
+            pattern: "[0-9]{10}", placeholder: "10-digit number", prefix: "+91",
+            ariaLabel: "10-digit mobile number without country code",
+            hint: "Enter 10 digits. +91 is added automatically. SMS verification is not available."
         }),
         field("Password", "password", { type: "password", minLength: 10, maxLength: 128, autocomplete: registering ? "new-password" : "current-password" }),
         ...(registering ? [field("Confirm password", "confirmPassword", { type: "password", minLength: 10, maxLength: 128, autocomplete: "new-password" })] : [])
     ], label, async data => {
         if (registering && data.get("password") !== data.get("confirmPassword")) throw new Error("Passwords do not match.");
-        await api("/auth/" + (registering ? "register" : "login"), { method: "POST", body: Object.fromEntries(data) });
+        const details = Object.fromEntries(data);
+        const mobile = String(details.identifier || "").replace(/\D/g, "");
+        if (!/^[1-9]\d{9}$/.test(mobile)) throw new Error("Enter exactly 10 digits after +91.");
+        details.identifier = "+91" + mobile;
+        await api("/auth/" + (registering ? "register" : "login"), { method: "POST", body: details });
         dialog.close();
         await refreshDashboard();
         if (dashboard?.username) afterSignIn?.();

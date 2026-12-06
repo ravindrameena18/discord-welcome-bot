@@ -96,11 +96,17 @@ function mountAuth(api) {
         if (!registering && req.params.action !== "login") return res.sendStatus(404);
         const submittedId = req.body?.identifier;
         const signInId = typeof submittedId === "string" ? submittedId.trim() : "";
-        const phone = signInId.replace(/[\s().-]/g, "");
-        const phoneValid = /^\+?[1-9]\d{7,14}$/.test(phone);
+        const compactPhone = signInId.replace(/[\s().-]/g, "");
+        const phoneDigits = compactPhone.replace(/^\+/, "");
+        const localPhone = phoneDigits.startsWith("91") && phoneDigits.length === 12
+            ? phoneDigits.slice(2)
+            : phoneDigits;
+        const phoneValid = /^[1-9]\d{9}$/.test(localPhone) && /^\+?\d{10,12}$/.test(compactPhone);
+        const phone = "+91" + localPhone;
+        const phoneAliases = [phone, localPhone, "91" + localPhone];
         const password = req.body?.password;
         if (signInId.length > 24 || !phoneValid || typeof password !== "string" || password.length < 10 || password.length > 128) {
-            return res.status(400).json({ error: "Enter a valid mobile number and a password of 10–128 characters." });
+            return res.status(400).json({ error: "Enter a valid 10-digit Indian mobile number and a password of 10–128 characters." });
         }
 
         let account;
@@ -121,13 +127,13 @@ function mountAuth(api) {
                     });
                 } catch (error) {
                     if (error.code !== 11000) throw error;
-                    const identityTaken = await Account.findOne({ phone }).select("_id").lean();
+                    const identityTaken = await Account.findOne({ phone: { $in: phoneAliases } }).select("_id").lean();
                     if (identityTaken) return res.status(409).json({ error: "An account already uses this mobile number." });
                     if (attempt === 4) throw error;
                 }
             }
         } else {
-            account = await Account.findOne({ phone }).lean();
+            account = await Account.findOne({ phone: { $in: phoneAliases } }).lean();
             const candidate = await hashPassword(password, account?.salt || "gyro-login-placeholder-salt", 64);
             if (!account || !timingSafeEqual(candidate, Buffer.from(account.passwordHash, "hex"))) {
                 return res.status(401).json({ error: "Sign-in details are incorrect." });
