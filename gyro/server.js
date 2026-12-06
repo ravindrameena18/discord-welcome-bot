@@ -5,6 +5,7 @@ const { randomUUID } = require("node:crypto");
 const Tournament = require("../models/Tournament");
 const Wallet = require("../models/Wallet");
 const WalletTransaction = require("../models/WalletTransaction");
+const { Account } = require("../models/GyroAccount");
 const { assignedSlotNumber } = require("../services/tournamentPlayerDetails");
 const { roomCredentialsExpired, ROOM_CREDENTIAL_TTL_MS } = require("../services/roomCredentialExpiry");
 const { submitTournamentJoin } = require("../events/tournamentInteractions");
@@ -111,10 +112,31 @@ function mountGyro(app, client) {
         for (const match of openTournaments) tournaments.set(match._id, match);
         res.json({
             username: user?.username || null, provider: user?.provider || null, discordSignIn,
+            profile: user ? {
+                displayName: user.displayName || user.username,
+                username: user.username,
+                provider: user.provider,
+                loginIdentifier: user.loginIdentifier || "Discord"
+            } : null,
             balance: wallet?.balance || 0, activity,
             tournaments: [...tournaments.values()].map(item => tournamentView(item, user?._id)),
             payment: user && (upi || qr) ? { upi, qr: Boolean(qr), minimum: MIN_DEPOSIT, maximum: MAX_AMOUNT } : null
         });
+    });
+
+    api.patch("/profile", requireAccount, async (req, res) => {
+        if (req.gyroUser.provider === "discord") {
+            return res.status(400).json({ error: "Discord profile names are managed by Discord." });
+        }
+        const displayName = text(req.body?.displayName, 80);
+        if (!displayName) return res.status(400).json({ error: "Enter a name up to 80 characters." });
+        const account = await Account.findByIdAndUpdate(
+            req.gyroUser._id,
+            { $set: { displayName } },
+            { new: true, runValidators: true }
+        ).select("username displayName").lean();
+        if (!account) return res.status(401).json({ error: "Sign in again to update your profile." });
+        res.json({ profile: { username: account.username, displayName: account.displayName } });
     });
 
     api.get("/payment-qr", requireAccount, (req, res) => {

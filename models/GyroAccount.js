@@ -4,6 +4,7 @@ const accountSchema = new mongoose.Schema({
     _id: String,
     username: { type: String, required: true, unique: true },
     email: String,
+    phone: String,
     displayName: String,
     salt: { type: String, required: true },
     passwordHash: { type: String, required: true }
@@ -12,11 +13,17 @@ accountSchema.index({ email: 1 }, {
     unique: true,
     partialFilterExpression: { email: { $type: "string" } }
 });
+accountSchema.index({ phone: 1 }, {
+    unique: true,
+    partialFilterExpression: { phone: { $type: "string" } }
+});
 
 const sessionSchema = new mongoose.Schema({
     _id: String,
     userId: { type: String, required: true },
     discordName: String,
+    authMethod: String,
+    authIdentifier: String,
     expiresAt: { type: Date, required: true, expires: 0 }
 });
 

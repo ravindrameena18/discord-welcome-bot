@@ -7,19 +7,26 @@
     <title>Gyro | Player app</title>
     <link rel="icon" href="/gyro/icon-192.png?v=silver-gr-clear">
     <link rel="apple-touch-icon" href="/gyro/icon-192.png?v=silver-gr-clear">
-    <link rel="stylesheet" href="/gyro/gyro.css?v=referrals">
-    <script src="/gyro/app.js?v=profile-scroll" defer></script>
+    <link rel="stylesheet" href="/gyro/gyro.css?v=20261206-community">
+    <script src="/gyro/app.js?v=20261206-profile-login" defer></script>
 </head>
 <body class="player-page">
     <div class="desktop-title" aria-hidden="true"></div>
     <header class="topbar wrap">
         <a class="brand" id="player-brand" href="/gyro/app.html#tournaments" aria-label="Gyro tournaments"><img src="/gyro/icon-192.png?v=silver-gr-clear" alt=""> GYRO</a>
         <details class="profile" id="profile" hidden>
-            <summary class="brand" aria-label="Gyro profile"><img src="/gyro/icon-192.png?v=silver-gr-clear" alt=""> GYRO</summary>
+            <summary class="brand" aria-label="Open Gyro profile"><img src="/gyro/icon-192.png?v=silver-gr-clear" alt=""><span id="profile-trigger-name">GYRO</span></summary>
             <div class="panel profile-panel">
                 <h2>Profile</h2>
-                <p id="profile-name"></p>
-                <button type="button" class="button secondary" id="sign-out">Sign out</button>
+                <dl class="profile-fields">
+                    <div><dt>Name</dt><dd id="profile-display-name"></dd></div>
+                    <div><dt>Username</dt><dd id="profile-username"></dd></div>
+                    <div><dt>Signed in with</dt><dd id="profile-identity"></dd></div>
+                </dl>
+                <div class="actions profile-actions">
+                    <button type="button" class="button secondary" id="edit-profile-name">Change name</button>
+                    <button type="button" class="button secondary" id="sign-out">Sign out</button>
+                </div>
             </div>
         </details>
         <div class="actions">
@@ -91,6 +98,14 @@
         </div>
     </main>
     </div>
+    <footer class="social-footer wrap" aria-label="Join Gyro communities">
+        <h2>Join the Gyro community</h2>
+        <nav class="social-links" aria-label="Gyro social links">
+            <a class="button secondary" href="https://www.youtube.com/@GYRORISHABH" target="_blank" rel="noopener noreferrer">YouTube channel</a>
+            <a class="button secondary" href="https://discord.openinapp.co/gyro" target="_blank" rel="noopener noreferrer">Discord server</a>
+            <a class="button secondary" href="https://chat.whatsapp.com/KO6ybZYXSlf6n3BWP0zw5C?s=cl&amp;p=a&amp;iam=2" target="_blank" rel="noopener noreferrer">WhatsApp group</a>
+        </nav>
+    </footer>
     <dialog id="action-dialog" aria-labelledby="dialog-title">
         <div class="dialog-header">
             <h2 id="dialog-title"></h2>

@@ -33,10 +33,11 @@ function limitRequests(max, interval, keyFor = req => req.gyroUser?._id || req.i
     };
 }
 
-async function startSession(req, res, userId, discordName) {
+async function startSession(req, res, userId, discordName, authMethod, authIdentifier) {
     const accountSession = randomBytes(32).toString("hex");
     await Session.create({
-        _id: digest(accountSession), userId, discordName, expiresAt: new Date(Date.now() + sessionAge)
+        _id: digest(accountSession), userId, discordName, authMethod, authIdentifier,
+        expiresAt: new Date(Date.now() + sessionAge)
     });
     const previous = sessionId(req);
     if (previous) await Session.deleteOne({ _id: previous });
@@ -49,10 +50,14 @@ function mountAuth(api) {
         if (id) {
             const session = await Session.findOne({ _id: id, expiresAt: { $gt: new Date() } }).lean();
             if (session?.discordName) {
-                req.gyroUser = { _id: session.userId, username: session.discordName, provider: "discord" };
+                req.gyroUser = { _id: session.userId, username: session.discordName, displayName: session.discordName, provider: "discord", loginIdentifier: "Discord" };
             } else if (session) {
-                const account = await Account.findById(session.userId).select("username email displayName").lean();
-                if (account) req.gyroUser = { ...account, username: account.displayName || account.email || account.username, provider: "email" };
+                const account = await Account.findById(session.userId).select("username email phone displayName").lean();
+                if (account) {
+                    const provider = session.authMethod || (account.phone && !account.email ? "mobile" : "email");
+                    const loginIdentifier = session.authIdentifier || (provider === "mobile" ? account.phone : provider === "email" ? account.email : account.email || account.phone || account.username);
+                    req.gyroUser = { ...account, provider, loginIdentifier };
+                }
             }
         }
         next();
@@ -75,12 +80,16 @@ function mountAuth(api) {
     async function authenticate(req, res) {
         const registering = req.params.action === "register";
         if (!registering && req.params.action !== "login") return res.sendStatus(404);
-        const signInId = typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase() : "";
-        const emailValid = signInId.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(signInId);
+        const submittedId = req.body?.identifier ?? req.body?.email;
+        const signInId = typeof submittedId === "string" ? submittedId.trim() : "";
+        const email = signInId.toLowerCase();
+        const emailValid = email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+        const phone = signInId.replace(/[\s().-]/g, "");
+        const phoneValid = /^\+?[1-9]\d{7,14}$/.test(phone);
         const legacyUsername = !registering && /^[a-z0-9_]{3,24}$/.test(signInId);
         const password = req.body?.password;
-        if ((!emailValid && !legacyUsername) || typeof password !== "string" || password.length < 10 || password.length > 128) {
-            return res.status(400).json({ error: "Enter your email address and a password of 10–128 characters." });
+        if ((!emailValid && !phoneValid && !legacyUsername) || typeof password !== "string" || password.length < 10 || password.length > 128) {
+            return res.status(400).json({ error: "Enter a valid email or mobile number and a password of 10–128 characters." });
         }
 
         let account;
@@ -93,21 +102,28 @@ function mountAuth(api) {
             const passwordHash = (await hashPassword(password, salt, 64)).toString("hex");
             try {
                 const id = "gyro_" + randomBytes(9).toString("hex");
-                account = await Account.create({ _id: id, username: id, email: signInId, displayName, salt, passwordHash });
+                account = await Account.create({
+                    _id: id, username: id, ...(emailValid ? { email } : { phone }),
+                    displayName, salt, passwordHash
+                });
             } catch (error) {
-                if (error.code === 11000) return res.status(409).json({ error: "An account already uses this email address." });
+                if (error.code === 11000) return res.status(409).json({ error: "An account already uses this email address or mobile number." });
                 throw error;
             }
         } else {
-            account = await Account.findOne(emailValid ? { email: signInId } : { username: signInId, email: { $exists: false } }).lean();
+            account = await Account.findOne(emailValid
+                ? { email }
+                : phoneValid ? { phone } : { username: signInId }).lean();
             const candidate = await hashPassword(password, account?.salt || "gyro-login-placeholder-salt", 64);
             if (!account || !timingSafeEqual(candidate, Buffer.from(account.passwordHash, "hex"))) {
                 return res.status(401).json({ error: "Sign-in details are incorrect." });
             }
         }
 
-        await startSession(req, res, account._id);
-        res.json({ username: account.displayName || account.email || account.username });
+        const authMethod = emailValid ? "email" : phoneValid ? "mobile" : "username";
+        const authIdentifier = authMethod === "email" ? email : authMethod === "mobile" ? phone : signInId;
+        await startSession(req, res, account._id, undefined, authMethod, authIdentifier);
+        res.json({ username: account.username, displayName: account.displayName, provider: authMethod });
     }
     api.post("/auth/:action", limitAuth, limitPasswordWork);
 

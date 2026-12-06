@@ -103,8 +103,16 @@ function showDialog(title, content, variant = "") {
 function field(label, name, options = {}) {
     const wrapper = element("label", label);
     const input = element("input");
-    Object.assign(input, { name, required: true, ...options });
+    const { hint, ...inputOptions } = options;
+    Object.assign(input, { name, required: true, ...inputOptions });
     wrapper.append(input);
+    if (hint) {
+        const hintId = "field-hint-" + name;
+        input.setAttribute("aria-describedby", hintId);
+        const note = element("span", hint, "field-hint");
+        note.id = hintId;
+        wrapper.append(note);
+    }
     return wrapper;
 }
 
@@ -135,9 +143,9 @@ function authDialog(registering = false, afterSignIn) {
     const content = element("div", undefined, "stack");
     content.append(form([
         ...(registering ? [field("Name", "displayName", { autocomplete: "name", maxLength: 80 })] : []),
-        field(registering ? "Email address" : "Email address or existing Gyro username", "email", {
-            type: registering ? "email" : "text",
-            inputMode: "email", autocomplete: "username", maxLength: 254
+        field(registering ? "Email address or mobile number" : "Email, mobile number or Gyro username", "identifier", {
+            type: "text", inputMode: "text", autocomplete: "username", maxLength: 254,
+            ...(registering ? { hint: "Use one login ID. Mobile numbers are not verified by SMS." } : {})
         }),
         field("Password", "password", { type: "password", minLength: 10, maxLength: 128, autocomplete: registering ? "new-password" : "current-password" }),
         ...(registering ? [field("Confirm password", "confirmPassword", { type: "password", minLength: 10, maxLength: 128, autocomplete: "new-password" })] : [])
@@ -403,10 +411,18 @@ function renderDashboard(next) {
     select("player-brand").hidden = Boolean(next.username);
     if (!next.username) select("profile").open = false;
     const accountName = next.username
-        ? (next.provider === "discord" ? "Discord · " : "Gyro · ") + next.username
+        ? (next.provider === "discord" ? "Discord · " : "Gyro · ") + (next.profile?.displayName || next.username)
         : "";
     select("player-account").textContent = accountName;
-    select("profile-name").textContent = accountName;
+    const profile = next.profile || {};
+    select("profile-trigger-name").textContent = profile.displayName || "GYRO";
+    select("profile-display-name").textContent = profile.displayName || "—";
+    select("profile-username").textContent = profile.username || next.username || "—";
+    const identityLabel = profile.provider === "discord" ? "Discord" : profile.provider === "mobile" ? "Mobile number" : profile.provider === "username" ? "Gyro username" : "Email address";
+    select("profile-identity").textContent = profile.provider === "discord"
+        ? "Discord · " + (profile.loginIdentifier || profile.username || "")
+        : identityLabel + " · " + (profile.loginIdentifier || "");
+    select("edit-profile-name").hidden = profile.provider === "discord";
     select("balance").textContent = next.username ? money.format(next.balance) : "—";
     select("wallet-shortcut").hidden = !next.username;
     select("wallet-shortcut").textContent = "Wallet · " + money.format(next.balance);
@@ -534,6 +550,19 @@ select("sign-out").addEventListener("click", async () => {
     } finally {
         select("sign-out").disabled = false;
     }
+});
+select("edit-profile-name").addEventListener("click", () => {
+    const content = form([
+        field("Name", "displayName", {
+            autocomplete: "name", maxLength: 80, value: dashboard?.profile?.displayName || ""
+        })
+    ], "Save name", async data => {
+        await api("/profile", { method: "PATCH", body: { displayName: data.get("displayName") } });
+        dialog.close();
+        await refreshDashboard();
+        message("feedback", "Profile name updated.");
+    });
+    showDialog("Change profile name", content);
 });
 
 const discordResult = new URLSearchParams(location.search).get("discord");
