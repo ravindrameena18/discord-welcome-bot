@@ -377,11 +377,10 @@ function matchCard(match) {
     const header = element("div", undefined, "match-header");
     header.append(element("h3", match.name), element("span", match.entryType === "paid" ? money.format(match.entryFee) : "Free", "tag"));
     const details = element("dl", undefined, "match-details");
-    const remaining = Math.max(0, match.capacity - match.reserved);
     for (const [label, value] of [
         ["Map & mode", match.map + " · " + match.mode],
         ["Match time", date.format(new Date(match.startsAt)) + " IST"],
-        ["Seats available", remaining + " of " + match.capacity]
+        ["Seats filled", Math.min(match.reserved, match.capacity) + " of " + match.capacity]
     ]) {
         const item = element("div");
         item.append(element("dt", label), element("dd", value));
