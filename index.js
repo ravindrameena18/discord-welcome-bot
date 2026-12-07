@@ -36,6 +36,14 @@ const client = new Client({
 
 client.rest.on("response", (request, response) => {
     console.info("DISCORD REST RESPONSE:", request.method, response.status);
+    if (response.status === 429) {
+        console.warn(
+            "DISCORD REST 429 DETAILS; retry-after:", response.headers.get("retry-after"),
+            "scope:", response.headers.get("x-ratelimit-scope"),
+            "global:", response.headers.get("x-ratelimit-global"),
+            "attempt:", request.retries
+        );
+    }
 });
 client.rest.on("rateLimited", info => {
     console.warn("DISCORD REST RATE LIMITED; retry ms:", info.retryAfter, "scope:", info.scope, "global:", info.global);
