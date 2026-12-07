@@ -34,6 +34,19 @@ const client = new Client({
     ]
 });
 
+function logDiscordConnectionError(label, error) {
+    console.error(`${label}:`, error?.code || error?.name || "Error", error?.message || "Unknown Discord connection error");
+}
+
+client.on("error", error => logDiscordConnectionError("DISCORD CLIENT ERROR", error));
+client.on("shardError", (error, shardId) => logDiscordConnectionError(`DISCORD GATEWAY SHARD ${shardId} ERROR`, error));
+client.on("shardDisconnect", (closeEvent, shardId) => {
+    console.error("DISCORD GATEWAY SHARD DISCONNECTED:", shardId, "close code:", closeEvent.code, "reason:", closeEvent.reason?.toString?.() || "none");
+});
+client.on("shardReconnecting", shardId => console.warn("DISCORD GATEWAY SHARD RECONNECTING:", shardId));
+client.on("shardReady", shardId => console.info("DISCORD GATEWAY SHARD READY:", shardId));
+client.on("shardResume", (shardId, replayedEvents) => console.info("DISCORD GATEWAY SHARD RESUMED:", shardId, "replayed events:", replayedEvents));
+
 require("./gyro/server").mountGyro(app, client);
 
 app.listen(PORT, "0.0.0.0", () => {
@@ -79,4 +92,19 @@ client.once("clientReady", () => {
     youtubeNotifier(client);
 });
 
-client.login(process.env.TOKEN);
+const discordToken = process.env.TOKEN?.trim();
+console.info("DISCORD LOGIN STARTING; token configured:", Boolean(discordToken));
+
+if (!discordToken) {
+    console.error("DISCORD LOGIN FAILED: TOKEN environment variable is missing.");
+} else {
+    const readyTimeout = setTimeout(() => {
+        if (!client.isReady()) console.error("DISCORD GATEWAY NOT READY AFTER 30 SECONDS");
+    }, 30_000);
+    readyTimeout.unref();
+
+    client.login(discordToken).catch(error => {
+        clearTimeout(readyTimeout);
+        logDiscordConnectionError("DISCORD LOGIN REJECTED", error);
+    });
+}
