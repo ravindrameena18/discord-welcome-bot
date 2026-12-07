@@ -1,5 +1,6 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
+const { MessageFlags } = require("discord.js");
 const VerificationRequest = require("../models/VerificationRequest");
 const interactionCreate = require("../events/interactionCreate");
 
@@ -7,6 +8,7 @@ function makeButtonInteraction({ customId, guildId, privatePanel = false }) {
     const calls = [];
     return {
         calls,
+        id: `interaction-${guildId}-${customId}`,
         customId,
         guildId,
         user: { id: "verification-test-user" },
@@ -23,7 +25,8 @@ function makeButtonInteraction({ customId, guildId, privatePanel = false }) {
     };
 }
 
-test("first verification category click acknowledges before sending the image panel", async () => {
+test("first verification category click acknowledges before sending the image panel", async t => {
+    t.mock.method(console, "info", () => {});
     const interaction = makeButtonInteraction({
         customId: "verification:select:minecraft",
         guildId: "verification-category-ack-test"
@@ -32,12 +35,13 @@ test("first verification category click acknowledges before sending the image pa
     await interactionCreate.execute(interaction);
 
     assert.equal(interaction.calls[0][0], "deferReply");
-    assert.equal(interaction.calls[0][1].ephemeral, true);
+    assert.equal(interaction.calls[0][1].flags, MessageFlags.Ephemeral);
     assert.equal(interaction.calls.some(([type]) => type === "reply"), false);
     assert.ok(interaction.calls.some(([type]) => type === "editReply"));
 });
 
 test("verify button acknowledges before role, database, and staff-log work", async t => {
+    t.mock.method(console, "info", () => {});
     const guildId = "verification-complete-ack-test";
     const selection = makeButtonInteraction({
         customId: "verification:select:minecraft",

@@ -83,6 +83,12 @@ function selectionPanelContent(selected) {
     return "Select all your categories. Selected options will turn green.\n\nPress VERIFY only when your selection is complete.";
 }
 
+async function editVerificationReply(interaction, payload) {
+    const response = await interaction.editReply(payload);
+    console.info("VERIFICATION INTERACTION RESPONSE SENT:", interaction.id, interaction.customId);
+    return response;
+}
+
 function privateVerificationEmbed() {
     return new EmbedBuilder()
         .setColor("Green")
@@ -155,7 +161,8 @@ async function handleVerificationButton(interaction) {
     }
 
     if (privatePanel) await interaction.deferUpdate();
-    else await interaction.deferReply({ ephemeral: true });
+    else await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    console.info("VERIFICATION INTERACTION ACKNOWLEDGED:", interaction.id, interaction.customId);
 
     try {
         const member = await interaction.guild.members.fetch(interaction.user.id);
@@ -165,7 +172,7 @@ async function handleVerificationButton(interaction) {
         const unverifiedRole = await interaction.guild.roles.fetch(config.UNVERIFIED_ROLE_ID).catch(() => null);
 
         if (!memberRole || !verifiedRole || !inviteRole) {
-            return interaction.editReply({
+            return editVerificationReply(interaction, {
                 content: "❌ The Verified, Member, or Invite role was not found. Please ask staff to check the role configuration.",
                 components: privatePanel ? buildSelectionComponents(selected) : []
             });
@@ -201,7 +208,7 @@ async function handleVerificationButton(interaction) {
         } catch (error) {
             if (request) await VerificationRequest.deleteOne({ requestId }).catch(() => null);
             console.error("VERIFICATION REQUEST FAILED:", error);
-            return interaction.editReply({
+            return editVerificationReply(interaction, {
                 content: "❌ There was a problem sending the verification request. Please check the staff logs channel and bot permissions.",
                 components: privatePanel ? buildSelectionComponents(selected) : []
             });
@@ -209,13 +216,13 @@ async function handleVerificationButton(interaction) {
 
         pendingSelections.delete(selectionKey(interaction));
 
-        return interaction.editReply({
+        return editVerificationReply(interaction, {
             content: "✅ Your verification request has been sent for staff approval.",
             components: []
         });
     } catch (error) {
         console.error("VERIFICATION ROLE ASSIGNMENT FAILED:", error);
-        return interaction.editReply({
+        return editVerificationReply(interaction, {
             content: "❌ Verification could not be completed. Please ask staff to check the bot permissions and try again.",
             components: privatePanel ? buildSelectionComponents(selected) : []
         });
@@ -278,6 +285,10 @@ module.exports = {
 
     async execute(interaction) {
         try {
+            if (interaction.isButton() && interaction.customId?.startsWith("verification:")) {
+                console.info("VERIFICATION INTERACTION RECEIVED:", interaction.id, interaction.customId);
+            }
+
             if (interaction.isModalSubmit() && interaction.customId.startsWith("referral-code:")) {
                 return await require("../commands/referralCode").handleModal(interaction);
             }
@@ -319,12 +330,13 @@ module.exports = {
 
                 if (isPrivateSelectionPanel(interaction)) return interaction.update(response);
 
-                await interaction.deferReply({ ephemeral: true });
-                return interaction.editReply({
-                        ...response,
-                        embeds: [privateVerificationEmbed()],
-                        files: [new AttachmentBuilder(path.join(__dirname, "..", "verify.png"), { name: "verify.png" })]
-                    });
+                await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+                console.info("VERIFICATION INTERACTION ACKNOWLEDGED:", interaction.id, interaction.customId);
+                return editVerificationReply(interaction, {
+                    ...response,
+                    embeds: [privateVerificationEmbed()],
+                    files: [new AttachmentBuilder(path.join(__dirname, "..", "verify.png"), { name: "verify.png" })]
+                });
             }
 
             if (interaction.isButton() && interaction.customId === "verify") {
@@ -347,7 +359,7 @@ module.exports = {
                 else await interaction.respond([]);
             }
         } catch (err) {
-            console.error("INTERACTION ERROR:", err);
+            console.error("INTERACTION ERROR:", interaction.id, interaction.customId, err);
             if (interaction.isAutocomplete()) {
                 await interaction.respond([]).catch(() => null);
                 return;
