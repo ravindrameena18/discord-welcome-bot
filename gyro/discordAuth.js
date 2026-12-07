@@ -89,6 +89,13 @@ function mountDiscordAuth(api, guildId) {
             !timingSafeEqual(Buffer.from(expected, "hex"), Buffer.from(state, "hex"))) return finish("expired");
         const mobile = await MobileLogin.findOne({ state, expiresAt: { $gt: new Date() } }).select("_id").lean();
         const complete = async (result, userId, discordName) => {
+            if (result === "success") {
+                try {
+                    await require("../services/referrals").markReferralOnboarding(guildId, userId);
+                } catch (error) {
+                    console.error("GYRO DISCORD REFERRAL ONBOARDING SETUP FAILED:", error.message || error);
+                }
+            }
             if (!mobile) {
                 if (result === "success") await startSession(req, res, userId, discordName);
                 return finish(result);

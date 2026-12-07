@@ -40,6 +40,8 @@ let startupRetryDelay = 2000;
 let dashboardSnapshot;
 let lastDashboardRefreshAt = 0;
 let lastPayoutRefreshAt = 0;
+let referralPromptHandled = false;
+let referralPromptContinuation = null;
 let selectedMode = "";
 let tournamentFilter = "all";
 const sectionLinks = [...document.querySelectorAll(".app-nav a"), select("wallet-shortcut")];
@@ -175,8 +177,12 @@ function authDialog(registering = false, afterSignIn) {
         details.identifier = "+91" + mobile;
         await api("/auth/" + (registering ? "register" : "login"), { method: "POST", body: details });
         dialog.close();
+        if (registering) referralPromptContinuation = afterSignIn || null;
         await refreshDashboard();
-        if (dashboard?.username) afterSignIn?.();
+        if (dashboard?.username && !dashboard?.showReferralPrompt) {
+            referralPromptContinuation = null;
+            afterSignIn?.();
+        }
     }), button(registering ? "Use an existing account" : "Create a Gyro account", () => authDialog(!registering, afterSignIn), "secondary"));
     if (dashboard?.discordSignIn) {
         const discord = element("a", "Continue with Discord", "button discord-sign-in");
@@ -281,7 +287,7 @@ async function referralDialog() {
         }, "secondary");
         content.prepend(
             element("strong", "Invite a friend and earn " + money.format(reward) + " each."),
-            element("p", "Your friend enters this code while creating a Gyro account. You both receive ₹5 right away as a locked tournament bonus; winnings from a played match are withdrawable."),
+            element("p", "A new player can enter your code while creating an account or later from their profile. You both receive ₹5 right away as a locked tournament bonus; match winnings are withdrawable."),
             element("code", code, "referral-code"),
             element("p", "Qualified referrals: " + qualified), copy
         );
@@ -289,6 +295,26 @@ async function referralDialog() {
     } catch (error) {
         status.textContent = error.message;
     }
+}
+
+function signupReferralDialog(onDone) {
+    const content = element("div", undefined, "stack referral-entry");
+    content.append(
+        element("p", "Have an invite code? Enter it now. You and the player who invited you each get ₹5 in locked tournament funds."),
+        form([
+            field("Referral code", "code", {
+                maxLength: 16, minLength: 3, autocapitalize: "characters", autocomplete: "off",
+                hint: "You can skip this and add a code later from your profile."
+            })
+        ], "Apply code", async data => {
+            const result = await api("/referral/apply", { method: "POST", body: { code: data.get("code") } });
+            dialog.close();
+            await refreshDashboard();
+            message("feedback", result.message);
+        })
+    );
+    if (onDone) dialog.addEventListener("close", onDone, { once: true });
+    showDialog("Enter referral code", content);
 }
 
 async function depositDialog() {
@@ -434,6 +460,7 @@ function matchCard(match) {
 function renderDashboard(next) {
     dashboard = next;
     dashboardSnapshot = JSON.stringify(next);
+    if (!next.username) referralPromptHandled = false;
     clearTimeout(startupRetryTimer);
     startupRetryTimer = null;
     startupRetryDelay = 2000;
@@ -455,6 +482,7 @@ function renderDashboard(next) {
     select("profile-identity").textContent = profile.loginIdentifier || (profile.provider === "discord" ? "Discord" : "");
     select("profile-provider").textContent = profile.provider === "discord" ? "Discord linked" : "Gyro account";
     select("edit-profile-name").hidden = profile.provider === "discord";
+    select("enter-referral-code").hidden = !next.referral?.canApply;
     select("balance").textContent = next.username ? money.format(next.balance) : "—";
     select("locked-balance").textContent = next.username ? `Locked deposits: ${money.format(next.lockedBalance || 0)} · Enter a tournament with these funds; match winnings are withdrawable.` : "";
     select("bonus-balance").textContent = next.username ? `Locked referral bonus: ${money.format(next.bonusBalance || 0)} · Use it to join tournaments; match winnings are withdrawable.` : "";
@@ -469,6 +497,12 @@ function renderDashboard(next) {
     });
     select("activity").replaceChildren(...(activity.length ? activity : [element("p", next.username ? "No wallet activity yet." : "Sign in to see your wallet activity.")]));
     renderRooms(next);
+    if (next.showReferralPrompt && !referralPromptHandled) {
+        referralPromptHandled = true;
+        const continuation = referralPromptContinuation;
+        referralPromptContinuation = null;
+        setTimeout(() => signupReferralDialog(continuation), 0);
+    }
 }
 
 function renderModes(tournaments) {
@@ -567,6 +601,7 @@ select("refresh").addEventListener("click", () => {
     }
 });
 select("account").addEventListener("click", () => authDialog());
+select("enter-referral-code").addEventListener("click", () => signupReferralDialog());
 const tournamentFilterPicker = select("tournament-filter");
 const tournamentFilterTrigger = select("tournament-filter-trigger");
 const tournamentFilterMenu = select("tournament-filter-menu");

@@ -13,7 +13,7 @@ const { submitWalletDeposit, submitWalletWithdrawal, validUpiId, walletQrBuffer,
 const { mountAuth, requireAccount, limitRequests } = require("./auth");
 const { mountDiscordAuth } = require("./discordAuth");
 const { normalizePaymentReference, isDuplicatePaymentReference } = require("../services/paymentReference");
-const { getReferralProfile, REFERRAL_REWARD } = require("../services/referrals");
+const { getReferralProfile, consumeReferralPrompt, canApplySignupReferral, applySignupReferral, REFERRAL_REWARD } = require("../services/referrals");
 
 const publicDir = path.join(__dirname, "public");
 const upload = multer({ limits: { fileSize: MAX_PROOF_BYTES, files: 1, fields: 4, parts: 6, fieldSize: 1024 } }).single("proof");
@@ -108,6 +108,7 @@ function mountGyro(app, client) {
 
     api.get("/dashboard", async (req, res) => {
         const user = req.gyroUser;
+        const referral = user ? await consumeReferralPrompt(guildId, user._id) : { canApply: false, showPrompt: false };
         const visibility = [{ startsAt: { $gte: new Date(Date.now() - 7 * 86400000) } }];
         if (user) visibility.push({ participants: { $elemMatch: { userId: user._id, status: { $in: ["pending", "approved"] } } } });
         const tournamentFields = "name map mode entryType entryFee prizes startsAt capacity status participants.status";
@@ -130,6 +131,7 @@ function mountGyro(app, client) {
             .sort({ startsAt: -1 }).limit(100).lean() : [];
         res.json({
             username: user ? (user.handle || user.username) : null, provider: user?.provider || null, discordSignIn,
+            referral: { canApply: referral.canApply }, showReferralPrompt: referral.showPrompt,
             profile: user ? {
                 displayName: user.displayName || user.username,
                 username: user.handle || user.username,
@@ -179,6 +181,15 @@ function mountGyro(app, client) {
     api.post("/referral", requireAccount, limitRequests(10, 10 * 60 * 1000), async (req, res) => {
         const profile = await getReferralProfile(guildId, req.gyroUser._id);
         res.json({ code: profile.code, qualified: profile.qualified, reward: REFERRAL_REWARD });
+    });
+
+    api.post("/referral/apply", requireAccount, limitRequests(8, 10 * 60 * 1000), async (req, res) => {
+        if (!await canApplySignupReferral(guildId, req.gyroUser._id)) {
+            return res.status(409).json({ error: "A referral code has already been applied to this account." });
+        }
+        const result = await applySignupReferral(guildId, req.gyroUser._id, req.body?.code);
+        if (result.error) return res.status(400).json({ error: result.error });
+        res.json({ message: `Referral code applied. You and your inviter each received ₹${REFERRAL_REWARD} locked for tournament entry.` });
     });
 
     api.get("/leaderboard/:period", requireAccount, async (req, res) => {

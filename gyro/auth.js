@@ -157,6 +157,11 @@ function mountAuth(api, guildId) {
                     if (attempt === 4) throw error;
                 }
             }
+            try {
+                await require("../services/referrals").markReferralOnboarding(guildId, account._id);
+            } catch (error) {
+                console.error("GYRO REFERRAL ONBOARDING SETUP FAILED:", error.message || error);
+            }
         } else {
             account = await Account.findOne({ phone: { $in: phoneAliases } }).lean();
             const candidate = await hashPassword(password, account?.salt || "gyro-login-placeholder-salt", 64);
