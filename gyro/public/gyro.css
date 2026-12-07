@@ -293,6 +293,27 @@ h1 { font-size: clamp(2.7rem, 7vw, 6.2rem); line-height: .99; letter-spacing: -.
 .match-prizes > * { padding: .25rem .45rem; }
 .match-prizes strong { color: #ffd888; padding-left: 0; }
 .match-prizes span { background: #282637; border-radius: .4rem; }
+.match-details { gap: .8rem 1.1rem; }
+.match-detail dt { font-size: .72rem; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; }
+.match-detail dd { line-height: 1.35; }
+.match-value { display: inline-flex; align-items: center; gap: .45rem; width: fit-content; max-width: 100%; min-height: 2rem; margin-top: .38rem !important; padding: .27rem .55rem; border: 1px solid; border-radius: .58rem; font-size: .9rem; font-weight: 850 !important; }
+.match-value-kicker { padding-right: .4rem; border-right: 1px solid currentColor; font-size: .56rem; font-weight: 950; letter-spacing: .1em; opacity: .78; }
+.match-value-text { overflow-wrap: anywhere; text-transform: uppercase; }
+.match-value-map { border-color: #39828c; background: linear-gradient(125deg, #17333a, #1c2833); color: #b4edf0; box-shadow: inset 0 1px #d1ffff12; }
+.match-value-mode { border-color: #977440; background: linear-gradient(125deg, #3b301e, #292630); color: #ffdc91; box-shadow: inset 0 1px #fff2; }
+.match-value-mode.mode-duo { border-color: #7862a4; background: linear-gradient(125deg, #302747, #242432); color: #d8c6ff; }
+.match-value-mode.mode-squad { border-color: #47868e; background: linear-gradient(125deg, #1d383b, #212c35); color: #b9eef0; }
+.match-value-mode.mode-custom { border-color: #aa627d; background: linear-gradient(125deg, #3b2634, #282431); color: #ffc1d4; }
+.tournament-id-card { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .25rem .7rem; margin: 0; padding: .65rem .75rem; border: 1px solid #806837; border-radius: .65rem; background: linear-gradient(100deg, #352c1d, #20212b 65%); color: #ffdf9b; box-shadow: inset 0 1px #fff2; }
+.tournament-id-label { color: #ffda85; font: 850 .68rem/1.3 system-ui, sans-serif; letter-spacing: .07em; text-transform: uppercase; white-space: nowrap; }
+.tournament-id-value { min-width: 0; color: #fff0c8; font: 600 .72rem/1.45 ui-monospace, SFMono-Regular, Consolas, monospace; overflow-wrap: anywhere; user-select: text; }
+.match-prizes { gap: .45rem; padding: .55rem .65rem; border: 1px solid #ffffff12; border-radius: .7rem; background: #11131b80; }
+.match-prizes strong { margin-right: .1rem; font-size: .78rem; letter-spacing: .04em; text-transform: uppercase; }
+.match-prizes .prize-chip { display: inline-flex; align-items: center; min-height: 1.8rem; padding: .28rem .55rem; border: 1px solid #56516a; border-radius: .5rem; background: linear-gradient(120deg, #302c40, #252433); color: #e9e4f6; font-size: .8rem; font-weight: 750; font-variant-numeric: tabular-nums; box-shadow: inset 0 1px #ffffff0a; }
+.match-prizes .prize-perKill { border-color: #4d7180; background: linear-gradient(120deg, #203846, #242a39); color: #c0e7f3; }
+.match-prizes .prize-first { border-color: #a88439; background: linear-gradient(120deg, #49391f, #302a2c); color: #ffdc8d; }
+.match-prizes .prize-second { border-color: #687487; background: linear-gradient(120deg, #303746, #252935); color: #dce4f2; }
+.match-prizes .prize-third { border-color: #966548; background: linear-gradient(120deg, #402d25, #2a2730); color: #f0bb98; }
 .entry-status { margin: 0; font-weight: 750; }
 .entry-approved { color: #9ee6b2; }
 .entry-pending { color: #ffd888; }

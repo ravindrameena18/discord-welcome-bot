@@ -422,22 +422,32 @@ function matchCard(match) {
     const header = element("div", undefined, "match-header");
     header.append(element("h3", match.name), element("span", match.entryType === "paid" ? money.format(match.entryFee) : "Free", "tag"));
     const details = element("dl", undefined, "match-details");
-    for (const [label, value] of [
-        ["Map & mode", match.map + " · " + match.mode],
-        ["Match time", date.format(new Date(match.startsAt)) + " IST"],
-        ["Seats filled", Math.min(match.reserved, match.capacity) + " of " + match.capacity]
-    ]) {
-        const item = element("div");
-        item.append(element("dt", label), element("dd", value));
-        details.append(item);
-    }
+    const mapItem = element("div", undefined, "match-detail match-detail-map");
+    const mapLabel = element("dt", "Map");
+    const mapValue = element("dd", undefined, "match-value match-value-map");
+    mapValue.append(element("span", "MAP", "match-value-kicker"), element("span", match.map || "—", "match-value-text"));
+    mapItem.append(mapLabel, mapValue);
+    const modeName = match.mode || "Custom";
+    const modeSlug = String(modeName).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "custom";
+    const modeItem = element("div", undefined, "match-detail match-detail-mode");
+    const modeLabel = element("dt", "Game mode");
+    const modeValue = element("dd", undefined, "match-value match-value-mode mode-" + modeSlug);
+    modeValue.append(element("span", "MODE", "match-value-kicker"), element("span", modeName, "match-value-text"));
+    modeItem.append(modeLabel, modeValue);
+    const timeItem = element("div", undefined, "match-detail");
+    timeItem.append(element("dt", "Match time"), element("dd", date.format(new Date(match.startsAt)) + " IST"));
+    const seatsItem = element("div", undefined, "match-detail");
+    seatsItem.append(element("dt", "Seats filled"), element("dd", Math.min(match.reserved, match.capacity) + " of " + match.capacity));
+    details.append(mapItem, modeItem, timeItem, seatsItem);
     article.append(header, details);
-    article.append(element("p", "Tournament ID · " + match.id, "tournament-id"));
+    const tournamentId = element("div", undefined, "tournament-id tournament-id-card");
+    tournamentId.append(element("span", "Tournament ID", "tournament-id-label"), element("code", match.id, "tournament-id-value"));
+    article.append(tournamentId);
     const prizes = Object.entries(prizeLabels).filter(([key]) => match.prizes?.[key] != null);
     if (prizes.length) {
         const prizeList = element("div", undefined, "match-prizes");
         prizeList.append(element("strong", "Prizes"));
-        for (const [key, label] of prizes) prizeList.append(element("span", label + " " + money.format(match.prizes[key])));
+        for (const [key, label] of prizes) prizeList.append(element("span", label + " " + money.format(match.prizes[key]), "prize-chip prize-" + key));
         article.append(prizeList);
     }
 
