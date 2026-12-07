@@ -818,9 +818,25 @@ if (discordResult) {
 }
 async function refreshPayouts() {
     const list = select("payout-list");
+    list.setAttribute("aria-busy", "true");
+    const skeletonRows = Array.from({ length: 4 }, () => {
+        const row = element("article", undefined, "payout-skeleton-row");
+        const details = element("div", undefined, "payout-skeleton-copy");
+        details.append(
+            element("i", undefined, "skeleton-block payout-skeleton-title"),
+            element("i", undefined, "skeleton-block payout-skeleton-summary"),
+            element("i", undefined, "skeleton-block payout-skeleton-meta")
+        );
+        const amounts = element("div", undefined, "payout-skeleton-amounts");
+        amounts.append(element("i", undefined, "skeleton-block payout-skeleton-total"), element("i", undefined, "skeleton-block payout-skeleton-count"));
+        row.append(details, amounts);
+        return row;
+    });
+    list.replaceChildren(...skeletonRows);
     try {
         const payouts = await api("/payouts");
         lastPayoutRefreshAt = Date.now();
+        list.setAttribute("aria-busy", "false");
         list.replaceChildren(...(payouts.length ? payouts.map(payout => {
             const row = element("article", undefined, "payout-card");
             const details = element("div");
@@ -836,6 +852,7 @@ async function refreshPayouts() {
         }) : [element("p", "No payout announcements yet.")]));
     } catch (error) {
         lastPayoutRefreshAt = Date.now();
+        list.setAttribute("aria-busy", "false");
         list.replaceChildren(element("p", error.message));
     }
 }

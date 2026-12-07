@@ -232,6 +232,22 @@ h1 { font-size: clamp(2.7rem, 7vw, 6.2rem); line-height: .99; letter-spacing: -.
 .updates-mark { color: var(--accent); font-size: 1.6rem; }
 .community-panel .leaderboard-results { max-height: min(65vh, 40rem); }
 .community-panel #payout-list { margin-top: .35rem; }
+.community-panel .leaderboard-skeleton-row { position: relative; overflow: hidden; border-color: #a78548; background: linear-gradient(110deg, #332b1c, #1c1d27 72%); }
+.community-panel .leaderboard-skeleton-row::after, .payout-skeleton-row::after { position: absolute; inset: 0; z-index: 0; background: linear-gradient(112deg, transparent 24%, #ffda8510 40%, #ffda8560 50%, #fff2cd18 56%, transparent 72%); background-size: 220% 100%; content: ""; animation: community-skeleton-sweep 2.4s ease-in-out infinite; pointer-events: none; }
+.community-panel .leaderboard-skeleton-row > *, .payout-skeleton-row > * { position: relative; z-index: 1; }
+.community-panel .leaderboard-skeleton-row .skeleton-block, .payout-skeleton-row .skeleton-block { background: #78746d; }
+.community-panel .leaderboard-skeleton-row .skeleton-block::after, .payout-skeleton-row .skeleton-block::after { background: linear-gradient(105deg, transparent 20%, #fff0c777 48%, transparent 72%); animation-duration: 1.9s; }
+.payout-skeleton-row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 6.5rem; align-items: center; gap: 1rem; min-height: 6.35rem; overflow: hidden; padding: .9rem; border: 1px solid #a78548; border-radius: .85rem; background: linear-gradient(110deg, #332b1c, #1c1d27 72%); box-shadow: inset 0 1px #fff2, 0 .35rem .9rem #0002; }
+.payout-skeleton-copy { display: grid; gap: .55rem; }
+.payout-skeleton-copy i, .payout-skeleton-amounts i { height: .75rem; border-radius: 999px; }
+.payout-skeleton-title { width: min(42%, 13rem); height: 1rem !important; }
+.payout-skeleton-summary { width: min(62%, 19rem); }
+.payout-skeleton-meta { width: min(31%, 8rem); }
+.payout-skeleton-amounts { display: grid; justify-items: end; gap: .45rem; }
+.payout-skeleton-total { width: 5.5rem; height: 1.7rem !important; border-radius: .55rem !important; }
+.payout-skeleton-count { width: 6rem; }
+@keyframes community-skeleton-sweep { to { background-position: -220% 0; } }
+@media (prefers-reduced-motion: reduce) { .community-panel .leaderboard-skeleton-row::after, .payout-skeleton-row::after { animation: none; opacity: .18; } }
 #tournament-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr)); gap: 1rem; }
 .section-toolbar { display: flex; justify-content: space-between; align-items: end; flex-wrap: wrap; gap: .75rem; margin-bottom: 1rem; }
 .section-toolbar h2 { margin: 0; }
