@@ -46,6 +46,13 @@ client.on("shardDisconnect", (closeEvent, shardId) => {
 client.on("shardReconnecting", shardId => console.warn("DISCORD GATEWAY SHARD RECONNECTING:", shardId));
 client.on("shardReady", shardId => console.info("DISCORD GATEWAY SHARD READY:", shardId));
 client.on("shardResume", (shardId, replayedEvents) => console.info("DISCORD GATEWAY SHARD RESUMED:", shardId, "replayed events:", replayedEvents));
+client.on("debug", message => {
+    if (message === "Preparing to connect to the gateway...") {
+        console.info("DISCORD GATEWAY STEP: requesting gateway metadata");
+    } else if (message.startsWith("Fetched Gateway Information")) {
+        console.info("DISCORD GATEWAY STEP: gateway metadata received");
+    }
+});
 
 require("./gyro/server").mountGyro(app, client);
 
@@ -101,11 +108,12 @@ if (!discordToken) {
     const readyTimeout = setTimeout(() => {
         if (!client.isReady()) {
             const statusNames = ["READY", "CONNECTING", "RECONNECTING", "IDLE", "NEARLY", "DISCONNECTED", "WAITING_FOR_GUILDS", "IDENTIFYING", "RESUMING"];
+            const shardStates = [...client.ws.shards.values()].map(shard => `${shard.id}:${statusNames[shard.status] || shard.status}/ping=${shard.ping}`);
             console.error(
-                "DISCORD GATEWAY NOT READY AFTER 30 SECONDS; status:",
-                statusNames[client.ws.status] || client.ws.status,
-                "ping:",
-                client.ws.ping
+                "DISCORD GATEWAY NOT READY AFTER 30 SECONDS; gateway metadata received:",
+                Boolean(client.ws.gateway),
+                "shards:",
+                shardStates.length ? shardStates.join(", ") : "none"
             );
         }
     }, 30_000);
