@@ -425,14 +425,14 @@ function matchCard(match) {
     const mapItem = element("div", undefined, "match-detail match-detail-map");
     const mapLabel = element("dt", "Map");
     const mapValue = element("dd", undefined, "match-value match-value-map");
-    mapValue.append(element("span", "MAP", "match-value-kicker"), element("span", match.map || "—", "match-value-text"));
+    mapValue.append(element("span", match.map || "—", "match-value-text"));
     mapItem.append(mapLabel, mapValue);
     const modeName = match.mode || "Custom";
     const modeSlug = String(modeName).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "custom";
     const modeItem = element("div", undefined, "match-detail match-detail-mode");
     const modeLabel = element("dt", "Game mode");
     const modeValue = element("dd", undefined, "match-value match-value-mode mode-" + modeSlug);
-    modeValue.append(element("span", "MODE", "match-value-kicker"), element("span", modeName, "match-value-text"));
+    modeValue.append(element("span", modeName, "match-value-text"));
     modeItem.append(modeLabel, modeValue);
     const timeItem = element("div", undefined, "match-detail");
     timeItem.append(element("dt", "Match time"), element("dd", date.format(new Date(match.startsAt)) + " IST"));
