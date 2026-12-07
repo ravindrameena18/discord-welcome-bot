@@ -298,7 +298,6 @@ h1 { font-size: clamp(2.7rem, 7vw, 6.2rem); line-height: .99; letter-spacing: -.
 .match-detail dd { line-height: 1.35; }
 .match-value { display: inline-flex; align-items: center; width: fit-content; max-width: 100%; margin-top: .38rem !important; padding: 0; font-size: .95rem; font-weight: 850 !important; }
 .match-value-text { display: inline-flex; align-items: center; gap: .42rem; overflow-wrap: anywhere; text-transform: uppercase; }
-.match-value-text::before { width: .42rem; height: .42rem; flex: none; border-radius: 50%; background: currentColor; box-shadow: 0 0 .5rem currentColor; content: ""; }
 .match-value-map { color: #83e2e8; }
 .match-value-mode { color: #ffdc91; }
 .match-value-mode.mode-duo { color: #d8c6ff; }
