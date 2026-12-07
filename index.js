@@ -99,7 +99,15 @@ if (!discordToken) {
     console.error("DISCORD LOGIN FAILED: TOKEN environment variable is missing.");
 } else {
     const readyTimeout = setTimeout(() => {
-        if (!client.isReady()) console.error("DISCORD GATEWAY NOT READY AFTER 30 SECONDS");
+        if (!client.isReady()) {
+            const statusNames = ["READY", "CONNECTING", "RECONNECTING", "IDLE", "NEARLY", "DISCONNECTED", "WAITING_FOR_GUILDS", "IDENTIFYING", "RESUMING"];
+            console.error(
+                "DISCORD GATEWAY NOT READY AFTER 30 SECONDS; status:",
+                statusNames[client.ws.status] || client.ws.status,
+                "ping:",
+                client.ws.ping
+            );
+        }
     }, 30_000);
     readyTimeout.unref();
 
