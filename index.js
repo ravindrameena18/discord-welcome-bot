@@ -105,6 +105,16 @@ console.info("DISCORD LOGIN STARTING; token configured:", Boolean(discordToken))
 if (!discordToken) {
     console.error("DISCORD LOGIN FAILED: TOKEN environment variable is missing.");
 } else {
+    fetch("https://discord.com/api/v10/gateway/bot", {
+        headers: { Authorization: `Bot ${discordToken.replace(/^(Bot|Bearer)\s*/i, "")}` },
+        signal: AbortSignal.timeout(10_000)
+    }).then(async response => {
+        console.info("DISCORD GATEWAY HTTP PROBE STATUS:", response.status);
+        await response.body?.cancel();
+    }).catch(error => {
+        console.error("DISCORD GATEWAY HTTP PROBE FAILED:", error.name || "Error", error.cause?.code || error.code || "no code");
+    });
+
     const readyTimeout = setTimeout(() => {
         if (!client.isReady()) {
             const statusNames = ["READY", "CONNECTING", "RECONNECTING", "IDLE", "NEARLY", "DISCONNECTED", "WAITING_FOR_GUILDS", "IDENTIFYING", "RESUMING"];
