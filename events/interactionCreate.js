@@ -154,61 +154,71 @@ async function handleVerificationButton(interaction) {
         return privatePanel ? interaction.update(payload) : interaction.reply(payload);
     }
 
-    const member = await interaction.guild.members.fetch(interaction.user.id);
-    const memberRole = await interaction.guild.roles.fetch(config.MEMBER_ROLE_ID).catch(() => null);
-    const verifiedRole = await interaction.guild.roles.fetch(config.VERIFIED_ROLE_ID).catch(() => null);
-    const inviteRole = await interaction.guild.roles.fetch(config.INVITE_ROLE_ID).catch(() => null);
-    const unverifiedRole = await interaction.guild.roles.fetch(config.UNVERIFIED_ROLE_ID).catch(() => null);
-
-    if (!memberRole || !verifiedRole || !inviteRole) {
-        const payload = {
-            content: "❌ The Verified, Member, or Invite role was not found. Please ask staff to check the role configuration.",
-            ...(privatePanel ? { components: buildSelectionComponents(selected) } : { ephemeral: true })
-        };
-        return privatePanel ? interaction.update(payload) : interaction.reply(payload);
-    }
-
-    // Basic verification happens immediately. Game/content roles still require staff approval.
-    const verificationRoles = [verifiedRole, memberRole];
-    if (!member.roles.cache.has(config.ESPORT_ROLE_ID)) verificationRoles.push(inviteRole);
-    await member.roles.add(verificationRoles);
-    if (unverifiedRole) await member.roles.remove(unverifiedRole);
-
-    const requestId = `${interaction.guildId}-${interaction.user.id}-${Date.now()}`;
-    const request = await VerificationRequest.create({
-        requestId,
-        guildId: interaction.guildId,
-        userId: interaction.user.id,
-        channelId: config.APPROVAL_LOG_CHANNEL_ID,
-        selected
-    });
+    if (privatePanel) await interaction.deferUpdate();
+    else await interaction.deferReply({ ephemeral: true });
 
     try {
-        const logChannel = await interaction.client.channels.fetch(config.APPROVAL_LOG_CHANNEL_ID);
-        if (!logChannel?.isTextBased()) throw new Error("Approval logs channel is not available.");
+        const member = await interaction.guild.members.fetch(interaction.user.id);
+        const memberRole = await interaction.guild.roles.fetch(config.MEMBER_ROLE_ID).catch(() => null);
+        const verifiedRole = await interaction.guild.roles.fetch(config.VERIFIED_ROLE_ID).catch(() => null);
+        const inviteRole = await interaction.guild.roles.fetch(config.INVITE_ROLE_ID).catch(() => null);
+        const unverifiedRole = await interaction.guild.roles.fetch(config.UNVERIFIED_ROLE_ID).catch(() => null);
 
-        const logMessage = await logChannel.send({
-            embeds: [buildApprovalEmbed(request)],
-            components: buildApprovalComponents(request)
-        });
+        if (!memberRole || !verifiedRole || !inviteRole) {
+            return interaction.editReply({
+                content: "❌ The Verified, Member, or Invite role was not found. Please ask staff to check the role configuration.",
+                components: privatePanel ? buildSelectionComponents(selected) : []
+            });
+        }
 
-        request.messageId = logMessage.id;
-        await request.save();
+        // Basic verification happens immediately. Game/content roles still require staff approval.
+        const verificationRoles = [verifiedRole, memberRole];
+        if (!member.roles.cache.has(config.ESPORT_ROLE_ID)) verificationRoles.push(inviteRole);
+        await member.roles.add(verificationRoles);
+        if (unverifiedRole) await member.roles.remove(unverifiedRole);
+
+        const requestId = `${interaction.guildId}-${interaction.user.id}-${Date.now()}`;
+        let request;
+        try {
+            request = await VerificationRequest.create({
+                requestId,
+                guildId: interaction.guildId,
+                userId: interaction.user.id,
+                channelId: config.APPROVAL_LOG_CHANNEL_ID,
+                selected
+            });
+
+            const logChannel = await interaction.client.channels.fetch(config.APPROVAL_LOG_CHANNEL_ID);
+            if (!logChannel?.isTextBased()) throw new Error("Approval logs channel is not available.");
+
+            const logMessage = await logChannel.send({
+                embeds: [buildApprovalEmbed(request)],
+                components: buildApprovalComponents(request)
+            });
+
+            request.messageId = logMessage.id;
+            await request.save();
+        } catch (error) {
+            if (request) await VerificationRequest.deleteOne({ requestId }).catch(() => null);
+            console.error("VERIFICATION REQUEST FAILED:", error);
+            return interaction.editReply({
+                content: "❌ There was a problem sending the verification request. Please check the staff logs channel and bot permissions.",
+                components: privatePanel ? buildSelectionComponents(selected) : []
+            });
+        }
+
         pendingSelections.delete(selectionKey(interaction));
 
-        const payload = {
+        return interaction.editReply({
             content: "✅ Your verification request has been sent for staff approval.",
-            ...(privatePanel ? { components: [] } : { ephemeral: true })
-        };
-        return privatePanel ? interaction.update(payload) : interaction.reply(payload);
+            components: []
+        });
     } catch (error) {
-        await VerificationRequest.deleteOne({ requestId });
-        console.error("VERIFICATION REQUEST FAILED:", error);
-        const payload = {
-            content: "❌ There was a problem sending the verification request. Please check the staff logs channel and bot permissions.",
-            ...(privatePanel ? { components: buildSelectionComponents(selected) } : { ephemeral: true })
-        };
-        return privatePanel ? interaction.update(payload) : interaction.reply(payload);
+        console.error("VERIFICATION ROLE ASSIGNMENT FAILED:", error);
+        return interaction.editReply({
+            content: "❌ Verification could not be completed. Please ask staff to check the bot permissions and try again.",
+            components: privatePanel ? buildSelectionComponents(selected) : []
+        });
     }
 }
 
@@ -307,13 +317,13 @@ module.exports = {
                     components: buildSelectionComponents(nextSelection)
                 };
 
-                return isPrivateSelectionPanel(interaction)
-                    ? interaction.update(response)
-                    : interaction.reply({
+                if (isPrivateSelectionPanel(interaction)) return interaction.update(response);
+
+                await interaction.deferReply({ ephemeral: true });
+                return interaction.editReply({
                         ...response,
                         embeds: [privateVerificationEmbed()],
-                        files: [new AttachmentBuilder(path.join(__dirname, "..", "verify.png"), { name: "verify.png" })],
-                        ephemeral: true
+                        files: [new AttachmentBuilder(path.join(__dirname, "..", "verify.png"), { name: "verify.png" })]
                     });
             }
 
