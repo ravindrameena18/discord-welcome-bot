@@ -8,8 +8,9 @@ const Tournament = require("../models/Tournament");
 const Wallet = require("../models/Wallet");
 const WalletTransaction = require("../models/WalletTransaction");
 const { model } = require("mongoose");
-const { canUseDepositReferral, resolveDepositReferral, settleReferral } = require("../services/referrals");
+const { settleSignupReferral, REFERRAL_REWARD } = require("../services/referrals");
 const { normalizePaymentReference, isDuplicatePaymentReference } = require("../services/paymentReference");
+const { isSupportedProof } = require("../services/paymentProof");
 
 async function serve(t, app) {
     const server = await new Promise(resolve => {
@@ -51,7 +52,7 @@ test("Gyro pages load and wallet and room routes require authorization", async t
     assert.equal(rooms.status, 401);
     assert.equal(rooms.headers.get("cache-control"), "no-store");
     const eligibility = await fetch(host + "/gyro/api/deposit/referral-eligibility");
-    assert.equal(eligibility.status, 401);
+    assert.equal(eligibility.status, 404);
     for (const route of ["deposit", "withdrawal", "referral", "tournaments/example/join"]) {
         const url = host + "/gyro/api/" + route;
         assert.equal((await fetch(url, { method: "POST" })).status, 403);
@@ -66,20 +67,23 @@ test("UPI references normalize consistently and duplicate errors are scoped to U
     assert.equal(isDuplicatePaymentReference({ code: 11000, keyPattern: { _id: 1 } }), false);
 });
 
-test("email registration and login use a hashed password and revoke the session on logout", async t => {
+test("phone registration and login use a hashed password and revoke the session on logout", async t => {
     const app = express();
     const accounts = new Map();
     let session;
     t.mock.method(Account, "init", async () => {});
     t.mock.method(Account, "create", async account => {
-        accounts.set(account.email, account);
+        accounts.set(account.phone, account);
         return account;
     });
-    t.mock.method(Account, "findOne", ({ email }) => ({ lean: async () => accounts.get(email) }));
+    const findAccount = filter => [...accounts.values()].find(account => filter.phone?.$in?.includes(account.phone));
+    t.mock.method(Account, "exists", async filter => findAccount(filter) ? { _id: findAccount(filter)._id } : null);
+    t.mock.method(Account, "findOne", filter => ({ lean: async () => findAccount(filter) }));
     t.mock.method(Session, "create", async data => { session = data; });
     t.mock.method(Session, "findOne", ({ _id }) => ({ lean: async () => session?._id === _id ? session : null }));
-    t.mock.method(Account, "findById", () => ({ select: () => ({ lean: async () => accounts.values().next().value }) }));
+    t.mock.method(Account, "findById", id => ({ select: () => ({ lean: async () => [...accounts.values()].find(account => account._id === id) }) }));
     t.mock.method(Session, "deleteOne", async ({ _id }) => { if (session?._id === _id) session = null; });
+    t.mock.method(require("../services/referrals"), "markReferralOnboarding", async () => true);
     const { mountAuth } = require("../gyro/auth");
     app.use(express.json());
     mountAuth(app);
@@ -87,12 +91,13 @@ test("email registration and login use a hashed password and revoke the session 
     const post = (route, body, headers = {}) => fetch(host + route, {
         method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(body)
     });
-    const account = { email: "test@example.invalid", displayName: "Fixture player", password: "local-fixture-password" };
+    const account = { identifier: "+919876543210", displayName: "Fixture player", password: "local-fixture-password" };
     assert.equal((await post("/auth/register", { ...account, confirmPassword: "different" })).status, 400);
     const registered = await post("/auth/register", { ...account, confirmPassword: account.password });
     assert.equal(registered.status, 200);
     assert.match(registered.headers.get("set-cookie"), /HttpOnly;.*SameSite=Strict/);
-    assert.match(accounts.get(account.email).passwordHash, /^[0-9a-f]{128}$/);
+    const storedAccount = accounts.get("+919876543210");
+    assert.match(storedAccount.passwordHash, /^[0-9a-f]{128}$/);
     assert.equal((await post("/auth/login", { ...account, password: "wrong-password" })).status, 401);
     const login = await post("/auth/login", account);
     assert.equal(login.status, 200);
@@ -112,6 +117,10 @@ test("dashboard projection omits private guest fields and only returns current r
     const participants = [{ userId: "selected", status: "approved", slotNumber: 1 }, { userId: "other", status: "approved", slotNumber: 2 }];
     const projections = [];
     const query = data => ({ select(fields) { projections.push(fields); return this; }, sort() { return this; }, limit() { return this; }, lean: async () => data });
+    const referralProfile = model("ReferralProfile");
+    t.mock.method(referralProfile, "findOneAndUpdate", () => query(null));
+    t.mock.method(referralProfile, "findById", () => query(null));
+    t.mock.method(WalletTransaction, "exists", async () => false);
     t.mock.method(Tournament, "find", () => query([{ _id: "fixture", participants, roomCredentials: room }]));
     t.mock.method(Wallet, "findOne", () => query({ balance: 0 }));
     t.mock.method(WalletTransaction, "find", () => query([]));
@@ -132,27 +141,14 @@ test("dashboard projection omits private guest fields and only returns current r
     assert.equal((await read("gyro_session=" + "1".repeat(64))).room, null);
 });
 
-test("the first approved referred deposit credits ₹5 to each account in the approval session", async t => {
+test("applying a signup referral credits ₹5 locked bonus to both players", async t => {
     const profile = model("ReferralProfile");
     const session = {};
-    const deposit = { _id: "deposit", guildId: "guild", userId: "new-player", referrerId: "inviter" };
-    let approved = false;
-    t.mock.method(profile, "findOne", () => ({ select: () => ({ lean: async () => ({ userId: "inviter" }) }) }));
     t.mock.method(profile, "findOneAndUpdate", async (_, update, options) => {
         assert.equal(options.session, session);
         assert.deepEqual(update.$inc, { qualified: 1 });
-        return { qualified: 1 };
+        return { _id: "guild:inviter" };
     });
-    t.mock.method(WalletTransaction, "exists", query => ({
-        session: async actual => {
-            assert.equal(actual, session);
-            return approved;
-        },
-        then: resolve => {
-            assert.deepEqual(query, { guildId: "guild", userId: "new-player", kind: "deposit", status: "approved" });
-            return resolve(approved);
-        }
-    }));
     const rewards = [];
     t.mock.method(WalletTransaction, "create", async ([reward], options) => {
         assert.equal(options.session, session);
@@ -161,18 +157,25 @@ test("the first approved referred deposit credits ₹5 to each account in the ap
     const credits = [];
     t.mock.method(Wallet, "updateOne", async (filter, update, options) => {
         assert.equal(options.session, session);
-        if (update.$inc) credits.push([filter._id, update.$inc.balance]);
+        if (update.$inc?.bonusBalance) credits.push([filter._id, update.$inc.bonusBalance]);
+        return { matchedCount: 1, modifiedCount: 1 };
     });
-    assert.equal(await canUseDepositReferral("guild", "new-player"), true);
-    assert.deepEqual(await resolveDepositReferral("guild", "new-player", " a7k2 "), { referrerId: "inviter" });
-    assert.match((await resolveDepositReferral("guild", "inviter", "A7K2")).error, /another player/);
-    await settleReferral(session, deposit);
-    approved = true;
-    assert.equal(await canUseDepositReferral("guild", "new-player"), false);
-    await settleReferral(session, { ...deposit, _id: "later-deposit" });
-    assert.match((await resolveDepositReferral("guild", "new-player", "A7K2")).error, /first approved deposit/);
-    assert.deepEqual(rewards.map(reward => [reward.userId, reward.amount, reward.status]), [
-        ["new-player", 5, "paid"], ["inviter", 5, "paid"]
+    t.mock.method(Wallet.collection, "updateOne", async () => ({ matchedCount: 1, modifiedCount: 1 }));
+    assert.equal(await settleSignupReferral(session, "guild", "new-player", "inviter"), "inviter");
+    assert.deepEqual(rewards.map(reward => [reward._id, reward.userId, reward.amount, reward.status]), [
+        ["welcome:guild:new-player", "new-player", REFERRAL_REWARD, "paid"],
+        ["referral-bonus:guild:new-player", "inviter", REFERRAL_REWARD, "paid"]
     ]);
-    assert.deepEqual(credits, [["guild:new-player", 5], ["guild:inviter", 5]]);
+    assert.deepEqual(credits, [["guild:new-player", REFERRAL_REWARD], ["guild:inviter", REFERRAL_REWARD]]);
+});
+
+test("deposit screenshot type must match its actual image signature", () => {
+    const png = Buffer.concat([Buffer.from("89504e470d0a1a0a", "hex"), Buffer.alloc(8)]);
+    const jpg = Buffer.concat([Buffer.from("ffd8ff", "hex"), Buffer.alloc(13)]);
+    const webp = Buffer.concat([Buffer.from("RIFF"), Buffer.alloc(4), Buffer.from("WEBP"), Buffer.alloc(4)]);
+    assert.equal(isSupportedProof(png, "image/png"), true);
+    assert.equal(isSupportedProof(jpg, "image/jpeg"), true);
+    assert.equal(isSupportedProof(webp, "image/webp"), true);
+    assert.equal(isSupportedProof(png, "image/jpeg"), false);
+    assert.equal(isSupportedProof(Buffer.from("not an image"), "image/png"), false);
 });

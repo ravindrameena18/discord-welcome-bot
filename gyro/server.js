@@ -13,6 +13,7 @@ const { submitWalletDeposit, submitWalletWithdrawal, validUpiId, walletQrBuffer,
 const { mountAuth, requireAccount, limitRequests } = require("./auth");
 const { mountDiscordAuth } = require("./discordAuth");
 const { normalizePaymentReference, isDuplicatePaymentReference } = require("../services/paymentReference");
+const { proofExtension } = require("../services/paymentProof");
 const { getReferralProfile, consumeReferralPrompt, canApplySignupReferral, applySignupReferral, REFERRAL_REWARD } = require("../services/referrals");
 
 const publicDir = path.join(__dirname, "public");
@@ -45,14 +46,6 @@ function leaderboardPeriodStart(period, now = new Date()) {
     if (period === "weekly") start.setUTCDate(start.getUTCDate() - ((start.getUTCDay() + 6) % 7));
     if (period === "monthly") start.setUTCDate(1);
     return new Date(start.getTime() - IST_OFFSET_MS);
-}
-
-function proofExtension(buffer) {
-    if (!buffer || buffer.length < 16) return null;
-    if (buffer.subarray(0, 8).equals(Buffer.from("89504e470d0a1a0a", "hex"))) return "png";
-    if (buffer.subarray(0, 3).equals(Buffer.from("ffd8ff", "hex"))) return "jpg";
-    if (buffer.toString("ascii", 0, 4) === "RIFF" && buffer.toString("ascii", 8, 12) === "WEBP") return "webp";
-    return null;
 }
 
 function tournamentView(tournament, userId) {

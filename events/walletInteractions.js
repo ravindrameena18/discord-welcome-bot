@@ -18,6 +18,7 @@ const Wallet = require("../models/Wallet");
 const WalletTransaction = require("../models/WalletTransaction");
 const { withWalletTransaction, ensureWallet, debitWallet, creditWallet, creditLockedWallet, refundWithdrawalWallet } = require("../services/wallet");
 const { normalizePaymentReference, isDuplicatePaymentReference } = require("../services/paymentReference");
+const { isSupportedProof } = require("../services/paymentProof");
 
 const MIN_DEPOSIT = 10;
 const MIN_WITHDRAWAL = 40;
@@ -375,13 +376,16 @@ async function handleDepositSubmit(interaction) {
     }
 
     const transactionId = randomUUID();
-    const storedName = "deposit-" + transactionId + "." + PROOF_EXTENSIONS[proof.contentType];
     const response = await fetch(proof.url);
     if (!response.ok) return interaction.editReply("Could not read the uploaded screenshot. Please submit the request again.");
     const proofBuffer = Buffer.from(await response.arrayBuffer());
     if (!proofBuffer.length || proofBuffer.length > MAX_PROOF_BYTES) {
         return interaction.editReply("The screenshot must be no larger than 8 MB.");
     }
+    if (!isSupportedProof(proofBuffer, proof.contentType)) {
+        return interaction.editReply("The uploaded file content does not match its PNG, JPG, or WebP image type.");
+    }
+    const storedName = "deposit-" + transactionId + "." + PROOF_EXTENSIONS[proof.contentType];
 
     let sent;
     try {
