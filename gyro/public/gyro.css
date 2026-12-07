@@ -160,8 +160,9 @@ h1 { font-size: clamp(2.7rem, 7vw, 6.2rem); line-height: .99; letter-spacing: -.
 .hero-art { display: grid; place-items: center; aspect-ratio: 1; border: 1px solid var(--line); border-radius: 1.5rem; background: repeating-linear-gradient(135deg,#ffffff0a 0 1px,transparent 1px 24px), radial-gradient(ellipse at center,#503b27,#191c27 72%); overflow: hidden; }
 .hero-art img { width: 66%; height: auto; filter: drop-shadow(0 .9rem 1.5rem #0009); }
 .landing-community { display: grid; grid-template-columns: minmax(12rem, .8fr) minmax(0, 2fr); align-items: center; gap: 2rem; padding-block: 1.5rem 2rem; border-top: 1px solid var(--line); }
+.landing-community .community-heading { display: block; }
 .community-heading .eyebrow { margin-bottom: .4rem; font-size: .72rem; }
-.community-heading h2 { margin-bottom: .35rem; font-size: clamp(1.25rem, 2vw, 1.65rem); }
+.landing-community .community-heading h2 { margin-bottom: .35rem; font-size: clamp(1.25rem, 2vw, 1.65rem); overflow-wrap: normal; text-wrap: balance; }
 .community-heading > p:last-child { margin: 0; font-size: .92rem; }
 .landing-social-links { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .7rem; }
 .landing-social { display: grid; grid-template-columns: 2.6rem minmax(0, 1fr); grid-template-rows: auto auto; align-items: center; column-gap: .7rem; min-height: 4.4rem; padding: .7rem .8rem; border: 1px solid var(--line); border-radius: .8rem; background: var(--panel); text-decoration: none; font-weight: 800; transition: transform 160ms ease, border-color 160ms ease, filter 160ms ease; }
