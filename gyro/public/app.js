@@ -40,10 +40,14 @@ let startupRetryDelay = 2000;
 let dashboardSnapshot;
 let lastDashboardRefreshAt = 0;
 let lastPayoutRefreshAt = 0;
+let lastLeaderboardRefreshAt = 0;
+let leaderboardRequestVersion = 0;
 let referralPromptHandled = false;
 let referralPromptContinuation = null;
 let selectedMode = "";
 let tournamentFilter = "all";
+let communityView = "leaderboard";
+let leaderboardPeriod = "daily";
 const sectionLinks = [...document.querySelectorAll(".app-nav a"), select("wallet-shortcut")];
 
 function showSection() {
@@ -54,7 +58,7 @@ function showSection() {
         else link.removeAttribute("aria-current");
     }
     if (active.hash === "#announcements") {
-        refreshPayouts();
+        showCommunityView(communityView);
     } else if (active.hash === "#rooms") {
         refreshDashboard({ reuse: true });
     }
@@ -597,7 +601,8 @@ select("refresh").addEventListener("click", () => {
     message("feedback", "");
     refreshDashboard();
     if (location.hash === "#announcements") {
-        refreshPayouts();
+        if (communityView === "leaderboard") loadLeaderboard(leaderboardPeriod);
+        else refreshPayouts();
     }
 });
 select("account").addEventListener("click", () => authDialog());
@@ -721,90 +726,82 @@ select("match-history").addEventListener("click", () => {
     showDialog("Match history", content, "match-history-dialog");
 });
 
-select("leaderboard").addEventListener("click", () => {
-    const content = element("div", undefined, "leaderboard-content");
-    const periods = [
-        ["daily", "Daily"],
-        ["weekly", "Weekly"],
-        ["monthly", "Monthly"]
-    ];
-    const tabs = element("div", undefined, "leaderboard-tabs");
-    tabs.setAttribute("role", "tablist");
-    const results = element("section", undefined, "leaderboard-results");
-    results.setAttribute("aria-live", "polite");
-    results.setAttribute("role", "status");
-    results.setAttribute("aria-label", "Loading leaderboard");
-    content.append(tabs, results);
-    profile.open = false;
-    showDialog("Leaderboard", content, "leaderboard-dialog");
-    let requestVersion = 0;
-    const showSkeleton = () => {
-        results.setAttribute("aria-busy", "true");
-        results.setAttribute("aria-label", "Loading leaderboard");
-        const rows = Array.from({ length: 3 }, () => {
-            const row = element("article", undefined, "leaderboard-skeleton-row");
-            const rank = element("span", undefined, "skeleton-block leaderboard-skeleton-rank");
-            const identity = element("span", undefined, "leaderboard-skeleton-identity");
-            identity.append(
-                element("i", undefined, "skeleton-block leaderboard-skeleton-name"),
-                element("i", undefined, "skeleton-block leaderboard-skeleton-handle")
-            );
-            const prize = element("span", undefined, "skeleton-block leaderboard-skeleton-prize");
-            row.append(rank, identity, prize);
-            return row;
-        });
-        results.replaceChildren(...rows);
-    };
-    const load = async period => {
-        const version = ++requestVersion;
-        showSkeleton();
-        try {
-            const data = await api("/leaderboard/" + period);
-            if (version !== requestVersion) return;
-            results.setAttribute("aria-busy", "false");
-            results.removeAttribute("aria-label");
-            results.replaceChildren();
-            if (!data.players.length) {
-                results.append(element("p", "No approved prize winnings for this period yet.", "leaderboard-empty"));
-                return;
-            }
-            for (const player of data.players) {
-                const podium = { 1: "first", 2: "second", 3: "third" }[player.rank];
-                const row = element("article", undefined, "leaderboard-row" + (podium ? " leaderboard-top leaderboard-" + podium : ""));
-                const rank = element("span", "#" + String(player.rank).padStart(2, "0"), "leaderboard-rank");
-                rank.setAttribute("aria-label", "Rank " + player.rank);
-                const identity = element("div", undefined, "leaderboard-identity");
-                identity.append(element("strong", player.name));
-                if (player.rank === 1) identity.append(element("span", period.toUpperCase() + " CHAMPION", "leaderboard-champion"));
-                if (player.username) identity.append(element("span", player.username));
-                const winnings = element("strong", money.format(player.total), "leaderboard-winnings");
-                winnings.setAttribute("aria-label", money.format(player.total) + " prize winnings");
-                row.append(rank, identity, winnings);
-                results.append(row);
-            }
-        } catch (error) {
-            if (version !== requestVersion) return;
-            results.setAttribute("aria-busy", "false");
-            results.removeAttribute("aria-label");
-            results.textContent = error.message;
-        }
-    };
-    for (const [period, label] of periods) {
-        const tab = button(label, () => {
-            for (const candidate of tabs.querySelectorAll("button")) {
-                const selected = candidate === tab;
-                candidate.classList.toggle("is-selected", selected);
-                candidate.setAttribute("aria-selected", String(selected));
-                candidate.tabIndex = selected ? 0 : -1;
-            }
-            load(period);
-        }, "secondary leaderboard-tab");
-        tab.setAttribute("role", "tab");
-        tab.setAttribute("aria-selected", "false");
-        tab.tabIndex = -1;
-        tabs.append(tab);
-        if (period === "daily") tab.click();
+function showCommunityView(view) {
+    communityView = view === "updates" ? "updates" : "leaderboard";
+    const isLeaderboard = communityView === "leaderboard";
+    select("community-leaderboard-view").hidden = !isLeaderboard;
+    select("community-updates-view").hidden = isLeaderboard;
+    for (const [id, selected] of [["community-leaderboard-tab", isLeaderboard], ["community-updates-tab", !isLeaderboard]]) {
+        const tab = select(id);
+        tab.classList.toggle("is-selected", selected);
+        tab.setAttribute("aria-selected", String(selected));
+        tab.tabIndex = selected ? 0 : -1;
     }
+    if (location.hash !== "#announcements") return;
+    if (isLeaderboard) loadLeaderboard(leaderboardPeriod);
+    else refreshPayouts();
+}
+
+async function loadLeaderboard(period = leaderboardPeriod) {
+    leaderboardPeriod = period;
+    const results = select("leaderboard-results");
+    const version = ++leaderboardRequestVersion;
+    for (const tab of select("leaderboard-period-tabs").querySelectorAll("button")) {
+        const selected = tab.dataset.period === period;
+        tab.classList.toggle("is-selected", selected);
+        tab.setAttribute("aria-selected", String(selected));
+        tab.tabIndex = selected ? 0 : -1;
+    }
+    results.setAttribute("aria-busy", "true");
+    results.setAttribute("aria-label", "Loading leaderboard");
+    const rows = Array.from({ length: 3 }, () => {
+        const row = element("article", undefined, "leaderboard-skeleton-row");
+        const rank = element("span", undefined, "skeleton-block leaderboard-skeleton-rank");
+        const identity = element("span", undefined, "leaderboard-skeleton-identity");
+        identity.append(element("i", undefined, "skeleton-block leaderboard-skeleton-name"), element("i", undefined, "skeleton-block leaderboard-skeleton-handle"));
+        row.append(rank, identity, element("span", undefined, "skeleton-block leaderboard-skeleton-prize"));
+        return row;
+    });
+    results.replaceChildren(...rows);
+    try {
+        const data = await api("/leaderboard/" + period);
+        if (version !== leaderboardRequestVersion) return;
+        lastLeaderboardRefreshAt = Date.now();
+        results.setAttribute("aria-busy", "false");
+        results.removeAttribute("aria-label");
+        results.replaceChildren();
+        if (!data.players.length) {
+            results.append(element("p", "No approved prize winnings for this period yet.", "leaderboard-empty"));
+            return;
+        }
+        for (const player of data.players) {
+            const podium = { 1: "first", 2: "second", 3: "third" }[player.rank];
+            const row = element("article", undefined, "leaderboard-row" + (podium ? " leaderboard-top leaderboard-" + podium : ""));
+            const rank = element("span", "#" + String(player.rank).padStart(2, "0"), "leaderboard-rank");
+            rank.setAttribute("aria-label", "Rank " + player.rank);
+            const identity = element("div", undefined, "leaderboard-identity");
+            identity.append(element("strong", player.name));
+            if (player.rank === 1) identity.append(element("span", period.toUpperCase() + " CHAMPION", "leaderboard-champion"));
+            if (player.username) identity.append(element("span", player.username));
+            const winnings = element("strong", money.format(player.total), "leaderboard-winnings");
+            winnings.setAttribute("aria-label", money.format(player.total) + " prize winnings");
+            row.append(rank, identity, winnings);
+            results.append(row);
+        }
+    } catch (error) {
+        if (version !== leaderboardRequestVersion) return;
+        lastLeaderboardRefreshAt = Date.now();
+        results.setAttribute("aria-busy", "false");
+        results.removeAttribute("aria-label");
+        results.textContent = error.message;
+    }
+}
+
+select("community-leaderboard-tab").addEventListener("click", () => showCommunityView("leaderboard"));
+select("community-updates-tab").addEventListener("click", () => showCommunityView("updates"));
+select("leaderboard-period-tabs").addEventListener("click", event => {
+    const tab = event.target.closest("[data-period]");
+    if (tab) loadLeaderboard(tab.dataset.period);
 });
 
 const discordResult = new URLSearchParams(location.search).get("discord");
@@ -857,7 +854,9 @@ setInterval(() => {
     if (location.hash === "#rooms" || now - lastDashboardRefreshAt >= 30000) {
         refreshDashboard({ reuse: true });
     }
-    if (location.hash === "#announcements" && now - lastPayoutRefreshAt >= 30000) {
+    if (location.hash === "#announcements" && communityView === "leaderboard" && now - lastLeaderboardRefreshAt >= 30000) {
+        loadLeaderboard(leaderboardPeriod);
+    } else if (location.hash === "#announcements" && communityView === "updates" && now - lastPayoutRefreshAt >= 30000) {
         refreshPayouts();
     }
 }, 10000);

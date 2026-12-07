@@ -60,11 +60,6 @@
                         <span class="profile-tool-copy"><strong>Match history</strong><small>Your tournament entries</small></span>
                         <span class="profile-tool-arrow" aria-hidden="true">›</span>
                     </button>
-                    <button type="button" class="button secondary profile-tool" id="leaderboard">
-                        <span class="profile-tool-mark" aria-hidden="true">TOP</span>
-                        <span class="profile-tool-copy"><strong>Leaderboard</strong><small>Prize winners and rankings</small></span>
-                        <span class="profile-tool-arrow" aria-hidden="true">›</span>
-                    </button>
                 </nav>
                 <div class="actions profile-actions">
                     <button type="button" class="button secondary" id="edit-profile-name">Change name</button>
@@ -86,7 +81,7 @@
     <div class="wrap player-shell">
         <nav class="app-nav" aria-label="App sections">
             <a href="#tournaments" aria-current="page" aria-label="Tournaments"><span class="nav-wide">Tournaments</span><span class="nav-compact">Matches</span></a>
-            <a href="#announcements" aria-label="Announcements"><span class="nav-wide">Announcements</span><span class="nav-compact">Updates</span></a>
+            <a href="#announcements" aria-label="Leaderboard and updates"><span class="nav-wide">Leaderboard</span><span class="nav-compact">Leaderboard</span></a>
             <a href="#rooms" aria-label="Room information"><span class="nav-wide">Room information</span><span class="nav-compact">Rooms</span></a>
         </nav>
     <main class="dashboard">
@@ -141,9 +136,38 @@
                 <h3>Recent activity</h3>
                 <div id="activity"><p>Sign in to see your wallet activity.</p></div>
             </section>
-            <section class="panel" id="announcements" hidden>
-                <h2>Tournament payouts</h2>
-                <div id="payout-list" class="stack"><p>Loading payouts…</p></div>
+            <section class="panel community-panel" id="announcements" hidden>
+                <header class="community-heading">
+                    <div>
+                        <span class="community-eyebrow">GYRO COMMUNITY</span>
+                        <h2>Leaderboard &amp; updates</h2>
+                        <p>Prize leaders, tournament results and announcements.</p>
+                    </div>
+                    <span class="community-heading-mark" aria-hidden="true">TOP</span>
+                </header>
+                <div class="community-switch" role="tablist" aria-label="Community sections">
+                    <button type="button" class="community-tab is-selected" id="community-leaderboard-tab" role="tab" aria-selected="true" aria-controls="community-leaderboard-view">Leaderboard <span aria-hidden="true">↗</span></button>
+                    <button type="button" class="community-tab" id="community-updates-tab" role="tab" aria-selected="false" aria-controls="community-updates-view" tabindex="-1">Updates</button>
+                </div>
+                <div id="community-leaderboard-view" role="tabpanel" aria-labelledby="community-leaderboard-tab">
+                    <div class="leaderboard-intro">
+                        <div><h3>Top prize winners</h3><p>Ranked by approved tournament winnings</p></div>
+                        <span class="leaderboard-live"><i aria-hidden="true"></i> LIVE RANKS</span>
+                    </div>
+                    <div class="leaderboard-tabs community-period-tabs" id="leaderboard-period-tabs" role="tablist" aria-label="Leaderboard period">
+                        <button type="button" class="button secondary leaderboard-tab is-selected" role="tab" aria-selected="true" aria-controls="leaderboard-results" data-period="daily">Daily</button>
+                        <button type="button" class="button secondary leaderboard-tab" role="tab" aria-selected="false" aria-controls="leaderboard-results" data-period="weekly" tabindex="-1">Weekly</button>
+                        <button type="button" class="button secondary leaderboard-tab" role="tab" aria-selected="false" aria-controls="leaderboard-results" data-period="monthly" tabindex="-1">Monthly</button>
+                    </div>
+                    <section class="leaderboard-results" id="leaderboard-results" role="status" aria-live="polite" aria-label="Loading leaderboard"></section>
+                </div>
+                <div id="community-updates-view" role="tabpanel" aria-labelledby="community-updates-tab" hidden>
+                    <div class="leaderboard-intro updates-intro">
+                        <div><h3>Tournament payouts</h3><p>Recent winnings credited to players</p></div>
+                        <span class="updates-mark" aria-hidden="true">✦</span>
+                    </div>
+                    <div id="payout-list" class="stack"><p>Loading payouts…</p></div>
+                </div>
             </section>
             <section class="panel" id="rooms" hidden>
                 <h2>Room information</h2>
