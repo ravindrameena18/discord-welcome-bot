@@ -97,8 +97,8 @@ h1, h2, h3, p { margin: 0 0 .75rem; overflow-wrap: anywhere; }
 .profile-tool:hover .profile-tool-arrow { color: var(--accent); transform: translateX(2px); }
 .profile-actions { display: flex; gap: .5rem; margin-top: .75rem; padding-top: .7rem; border-top: 1px solid #ffffff12; }
 .profile-actions .button { flex: 1; min-height: 2.55rem; padding: .5rem .6rem; font-size: .78rem; }
-.profile-actions .profile-sign-out { order: 2; }
-.profile-actions #enter-referral-code { flex: 0 0 100%; order: 3; }
+.profile-actions #enter-referral-code { flex: 0 0 100%; order: 2; }
+.profile-actions .profile-sign-out { order: 3; }
 .profile-sign-out { color: #ff9a9f; border-color: #a34f5b66; background: #8b303014; }
 @keyframes profile-panel-in { from { opacity: 0; transform: translateY(-.25rem) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
 @media (prefers-reduced-motion: reduce) { .profile-panel, .profile-tool, .profile-tool-arrow { animation: none; transition: none; } }
