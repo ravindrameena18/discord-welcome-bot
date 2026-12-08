@@ -1,13 +1,22 @@
-const { createHash, randomBytes, scrypt, timingSafeEqual } = require("node:crypto");
+const { createHash, createHmac, randomBytes, randomInt, scrypt, timingSafeEqual } = require("node:crypto");
 const { promisify } = require("node:util");
 const { Account, Session } = require("../models/GyroAccount");
+const EmailVerification = require("../models/GyroEmailVerification");
 const { buildGyroHandle, HANDLE_VERSION } = require("../services/gyroHandle");
 const { withWalletTransaction } = require("../services/wallet");
 const { resolveSignupReferrer, settleSignupReferral } = require("../services/referrals");
+const { sendGyroEmailVerificationCode } = require("../services/gyroEmail");
 
 const hashPassword = promisify(scrypt);
 const sessionAge = 7 * 24 * 60 * 60 * 1000;
 const digest = value => createHash("sha256").update(value).digest("hex");
+const normalizedEmail = value => typeof value === "string" ? value.trim().toLowerCase() : "";
+const validEmail = value => value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+function emailVerificationDigest(email, value) {
+    const secret = process.env.GYRO_EMAIL_OTP_SECRET?.trim();
+    if (!secret || secret.length < 32) return null;
+    return createHmac("sha256", secret).update(email + "\0" + value).digest("hex");
+}
 const cookieName = "gyro_session";
 const expires = { httpOnly: true, sameSite: "strict", path: "/gyro/api" };
 const secureCookies = req => req.secure || Boolean(process.env.GYRO_PUBLIC_ORIGIN?.trim().startsWith("https://"));
@@ -81,6 +90,79 @@ function mountAuth(api, guildId) {
 
     const limitAuth = limitRequests(20, 10 * 60 * 1000, req => req.ip);
     const limitRegistration = limitRequests(8, 10 * 60 * 1000, req => req.ip);
+    const limitEmailOtpByIp = limitRequests(20, 60 * 60 * 1000, req => req.ip);
+    const limitEmailOtpByAddress = limitRequests(3, 60 * 60 * 1000, req => normalizedEmail(req.body?.email) || req.ip);
+    api.post("/auth/email-otp/request", limitEmailOtpByIp, limitEmailOtpByAddress, async (req, res) => {
+        const email = normalizedEmail(req.body?.email);
+        if (!validEmail(email)) return res.status(400).json({ error: "Enter a valid email address." });
+        if (!emailVerificationDigest(email, "configuration-check")) {
+            return res.status(503).json({ error: "Email verification is not configured yet. Please try again later." });
+        }
+        const { GYRO_GMAIL_USER, GYRO_GMAIL_APP_PASSWORD } = process.env;
+        if (!GYRO_GMAIL_USER?.trim() || !GYRO_GMAIL_APP_PASSWORD?.trim()) {
+            return res.status(503).json({ error: "Email verification is not configured yet. Please try again later." });
+        }
+        await Account.init();
+        if (await Account.exists({ email })) {
+            return res.status(409).json({ error: "An account already uses this email address." });
+        }
+        const code = randomInt(0, 1_000_000).toString().padStart(6, "0");
+        const now = new Date();
+        const codeHash = emailVerificationDigest(email, code);
+        await EmailVerification.findOneAndUpdate({ email }, {
+            $set: {
+                codeHash,
+                codeExpiresAt: new Date(now.getTime() + 10 * 60 * 1000),
+                attempts: 0,
+                expiresAt: new Date(now.getTime() + 30 * 60 * 1000)
+            },
+            $unset: { verifiedAt: "", verificationTokenHash: "", verificationExpiresAt: "" }
+        }, { upsert: true, new: true, setDefaultsOnInsert: true });
+        try {
+            await sendGyroEmailVerificationCode(email, code);
+        } catch (error) {
+            await EmailVerification.deleteOne({ email, codeHash }).catch(cleanupError => {
+                console.error("GYRO EMAIL OTP CLEANUP FAILED:", cleanupError.message || cleanupError);
+            });
+            if (error.code !== "EMAIL_PROVIDER_NOT_CONFIGURED") {
+                console.error("GYRO EMAIL OTP SEND FAILED:", error.code || error.message || error);
+            }
+            return res.status(503).json({ error: "We could not send the verification email. Please try again later." });
+        }
+        return res.json({ message: "A verification code has been sent to your email." });
+    });
+    api.post("/auth/email-otp/verify", limitRequests(20, 10 * 60 * 1000, req => req.ip), async (req, res) => {
+        const email = normalizedEmail(req.body?.email);
+        const code = typeof req.body?.code === "string" ? req.body.code.trim() : "";
+        if (!validEmail(email) || !/^\d{6}$/.test(code)) {
+            return res.status(400).json({ error: "Enter the six-digit code sent to your email." });
+        }
+        const now = new Date();
+        const challenge = await EmailVerification.findOne({
+            email, expiresAt: { $gt: now }, codeExpiresAt: { $gt: now },
+            verifiedAt: { $exists: false }, attempts: { $lt: 5 }
+        }).lean();
+        if (!challenge) return res.status(400).json({ error: "That code is invalid or expired. Request a new code." });
+        const expected = Buffer.from(challenge.codeHash, "hex");
+        const received = Buffer.from(emailVerificationDigest(email, code) || "", "hex");
+        if (expected.length !== 32 || received.length !== 32 || !timingSafeEqual(expected, received)) {
+            await EmailVerification.updateOne({
+                _id: challenge._id, attempts: challenge.attempts, verifiedAt: { $exists: false }, expiresAt: { $gt: now }
+            }, { $inc: { attempts: 1 } });
+            return res.status(400).json({ error: "That code is invalid or expired. Request a new code." });
+        }
+        const verificationToken = randomBytes(32).toString("hex");
+        const updated = await EmailVerification.updateOne({
+            _id: challenge._id, codeHash: challenge.codeHash, attempts: challenge.attempts,
+            verifiedAt: { $exists: false }, expiresAt: { $gt: now }, codeExpiresAt: { $gt: now }
+        }, { $set: {
+            verifiedAt: now,
+            verificationTokenHash: digest(verificationToken),
+            verificationExpiresAt: new Date(now.getTime() + 15 * 60 * 1000)
+        } });
+        if (updated.modifiedCount !== 1) return res.status(400).json({ error: "That code is invalid or expired. Request a new code." });
+        return res.json({ verificationToken });
+    });
     let activePasswordChecks = 0;
     const limitPasswordWork = async (req, res) => {
         if (activePasswordChecks >= 4) {
@@ -113,7 +195,26 @@ function mountAuth(api, guildId) {
         }
 
         let account;
+        let email = "";
+        let emailVerification;
         if (registering) {
+            email = normalizedEmail(req.body?.email);
+            const emailVerificationToken = typeof req.body?.emailVerificationToken === "string"
+                ? req.body.emailVerificationToken.trim() : "";
+            if (!validEmail(email) || !/^[a-f0-9]{64}$/.test(emailVerificationToken)) {
+                return res.status(400).json({ error: "Verify your email address before creating your account." });
+            }
+            const now = new Date();
+            emailVerification = await EmailVerification.findOne({
+                email,
+                verificationTokenHash: digest(emailVerificationToken),
+                verifiedAt: { $type: "date" },
+                verificationExpiresAt: { $gt: now },
+                expiresAt: { $gt: now }
+            }).lean();
+            if (!emailVerification) {
+                return res.status(400).json({ error: "Your email verification has expired. Verify your email again." });
+            }
             const displayName = typeof req.body?.displayName === "string" ? req.body.displayName.trim() : "";
             if (!displayName || displayName.length > 80) return res.status(400).json({ error: "Enter your name (up to 80 characters)." });
             if (password !== req.body?.confirmPassword) return res.status(400).json({ error: "Passwords do not match." });
@@ -130,6 +231,9 @@ function mountAuth(api, guildId) {
             if (await Account.exists({ phone: { $in: phoneAliases } })) {
                 return res.status(409).json({ error: "An account already uses this mobile number." });
             }
+            if (await Account.exists({ email })) {
+                return res.status(409).json({ error: "An account already uses this email address." });
+            }
             const salt = randomBytes(16).toString("hex");
             const passwordHash = (await hashPassword(password, salt, 64)).toString("hex");
             for (let attempt = 0; attempt < 5 && !account; attempt++) {
@@ -139,7 +243,7 @@ function mountAuth(api, guildId) {
                     if (referrerId === id) return res.status(400).json({ error: "You cannot use your own referral code." });
                     const accountRecord = {
                         _id: id, username: handle, handle, handleVersion: HANDLE_VERSION, phone,
-                        displayName, salt, passwordHash
+                        email, emailVerifiedAt: emailVerification.verifiedAt, displayName, salt, passwordHash
                     };
                     if (referrerId) {
                         await withWalletTransaction(async session => {
@@ -154,9 +258,13 @@ function mountAuth(api, guildId) {
                     if (error.code !== 11000) throw error;
                     const identityTaken = await Account.findOne({ phone: { $in: phoneAliases } }).select("_id").lean();
                     if (identityTaken) return res.status(409).json({ error: "An account already uses this mobile number." });
+                    if (await Account.exists({ email })) return res.status(409).json({ error: "An account already uses this email address." });
                     if (attempt === 4) throw error;
                 }
             }
+            await EmailVerification.deleteOne({ _id: emailVerification._id }).catch(error => {
+                console.error("GYRO EMAIL OTP CLEANUP FAILED:", error.message || error);
+            });
             try {
                 await require("../services/referrals").markReferralOnboarding(guildId, account._id);
             } catch (error) {

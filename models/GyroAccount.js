@@ -6,6 +6,7 @@ const accountSchema = new mongoose.Schema({
     handle: String,
     handleVersion: Number,
     email: String,
+    emailVerifiedAt: Date,
     phone: String,
     displayName: String,
     salt: { type: String, required: true },
