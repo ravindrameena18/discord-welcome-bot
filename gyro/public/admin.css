@@ -20,3 +20,16 @@ html{scrollbar-color:#43536b #0b111a;scrollbar-width:thin}
 ::-webkit-scrollbar-track{border-radius:999px;background:#0b111a}
 ::-webkit-scrollbar-thumb{border:2px solid #0b111a;border-radius:999px;background:#3a4a62}
 ::-webkit-scrollbar-thumb:hover{background:#7189aa}
+
+/* In supporting browsers, round the actual select popup as well as its trigger. */
+@supports (appearance:base-select){
+  .select,.select::picker(select){appearance:base-select}
+  .select{padding-right:36px}
+  .select::picker(select){margin-block:6px;padding:5px;border:1px solid #35445a;border-radius:12px;background:#111824;color:var(--text);box-shadow:0 16px 34px #0009}
+  .select::picker-icon{color:#b8c6da;transition:rotate .16s ease}
+  .select:open::picker-icon{rotate:180deg}
+  .select option{min-height:36px;padding:8px 10px;border-radius:8px;background:transparent;color:var(--text)}
+  .select option:hover,.select option:focus{background:#202d3e;color:var(--text)}
+  .select option:checked{background:#252115;color:var(--gold);font-weight:750}
+  .select option::checkmark{color:var(--gold)}
+}

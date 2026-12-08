@@ -58,3 +58,10 @@
 
 - [x] Give the deposit and withdrawal total cards distinct accents and a selected-period badge.
 - [x] Style the browser scrollbar to match the dark admin dashboard.
+
+### Task 4: Round the select popup
+
+**Files:**
+- Modify: `gyro/public/admin.css`
+
+- [x] Use customizable native-select styling where supported so the opened options panel has rounded corners; retain the native fallback elsewhere.

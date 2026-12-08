@@ -21,7 +21,7 @@ Give the Gyro owner an at-a-glance view of pending deposits, pending withdrawals
 
 ## Design
 
-The `/payments` API returns pending counts and selected-range completed amount/count pairs in `summary.deposits` and `summary.withdrawals`, alongside the filtered payment page. The completed totals use `reviewedAt`; table rows use `createdAt`. `renderPayments` displays four KPI cards above the payment table. The two completed-total cards show the selected period badge and use separate deposit/withdrawal accents. The page scrollbar follows the dark admin palette.
+The `/payments` API returns pending counts and selected-range completed amount/count pairs in `summary.deposits` and `summary.withdrawals`, alongside the filtered payment page. The completed totals use `reviewedAt`; table rows use `createdAt`. `renderPayments` displays four KPI cards above the payment table. The two completed-total cards show the selected period badge and use separate deposit/withdrawal accents. The page scrollbar follows the dark admin palette. In browsers with customizable-select support, dropdown popovers use rounded dark styling with a highlighted selected option; other browsers keep their native picker.
 
 ## Calls left to the implementer
 
