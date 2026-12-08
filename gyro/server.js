@@ -12,6 +12,7 @@ const { submitTournamentJoin } = require("../events/tournamentInteractions");
 const { submitWalletDeposit, submitWalletWithdrawal, validUpiId, walletQrBuffer, MIN_DEPOSIT, MIN_WITHDRAWAL, MAX_AMOUNT, MAX_PROOF_BYTES } = require("../events/walletInteractions");
 const { mountAuth, requireAccount, limitRequests } = require("./auth");
 const { mountDiscordAuth } = require("./discordAuth");
+const { mountAdminApi, mountIpBlockEnforcement } = require("./adminApi");
 const { normalizePaymentReference, isDuplicatePaymentReference } = require("../services/paymentReference");
 const { proofExtension } = require("../services/paymentProof");
 const { getReferralProfile, consumeReferralPrompt, canApplySignupReferral, applySignupReferral, REFERRAL_REWARD } = require("../services/referrals");
@@ -84,6 +85,7 @@ function mountGyro(app, client) {
     });
     app.get("/", (req, res) => res.redirect("/gyro/"));
     app.get("/health", (req, res) => res.send("Discord Bot is running!"));
+    app.get("/gyro/gyro-admin-dashboard-preview.html", (req, res) => res.redirect(302, "/gyro/admin.html"));
     app.use("/gyro/api", api);
     app.use("/gyro", express.static(publicDir));
 
@@ -96,8 +98,10 @@ function mountGyro(app, client) {
         next();
     });
     api.use(express.json({ limit: "8kb" }));
+    const discordSignIn = mountDiscordAuth(api, guildId, client);
+    mountAdminApi(api, guildId, client);
+    mountIpBlockEnforcement(api, guildId);
     mountAuth(api, guildId);
-    const discordSignIn = mountDiscordAuth(api, guildId);
 
     api.get("/dashboard", async (req, res) => {
         const user = req.gyroUser;

@@ -7,6 +7,7 @@ const { withWalletTransaction } = require("../services/wallet");
 const { resolveSignupReferrer, settleSignupReferral } = require("../services/referrals");
 const { isGyroEmailConfigured, sendGyroEmailVerificationCode } = require("../services/gyroEmail");
 const { validEmail, canReceiveMail } = require("../services/gyroEmailAddress");
+const { clientIp } = require("../services/clientIp");
 
 const hashPassword = promisify(scrypt);
 const sessionAge = 7 * 24 * 60 * 60 * 1000;
@@ -58,9 +59,11 @@ function limitRequests(max, interval, keyFor = req => req.gyroUser?._id || req.i
 
 async function startSession(req, res, userId, discordName, authMethod, authIdentifier) {
     const accountSession = randomBytes(32).toString("hex");
+    const now = new Date();
     await Session.create({
         _id: digest(accountSession), userId, discordName, authMethod, authIdentifier,
-        expiresAt: new Date(Date.now() + sessionAge)
+        ip: clientIp(req), createdAt: now, lastSeenAt: now,
+        expiresAt: new Date(now.getTime() + sessionAge)
     });
     const previous = sessionId(req);
     if (previous) await Session.deleteOne({ _id: previous });
@@ -72,6 +75,9 @@ function mountAuth(api, guildId) {
         const id = sessionId(req);
         if (id) {
             const session = await Session.findOne({ _id: id, expiresAt: { $gt: new Date() } }).lean();
+            if (session && (!session.lastSeenAt || Date.now() - new Date(session.lastSeenAt).getTime() > 5 * 60 * 1000)) {
+                await Session.updateOne({ _id: id, expiresAt: { $gt: new Date() } }, { $set: { lastSeenAt: new Date() } });
+            }
             if (session?.discordName) {
                 req.gyroUser = { _id: session.userId, username: session.discordName, displayName: session.discordName, provider: "discord", loginIdentifier: "Discord" };
             } else if (session) {

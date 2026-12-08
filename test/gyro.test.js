@@ -236,6 +236,7 @@ test("dashboard projection omits private guest fields and only returns current r
     t.mock.method(Session, "findOne", ({ _id }) => ({ lean: async () => ({
         userId: _id === token("1".repeat(64)) ? "selected" : "other", discordName: "Fixture"
     }) }));
+    t.mock.method(Session, "updateOne", async () => ({ modifiedCount: 1 }));
     const app = express();
     mountGyro(app, {});
     const host = await serve(t, app);

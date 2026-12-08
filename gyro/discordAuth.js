@@ -1,10 +1,14 @@
 const { createHash, randomBytes, timingSafeEqual } = require("node:crypto");
 const { limitRequests, startSession } = require("./auth");
 const MobileLogin = require("../models/GyroDiscordLogin");
+const { createAdminSession, resolveGuildOwner, writeAdminAudit } = require("./adminAuth");
+const AdminSession = require("../models/GyroAdminSession");
+const { clientIp } = require("../services/clientIp");
 
 const base = "https://discord.com/api/v10";
 const callbackPath = "/gyro/api/auth/discord/callback";
 const stateCookie = "gyro_discord_state";
+const adminStateCookie = "gyro_admin_oauth_state";
 const randomToken = () => randomBytes(32).toString("hex");
 const hexToken = value => typeof value === "string" && /^[0-9a-f]{64}$/.test(value);
 const hash = value => createHash("sha256").update(value).digest("hex");
@@ -26,16 +30,19 @@ function getDiscordConfig() {
     return { clientId, clientSecret, redirectUri: origin.origin + callbackPath, secure: origin.protocol === "https:" };
 }
 
-function mountDiscordAuth(api, guildId) {
+function mountDiscordAuth(api, guildId, client) {
     const config = getDiscordConfig();
-    if (!config) return false;
+    if (!config) {
+        api.get("/admin/auth/discord", (req, res) => res.redirect("/gyro/admin.html?login=unavailable"));
+        return false;
+    }
     const cookieOptions = {
         httpOnly: true, secure: config.secure, sameSite: "lax", path: callbackPath
     };
     const limitOAuth = limitRequests(35, 5 * 60 * 1000);
 
-    function authorize(res, state) {
-        res.cookie(stateCookie, state, { ...cookieOptions, maxAge: 10 * 60 * 1000 });
+    function authorize(res, state, cookie = stateCookie) {
+        res.cookie(cookie, state, { ...cookieOptions, maxAge: 10 * 60 * 1000 });
         const url = new URL("https://discord.com/oauth2/authorize");
         url.search = new URLSearchParams({
             client_id: config.clientId,
@@ -48,6 +55,7 @@ function mountDiscordAuth(api, guildId) {
     }
 
     api.get("/auth/discord", limitOAuth, (req, res) => authorize(res, randomToken()));
+    api.get("/admin/auth/discord", limitOAuth, (req, res) => authorize(res, randomToken(), adminStateCookie));
 
     api.post("/auth/discord/mobile/start", limitOAuth, async (req, res) => {
         const ticket = randomToken();
@@ -81,13 +89,23 @@ function mountDiscordAuth(api, guildId) {
     });
 
     api.get("/auth/discord/callback", limitOAuth, async (req, res) => {
-        const expected = req.headers.cookie?.match(/(?:^|;\s*)gyro_discord_state=([0-9a-f]{64})(?:;|$)/)?.[1];
         const { code, state, error } = req.query;
-        res.clearCookie(stateCookie, cookieOptions);
+        const cookies = req.headers.cookie || "";
+        const adminExpected = cookies.match(/(?:^|;\s*)gyro_admin_oauth_state=([0-9a-f]{64})(?:;|$)/)?.[1];
+        const playerExpected = cookies.match(/(?:^|;\s*)gyro_discord_state=([0-9a-f]{64})(?:;|$)/)?.[1];
+        const matches = expected => expected && typeof state === "string" && /^[0-9a-f]{64}$/.test(state) &&
+            timingSafeEqual(Buffer.from(expected, "hex"), Buffer.from(state, "hex"));
+        const adminFlow = matches(adminExpected);
+        const playerFlow = !adminFlow && matches(playerExpected);
         const finish = status => res.redirect("/gyro/app.html?discord=" + status);
-        if (!expected || typeof state !== "string" || !/^[0-9a-f]{64}$/.test(state) ||
-            !timingSafeEqual(Buffer.from(expected, "hex"), Buffer.from(state, "hex"))) return finish("expired");
-        const mobile = await MobileLogin.findOne({ state, expiresAt: { $gt: new Date() } }).select("_id").lean();
+        const finishAdmin = status => res.redirect("/gyro/admin.html?login=" + status);
+        if (adminFlow) res.clearCookie(adminStateCookie, cookieOptions);
+        else if (playerFlow) res.clearCookie(stateCookie, cookieOptions);
+        if (!adminFlow && !playerFlow) return finish("expired");
+
+        const mobile = playerFlow
+            ? await MobileLogin.findOne({ state, expiresAt: { $gt: new Date() } }).select("_id").lean()
+            : null;
         const complete = async (result, userId, discordName) => {
             if (result === "success") {
                 try {
@@ -103,8 +121,8 @@ function mountDiscordAuth(api, guildId) {
             await MobileLogin.updateOne({ _id: mobile._id, result: { $exists: false } }, { $set: { result, userId, discordName } });
             return res.redirect("/gyro/discord-return.html#" + result);
         };
-        if (error === "access_denied") return complete("cancelled");
-        if (typeof code !== "string" || !code || code.length > 512) return complete("expired");
+        if (error === "access_denied") return adminFlow ? finishAdmin("cancelled") : complete("cancelled");
+        if (typeof code !== "string" || !code || code.length > 512) return adminFlow ? finishAdmin("expired") : complete("expired");
 
         try {
             const exchange = await fetch(base + "/oauth2/token", {
@@ -119,23 +137,40 @@ function mountDiscordAuth(api, guildId) {
                 }),
                 signal: AbortSignal.timeout(10000)
             });
-            if (!exchange.ok) return complete("failed");
+            if (!exchange.ok) return adminFlow ? finishAdmin("failed") : complete("failed");
             const { access_token: token } = await exchange.json();
-            if (typeof token !== "string" || !token) return complete("failed");
+            if (typeof token !== "string" || !token) return adminFlow ? finishAdmin("failed") : complete("failed");
 
             const memberResponse = await fetch(base + "/users/@me/guilds/" + encodeURIComponent(guildId) + "/member", {
                 headers: { Authorization: "Bearer " + token },
                 signal: AbortSignal.timeout(10000)
             });
-            if (memberResponse.status === 404) return complete("membership");
-            if (!memberResponse.ok) return complete("failed");
+            if (memberResponse.status === 404) return adminFlow ? finishAdmin("membership") : complete("membership");
+            if (!memberResponse.ok) return adminFlow ? finishAdmin("failed") : complete("failed");
             const { user, nick } = await memberResponse.json();
             if (typeof user?.id !== "string" || !/^\d{17,20}$/.test(user.id) || typeof user.username !== "string") {
-                return complete("failed");
+                return adminFlow ? finishAdmin("failed") : complete("failed");
+            }
+            if (adminFlow) {
+                const ownerId = await resolveGuildOwner(client, guildId, true);
+                if (!ownerId) return finishAdmin("unavailable");
+                if (user.id !== ownerId) return finishAdmin("not-owner");
+                let sessionHash;
+                try {
+                    sessionHash = await createAdminSession(req, res, {
+                        guildId, ownerId, ownerName: nick || user.global_name || user.username
+                    });
+                    await writeAdminAudit({ guildId, id: ownerId, ip: clientIp(req) }, "admin.login", null, null, { outcome: "success" });
+                } catch (auditError) {
+                    if (sessionHash) await AdminSession.deleteOne({ _id: sessionHash }).catch(() => {});
+                    res.clearCookie("gyro_admin_session", { httpOnly: true, secure: config.secure, sameSite: "strict", path: "/gyro/api/admin" });
+                    return finishAdmin("unavailable");
+                }
+                return finishAdmin("success");
             }
             return complete("success", user.id, nick || user.global_name || user.username);
         } catch {
-            return complete("failed");
+            return adminFlow ? finishAdmin("failed") : complete("failed");
         }
     });
     return true;

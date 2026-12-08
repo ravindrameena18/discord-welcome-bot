@@ -15,6 +15,14 @@ The bot hosts the download page at `/gyro/`, the installable app at `/gyro/app.h
 - Both account types send wallet requests to the existing staff review channel. Closing the roster and running `/tournament-send-room` makes room credentials available to approved Gyro players for the same five-minute window.
 - Set the web service health check to `/health`. If the service sits behind exactly one trusted reverse proxy that overwrites forwarded headers, set `GYRO_TRUST_PROXY=1`.
 
+### Secure admin dashboard
+
+- Open `/gyro/admin.html` on the hosted Gyro service and choose **Continue with Discord**. Only the current owner of the `GUILD_ID` server can sign in. It reuses the Discord OAuth callback already configured above; no shared admin password or new Render secret is needed.
+- The dashboard reads Gyro accounts, wallets, tournaments, and wallet transactions from MongoDB. Email and phone are masked in player lists; opening a player profile reveals them and writes an audit record. Admin sessions are separate from player sessions and expire after eight hours.
+- Payment review actions require a reason and confirmation. Deposit approval credits the player's locked tournament balance. **Mark paid** records a payout you already sent manually; it does not transfer money. A rejected withdrawal returns the held amount.
+- A recent IP is stored only on newly created player sessions and disappears with the existing seven-day session expiry. Historical IPs are not available, and websites cannot read a device MAC address. IP blocks last 1, 7, or 30 days and can affect multiple people using one shared or mobile network.
+- Use the configured Discord server owner's account to sign in. If the owner changes, admin access follows the new owner; previous owner sessions are denied.
+
 ### GitHub Android and Windows releases
 
 The Android APK and Windows x64 EXE display the hosted Gyro app inside their own windows. Android checks on launch and schedules background checks when connected. It downloads a newer signed APK and uses Android's permission and installation prompts. Windows checks on launch and every 30 minutes while running. It downloads updates automatically, notifies players, and installs on quit or when they choose to restart and install. Android and Windows show notifications according to the device's notification settings. The web app remains available from the hosted download page.

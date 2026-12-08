@@ -31,6 +31,9 @@ const sessionSchema = new mongoose.Schema({
     discordName: String,
     authMethod: String,
     authIdentifier: String,
+    ip: { type: String, default: null },
+    createdAt: Date,
+    lastSeenAt: Date,
     expiresAt: { type: Date, required: true, expires: 0 }
 });
 

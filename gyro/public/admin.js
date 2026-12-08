@@ -1,0 +1,315 @@
+(() => {
+  "use strict";
+  const $ = selector => document.querySelector(selector);
+  const state = { view: "overview", period: "today", kind: "all", paymentPeriod: "last90", paymentPage: 1, query: "", action: null };
+  const viewTitles = { overview: "Overview", players: "Players", payments: "Payments", security: "Security & blocks", audit: "Audit log" };
+  const views = { overview: renderOverview, players: renderPlayers, payments: renderPayments, security: renderSecurity, audit: renderAudit };
+
+  function escapeHtml(value) {
+    return String(value ?? "").replace(/[&<>"']/g, character => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
+  }
+  function currency(value) {
+    return new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(Number(value || 0));
+  }
+  function date(value, withTime = true) {
+    if (!value) return "Not recorded";
+    const parsed = new Date(value);
+    if (!Number.isFinite(parsed.getTime())) return "Not recorded";
+    return parsed.toLocaleString("en-IN", withTime
+      ? { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }
+      : { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", year: "numeric" });
+  }
+  function periodSelect(value, id) {
+    return `<select class="select" id="${id}" aria-label="Date range"><option value="today" ${value === "today" ? "selected" : ""}>Today</option><option value="last7" ${value === "last7" ? "selected" : ""}>Last 7 days</option><option value="last30" ${value === "last30" ? "selected" : ""}>Last 30 days</option><option value="last90" ${value === "last90" ? "selected" : ""}>Last 90 days</option></select>`;
+  }
+  function pageHead(title, description, controls = "") {
+    return `<div class="page-head"><div><h1>${escapeHtml(title)}</h1><p>${escapeHtml(description)}</p></div><div class="controls">${controls}</div></div>`;
+  }
+  function kpi(label, value, foot, icon = "•", accent = false) {
+    return `<article class="kpi"><div class="kpi-label">${escapeHtml(label)}<span class="kpi-icon">${escapeHtml(icon)}</span></div><div class="kpi-value ${accent ? "accent" : ""}">${escapeHtml(value)}</div><div class="kpi-foot">${escapeHtml(foot)}</div></article>`;
+  }
+  function showMessage(message, kind = "error") {
+    const node = $("#global-message");
+    node.textContent = message;
+    node.className = "global-message" + (kind === "success" ? " success-message" : "");
+    node.hidden = false;
+    window.clearTimeout(showMessage.timer);
+    showMessage.timer = window.setTimeout(() => { node.hidden = true; }, 7000);
+  }
+  async function api(path, options = {}) {
+    const method = (options.method || "GET").toUpperCase();
+    const headers = { Accept: "application/json", ...(options.body !== undefined ? { "Content-Type": "application/json" } : {}), ...(method !== "GET" && method !== "HEAD" ? { "X-Gyro-Request": "1" } : {}) };
+    const response = await fetch("/gyro/api/admin" + path, {
+      method, credentials: "same-origin", headers,
+      ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {})
+    });
+    if (response.status === 401) {
+      showLogin("expired");
+      throw new Error("Admin session expired. Sign in again.");
+    }
+    if (response.status === 204) return null;
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || "The request could not be completed.");
+    return data;
+  }
+  async function safeLoad(work) {
+    try { await work(); }
+    catch (error) { if (!$("#login-panel").hidden) return; showMessage(error.message || "The request could not be completed."); }
+  }
+  function setView(name) {
+    if (!views[name]) return;
+    state.view = name;
+    document.querySelectorAll(".nav-item").forEach(button => button.classList.toggle("active", button.dataset.view === name));
+    $("#crumb").textContent = viewTitles[name];
+    safeLoad(views[name]);
+    $("#view-root").focus({ preventScroll: true });
+  }
+  function showLogin(status = "") {
+    $("#admin-app").hidden = true;
+    $("#login-panel").hidden = false;
+    const text = {
+      expired: "Your admin session has expired. Please sign in again.",
+      "not-owner": "This Discord account is not the current owner of Gyro’s configured server.",
+      unavailable: "The server owner could not be verified. Check the bot connection and try again.",
+      membership: "This Discord account could not be verified as a member of the configured server.",
+      cancelled: "Discord sign-in was cancelled.",
+      failed: "Discord sign-in did not complete. Please try again."
+    }[status];
+    const notice = $("#login-message");
+    if (text) { notice.textContent = text; notice.hidden = false; }
+    const url = new URL(window.location.href);
+    url.searchParams.delete("login");
+    history.replaceState({}, "", url.pathname + url.hash);
+  }
+  function statusPill(status) {
+    const className = status === "approved" || status === "paid" ? "green" : status === "rejected" ? "red" : status === "review" ? "blue" : "";
+    return `<span class="pill ${className}">${escapeHtml(status || "unknown")}</span>`;
+  }
+
+  async function renderOverview() {
+    const root = $("#view-root");
+    root.innerHTML = pageHead("Overview", "Live Gyro accounts and wallet activity.", periodSelect(state.period, "overview-period")) + `<div id="overview-content"><div class="empty">Loading live server records…</div></div>`;
+    const data = await api("/overview?period=" + encodeURIComponent(state.period));
+    $("#overview-content").innerHTML = `
+      <div class="kpis">
+        ${kpi("Players", data.playersTotal.toLocaleString("en-IN"), `${data.joined} joined in this range`, "P")}
+        ${kpi("Verified email", data.verifiedEmails.toLocaleString("en-IN"), "Gyro accounts", "✓")}
+        ${kpi("Waiting deposits", data.waitingDeposits, "Need payment review", "↓", true)}
+        ${kpi("Waiting withdrawals", data.waitingWithdrawals, "Need payout review", "↑", true)}
+      </div>
+      <div class="split-kpis">
+        ${kpi("Deposits received", currency(data.depositsReceived.amount), `${data.depositsReceived.count} approved · selected range`, "↓", true)}
+        ${kpi("Withdrawals paid", currency(data.withdrawalsPaid.amount), `${data.withdrawalsPaid.count} marked paid · selected range`, "↑", true)}
+      </div>
+      <div class="kpis">
+        ${kpi("Duplicate UTRs", data.duplicateReferences, "Matching deposit references", "!")}
+        ${kpi("Reviewed today", data.reviewedToday, "Payment decisions", "✓")}
+        ${kpi("Joined in range", data.joined, "Gyro account creation dates", "+")}
+        ${kpi("Date range", state.period === "today" ? "Today" : state.period.replace("last", "Last ") + " days", "India Standard Time", "◷")}
+      </div>
+      <section class="panel"><div class="panel-head"><div><div class="panel-title">What this dashboard records</div><div class="panel-sub">Only data present in Gyro’s server records is shown.</div></div></div>
+        <div class="small-note"><strong>Privacy:</strong> new sign-ins record a short-lived public IP while the player session is active. Older IPs are not backfilled. Discord-only users may not have app email or mobile details. Websites cannot read a device MAC address.</div>
+      </section>`;
+  }
+
+  async function renderPlayers() {
+    const root = $("#view-root");
+    root.innerHTML = pageHead("Players", "Search Gyro accounts and wallet-linked Discord members.", `<input id="player-search" class="search-input" type="search" maxlength="80" value="${escapeHtml(state.query)}" placeholder="Name, email, phone or ID"><button id="player-search-button" class="button primary">Search</button>`) + `<section class="panel"><div class="panel-head"><div><div class="panel-title">Player records</div><div class="panel-sub">Email and mobile are masked in this list. Open a profile to reveal them; that access is logged.</div></div><div id="player-count" class="muted"></div></div><div id="player-table" class="table-scroll"><div class="empty">Loading player records…</div></div><div id="player-pagination" class="panel-head"></div></section>
+      <div class="small-note"><strong>IP history:</strong> the latest IP is available only for active sessions created after this feature goes live. MAC address is unavailable to websites.</div>`;
+    await loadPlayers();
+  }
+  async function loadPlayers(page = 1) {
+    const query = new URLSearchParams({ page: String(page) });
+    if (state.query) query.set("q", state.query);
+    const data = await api("/players?" + query.toString());
+    $("#player-count").textContent = `${data.total.toLocaleString("en-IN")} records`;
+    const table = data.players.length ? `<table><thead><tr><th>Player</th><th>Joined</th><th>Email / mobile</th><th>Latest IP</th><th>Wallet</th><th>Profile</th></tr></thead><tbody>${data.players.map(player => `
+      <tr><td><div class="player-cell"><span class="avatar">${escapeHtml(player.name.split(/\s+/).map(x => x[0]).slice(0,2).join("").toUpperCase())}</span><div><span class="player-name">${escapeHtml(player.name)}</span><span class="secondary">${escapeHtml(player.id)}${player.handle ? " · @" + escapeHtml(player.handle) : ""}</span></div></div></td>
+      <td>${escapeHtml(date(player.joinedAt, false))}<span class="secondary">${escapeHtml(player.joinedSource)}</span></td>
+      <td>${escapeHtml(player.email || "Unavailable")}<span class="secondary">${escapeHtml(player.phone || "Unavailable")}</span></td>
+      <td class="mono">${escapeHtml(player.ip || "Not recorded")}</td>
+      <td>${escapeHtml(currency((player.wallet?.balance || 0) + (player.wallet?.lockedBalance || 0) + (player.wallet?.bonusBalance || 0)))}</td>
+      <td><button class="button small" data-player-id="${escapeHtml(player.id)}">Details</button></td></tr>`).join("")}</tbody></table>` : `<div class="empty">No player records matched this search.</div>`;
+    $("#player-table").innerHTML = table;
+    const pages = Math.max(1, Math.ceil(data.total / data.limit));
+    $("#player-pagination").innerHTML = `<span class="muted">Showing ${data.total ? (data.page - 1) * data.limit + 1 : 0}–${Math.min(data.page * data.limit, data.total)} of ${data.total}</span><span class="controls"><button class="button small" data-player-page="${data.page - 1}" ${data.page <= 1 ? "disabled" : ""}>Previous</button><span class="muted">${data.page} / ${pages}</span><button class="button small" data-player-page="${data.page + 1}" ${data.page >= pages ? "disabled" : ""}>Next</button></span>`;
+  }
+
+  async function openPlayer(id) {
+    const data = await api("/players/" + encodeURIComponent(id));
+    $("#player-title").textContent = data.name;
+    const fields = [
+      ["Player ID", data.id], ["Handle", data.handle ? "@" + data.handle : "Not available"],
+      ["Account type", data.provider], ["Joined", date(data.joinedAt)], ["Join source", data.joinedSource],
+      ["Last seen", date(data.lastSeenAt)], ["Email", data.email || "Unavailable"], ["Email status", data.email ? (data.emailVerified ? "Verified" : "Pending") : "Not linked"],
+      ["Mobile", data.phone || "Unavailable"], ["Latest recorded IP", data.lastIp || "Not recorded"],
+      ["Device MAC", "Unavailable to websites"], ["Available wallet", currency(data.wallet.balance)],
+      ["Locked wallet", currency(data.wallet.lockedBalance)], ["Bonus wallet", currency(data.wallet.bonusBalance)]
+    ];
+    $("#player-details").innerHTML = `<div class="details-grid">${fields.map(([label,value]) => `<div class="detail"><span class="detail-label">${escapeHtml(label)}</span><span class="detail-value">${escapeHtml(value)}</span></div>`).join("")}</div>
+      <div class="panel"><div class="panel-head"><div><div class="panel-title">Recent wallet activity</div><div class="panel-sub">UTR for deposits · UPI ID for withdrawals</div></div></div><div class="table-scroll">${data.activity.length ? `<table><thead><tr><th>Type</th><th>Amount</th><th>Reference</th><th>Status</th><th>Date</th></tr></thead><tbody>${data.activity.map(item => `<tr><td>${escapeHtml(item.kind)}</td><td>${escapeHtml(currency(item.amount))}</td><td class="mono">${escapeHtml(item.reference || "—")}</td><td>${statusPill(item.status)}</td><td>${escapeHtml(date(item.createdAt))}</td></tr>`).join("")}</tbody></table>` : `<div class="empty">No wallet activity recorded.</div>`}</div></div>
+      ${data.lastIp ? `<button class="button danger" data-block-ip="${escapeHtml(data.lastIp)}">Block this IP temporarily</button>` : ""}
+      <p class="privacy-note">Opening a player profile is recorded in the admin audit log. IP records are limited to active sign-in sessions; no historical IP is inferred.</p>`;
+    $("#player-dialog").showModal();
+  }
+
+  async function renderPayments() {
+    const root = $("#view-root");
+    const kindOptions = `<select id="payment-kind" class="select" aria-label="Payment type"><option value="all" ${state.kind === "all" ? "selected" : ""}>All requests</option><option value="deposit" ${state.kind === "deposit" ? "selected" : ""}>Deposits</option><option value="withdrawal" ${state.kind === "withdrawal" ? "selected" : ""}>Withdrawals</option></select>`;
+    root.innerHTML = pageHead("Payment review", "Review UTRs and withdrawal UPI IDs. Payouts are sent manually outside Gyro.", `${kindOptions}${periodSelect(state.paymentPeriod, "payment-period")}`) + `<section class="panel"><div class="panel-head"><div><div class="panel-title">Payment requests</div><div class="panel-sub">Only pending requests can be reviewed. Every decision needs a reason and confirmation.</div></div><div id="payment-count" class="muted"></div></div><div id="payments-table" class="table-scroll"><div class="empty">Loading payment requests…</div></div><div id="payments-pagination" class="panel-head"></div></section>
+      <div class="small-note"><strong>Withdrawal safety:</strong> “Mark paid” only records that you have already sent the money yourself. This dashboard never sends a bank or UPI transfer.</div>`;
+    const query = new URLSearchParams({ kind: state.kind, period: state.paymentPeriod, page: String(state.paymentPage) });
+    const data = await api("/payments?" + query.toString());
+    const rows = data.payments;
+    $("#payment-count").textContent = `${data.total.toLocaleString("en-IN")} requests`;
+    $("#payments-table").innerHTML = rows.length ? `<table><thead><tr><th>Request</th><th>Type</th><th>Player</th><th>Amount</th><th>UTR / UPI ID</th><th>Submitted</th><th>Status</th><th>Action</th></tr></thead><tbody>${rows.map(payment => {
+      let actions = "—";
+      if (payment.status === "pending") {
+        actions = payment.kind === "deposit"
+          ? `<button class="button small success" data-payment-id="${escapeHtml(payment.id)}" data-kind="deposit" data-decision="approve">Approve</button> <button class="button small danger" data-payment-id="${escapeHtml(payment.id)}" data-kind="deposit" data-decision="reject">Reject</button>`
+          : `<button class="button small success" data-payment-id="${escapeHtml(payment.id)}" data-kind="withdrawal" data-decision="paid">Mark paid</button> <button class="button small danger" data-payment-id="${escapeHtml(payment.id)}" data-kind="withdrawal" data-decision="reject">Reject</button>`;
+      }
+      const proof = payment.proofUrl ? `<a class="button small" href="${escapeHtml(payment.proofUrl)}" target="_blank" rel="noopener noreferrer">View proof</a>` : "—";
+      return `<tr><td class="mono">${escapeHtml(payment.id)}</td><td>${escapeHtml(payment.kind)}</td><td>${escapeHtml(payment.playerName)}<span class="secondary">${escapeHtml(payment.playerId)}</span></td><td><b>${escapeHtml(currency(payment.amount))}</b></td><td class="mono">${escapeHtml(payment.reference || "Not provided")}<span class="secondary">${escapeHtml(payment.referenceLabel)}</span></td><td>${escapeHtml(date(payment.submittedAt))}</td><td>${statusPill(payment.status)}${payment.reviewReason ? `<span class="secondary">${escapeHtml(payment.reviewReason)}</span>` : ""}</td><td><div class="controls">${proof}${actions}</div></td></tr>`;
+    }).join("")}</tbody></table>` : `<div class="empty">No payment requests found for these filters.</div>`;
+    const pages = Math.max(1, Math.ceil(data.total / data.limit));
+    $("#payments-pagination").innerHTML = `<span class="muted">Showing ${data.total ? (data.page - 1) * data.limit + 1 : 0}–${Math.min(data.page * data.limit, data.total)} of ${data.total}</span><span class="controls"><button class="button small" data-payment-page="${data.page - 1}" ${data.page <= 1 ? "disabled" : ""}>Previous</button><span class="muted">${data.page} / ${pages}</span><button class="button small" data-payment-page="${data.page + 1}" ${data.page >= pages ? "disabled" : ""}>Next</button></span>`;
+  }
+
+  async function renderSecurity() {
+    const root = $("#view-root");
+    root.innerHTML = pageHead("Security & blocks", "Temporary IP blocks for the current Gyro server.", `<button id="add-block" class="button primary">Block an IP</button>`) + `<section class="panel"><div class="panel-head"><div><div class="panel-title">Active IP blocks</div><div class="panel-sub">A shared, mobile, VPN or changing IP can affect other people. Blocks expire automatically.</div></div></div><div id="blocks-table" class="table-scroll"><div class="empty">Loading active blocks…</div></div></section>
+      <div class="small-note"><strong>IP source:</strong> Render’s trusted ingress IP header is validated before use. If no trusted address is present, the dashboard will not infer one. A website cannot read MAC addresses.</div>`;
+    const data = await api("/ip-blocks");
+    $("#blocks-table").innerHTML = data.blocks.length ? `<table><thead><tr><th>IP address</th><th>Reason</th><th>Blocked by</th><th>Started</th><th>Expires</th><th>Action</th></tr></thead><tbody>${data.blocks.map(block => `<tr><td class="mono">${escapeHtml(block.ip)}</td><td>${escapeHtml(block.reason)}</td><td class="mono">${escapeHtml(block.createdBy)}</td><td>${escapeHtml(date(block.createdAt))}</td><td>${escapeHtml(date(block.expiresAt))}</td><td><button class="button small danger" data-unblock-ip="${escapeHtml(block.ip)}">Unblock</button></td></tr>`).join("")}</tbody></table>` : `<div class="empty">There are no active IP blocks.</div>`;
+  }
+
+  async function renderAudit() {
+    const root = $("#view-root");
+    root.innerHTML = pageHead("Audit log", "Recent admin sign-ins, profile views, payment reviews and security changes.") + `<section class="panel"><div id="audit-table" class="table-scroll"><div class="empty">Loading audit entries…</div></div></section>`;
+    const data = await api("/audit");
+    $("#audit-table").innerHTML = data.entries.length ? `<table><thead><tr><th>Time</th><th>Admin</th><th>Action</th><th>Target</th><th>Reason</th><th>IP</th></tr></thead><tbody>${data.entries.map(entry => `<tr><td>${escapeHtml(date(entry.createdAt))}</td><td class="mono">${escapeHtml(entry.actorId)}</td><td>${escapeHtml(entry.action)}</td><td class="mono">${escapeHtml(entry.targetId || "—")}</td><td>${escapeHtml(entry.reason || "—")}</td><td class="mono">${escapeHtml(entry.ip || "Not recorded")}</td></tr>`).join("")}</tbody></table>` : `<div class="empty">No admin audit entries yet.</div>`;
+  }
+
+  function openAction(action) {
+    state.action = action;
+    const dialog = $("#action-dialog");
+    const reason = $("#action-reason");
+    const confirm = $("#action-confirm");
+    const duration = $("#duration-wrap");
+    const ipField = $("#block-ip-wrap");
+    duration.hidden = true;
+    ipField.hidden = true;
+    $("#dialog-title").textContent = "Confirm action";
+    $("#dialog-copy").textContent = "This action will be recorded in the audit log.";
+    $("#confirm-copy").textContent = "I have checked and confirm this action.";
+    $("#action-submit").textContent = "Confirm";
+    confirm.checked = false;
+    reason.value = "";
+    if (action.type === "payment") {
+      $("#dialog-title").textContent = `${action.decision === "reject" ? "Reject" : action.decision === "approve" ? "Approve" : "Mark withdrawal paid"} request`;
+      $("#dialog-copy").textContent = action.decision === "paid"
+        ? "Continue only after you have sent the payout yourself outside Gyro. This dashboard does not transfer money."
+        : action.kind === "deposit" && action.decision === "approve"
+          ? "Check the deposit proof and UTR first. Approval credits the amount to the player’s locked tournament wallet."
+          : action.kind === "withdrawal"
+            ? "Rejecting the request returns the held amount to the player’s wallet."
+            : "Check the deposit proof before rejecting this request.";
+      $("#confirm-copy").textContent = action.decision === "paid" ? "I sent the payout manually." : "I checked the payment details and understand this decision is final.";
+      $("#action-submit").textContent = action.decision === "reject" ? "Reject request" : action.decision === "paid" ? "Mark paid" : "Approve deposit";
+    } else if (action.type === "block") {
+      $("#dialog-title").textContent = "Block IP temporarily";
+      $("#dialog-copy").textContent = "This network address will be prevented from using Gyro APIs until the block expires or you remove it. Shared or mobile IPs may affect other people.";
+      $("#confirm-copy").textContent = "I understand this can affect anyone sharing the same network address.";
+      duration.hidden = false;
+      ipField.hidden = false;
+      $("#block-ip-input").value = action.ip || "";
+      $("#action-submit").textContent = "Block IP";
+    } else {
+      $("#dialog-title").textContent = "Remove IP block";
+      $("#dialog-copy").textContent = `Remove the active block for ${action.ip}? This will let requests from that address use Gyro again.`;
+      $("#confirm-copy").textContent = "I confirm this IP block should be removed.";
+      $("#action-submit").textContent = "Unblock IP";
+    }
+    dialog.showModal();
+  }
+
+  async function submitAction() {
+    const action = state.action;
+    const reason = $("#action-reason").value.trim();
+    if (!action) return;
+    if (!$("#action-confirm").checked) { showMessage("Tick the confirmation box to continue."); return; }
+    if (reason.length < 5 || reason.length > 300) { showMessage("Enter a reason from 5 to 300 characters."); return; }
+    let result;
+    if (action.type === "payment") {
+      result = await api("/payments/" + encodeURIComponent(action.id) + "/review", { method: "POST", body: { decision: action.decision, reason, confirmed: true } });
+    } else if (action.type === "block") {
+      const ip = $("#block-ip-input").value.trim();
+      result = await api("/ip-blocks", { method: "POST", body: { ip, reason, duration: $("#block-duration").value } });
+    } else {
+      result = await api("/ip-blocks/" + encodeURIComponent(action.ip), { method: "DELETE", body: { reason } });
+    }
+    $("#action-dialog").close();
+    showMessage(result?.warning ? `${result.message} ${result.warning}` : result?.message || "Action saved and recorded.", "success");
+    await views[state.view]();
+  }
+
+  document.addEventListener("click", event => {
+    const nav = event.target.closest("[data-view]");
+    if (nav) return setView(nav.dataset.view);
+    const detail = event.target.closest("[data-player-id]");
+    if (detail) return safeLoad(() => openPlayer(detail.dataset.playerId));
+    const page = event.target.closest("[data-player-page]");
+    if (page && !page.disabled) return safeLoad(() => loadPlayers(Number(page.dataset.playerPage)));
+    const paymentPage = event.target.closest("[data-payment-page]");
+    if (paymentPage && !paymentPage.disabled) { state.paymentPage = Number(paymentPage.dataset.paymentPage); return safeLoad(renderPayments); }
+    const review = event.target.closest("[data-payment-id]");
+    if (review) return openAction({ type: "payment", id: review.dataset.paymentId, kind: review.dataset.kind, decision: review.dataset.decision });
+    const block = event.target.closest("[data-block-ip]");
+    if (block) { $("#player-dialog").close(); return openAction({ type: "block", ip: block.dataset.blockIp }); }
+    const unblock = event.target.closest("[data-unblock-ip]");
+    if (unblock) return openAction({ type: "unblock", ip: unblock.dataset.unblockIp });
+    if (event.target.closest("#add-block")) return openAction({ type: "block", ip: "" });
+    if (event.target.closest("[data-close-dialog]")) $("#action-dialog").close();
+    if (event.target.closest("[data-close-player]")) $("#player-dialog").close();
+  });
+  document.addEventListener("change", event => {
+    if (event.target.id === "overview-period") { state.period = event.target.value; safeLoad(renderOverview); }
+    if (event.target.id === "payment-kind") { state.kind = event.target.value; state.paymentPage = 1; safeLoad(renderPayments); }
+    if (event.target.id === "payment-period") { state.paymentPeriod = event.target.value; state.paymentPage = 1; safeLoad(renderPayments); }
+  });
+  document.addEventListener("submit", event => {
+    if (event.target.id === "action-form") {
+      event.preventDefault();
+      safeLoad(submitAction);
+    }
+  });
+  $("#player-search-button").addEventListener("click", () => {
+    state.query = $("#player-search").value.trim();
+    safeLoad(() => loadPlayers(1));
+  });
+  document.addEventListener("keydown", event => {
+    if (event.key === "Enter" && event.target.id === "player-search") {
+      event.preventDefault();
+      $("#player-search-button").click();
+    }
+  });
+  $("#logout").addEventListener("click", () => safeLoad(async () => {
+    await api("/logout", { method: "POST", body: {} });
+    showLogin("");
+  }));
+
+  (async () => {
+    try {
+      const session = await api("/session");
+      $("#admin-name").textContent = session.admin.name + " · owner";
+      $("#login-panel").hidden = true;
+      $("#admin-app").hidden = false;
+      setView("overview");
+    } catch {
+      const query = new URLSearchParams(window.location.search);
+      const status = query.get("login") || "";
+      showLogin(status);
+    }
+  })();
+})();

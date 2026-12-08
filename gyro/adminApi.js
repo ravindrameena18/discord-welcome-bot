@@ -1,0 +1,422 @@
+const express = require("express");
+const { isIP } = require("node:net");
+const Account = require("../models/GyroAccount").Account;
+const Session = require("../models/GyroAccount").Session;
+const Wallet = require("../models/Wallet");
+const WalletTransaction = require("../models/WalletTransaction");
+const Tournament = require("../models/Tournament");
+const IpBlock = require("../models/GyroIpBlock");
+const { clientIp } = require("../services/clientIp");
+const { requireAdmin, revokeAdminSession, writeAdminAudit } = require("./adminAuth");
+const { reviewStatus, reviewWalletRequest } = require("../services/walletAdminReview");
+const { withWalletTransaction } = require("../services/wallet");
+const { limitRequests } = require("./auth");
+
+const IST_OFFSET_MS = 330 * 60 * 1000;
+const allowedPeriods = new Set(["today", "last7", "last30", "last90"]);
+const allowedKinds = new Set(["all", "deposit", "withdrawal"]);
+const playerPageSize = 50;
+const auditPageSize = 100;
+
+function periodStart(period, now = new Date()) {
+    if (!allowedPeriods.has(period)) return null;
+    const indiaNow = new Date(now.getTime() + IST_OFFSET_MS);
+    const dayStartUtc = Date.UTC(indiaNow.getUTCFullYear(), indiaNow.getUTCMonth(), indiaNow.getUTCDate());
+    const days = period === "today" ? 1 : Number(period.slice(4));
+    return new Date(dayStartUtc - IST_OFFSET_MS - (days - 1) * 86400000);
+}
+
+function escapeRegex(value) {
+    return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function maskEmail(value) {
+    if (typeof value !== "string" || !value.includes("@")) return null;
+    const [local, ...domainParts] = value.split("@");
+    const domain = domainParts.join("@");
+    if (!local || !domain) return null;
+    const visible = local.length <= 2 ? local[0] : local[0] + "•••" + local.at(-1);
+    return visible + "@" + domain;
+}
+
+function maskPhone(value) {
+    if (typeof value !== "string") return null;
+    const digits = value.replace(/\D/g, "");
+    if (digits.length < 4) return "••••";
+    return (value.startsWith("+91") ? "+91 " : "") + "••••••" + digits.slice(-4);
+}
+
+function pageNumber(value) {
+    const parsed = Number(value);
+    return Number.isSafeInteger(parsed) && parsed > 0 ? Math.min(parsed, 10000) : 1;
+}
+
+function safeNumber(value) {
+    const parsed = Number(value || 0);
+    return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function safeProofUrl(value) {
+    if (typeof value !== "string") return null;
+    try {
+        const url = new URL(value);
+        return url.protocol === "https:" && url.hostname.endsWith(".discordapp.com") ? url.toString() : null;
+    } catch {
+        return null;
+    }
+}
+
+function mountAdminApi(api, guildId, client) {
+    const router = express.Router();
+    const ownerOnly = requireAdmin(client, guildId);
+    const readLimit = limitRequests(120, 60 * 1000, req => req.gyroAdmin?.id || req.ip);
+    const writeLimit = limitRequests(20, 60 * 1000, req => req.gyroAdmin?.id || req.ip);
+    router.use((req, res, next) => {
+        res.set("Cache-Control", "no-store");
+        next();
+    });
+
+    router.get("/session", ownerOnly, readLimit, (req, res) => {
+        res.json({ authenticated: true, admin: { id: req.gyroAdmin.id, name: req.gyroAdmin.name } });
+    });
+
+    router.post("/logout", ownerOnly, writeLimit, async (req, res) => {
+        try {
+            await writeAdminAudit(req.gyroAdmin, "admin.logout");
+        } catch {
+            console.warn("GYRO ADMIN LOGOUT AUDIT FAILED");
+        } finally {
+            await revokeAdminSession(req, res);
+        }
+        res.sendStatus(204);
+    });
+
+    router.get("/overview", ownerOnly, readLimit, async (req, res) => {
+        const period = req.query.period || "today";
+        const start = periodStart(period);
+        if (!start) return res.status(400).json({ error: "Choose today, last7, last30 or last90." });
+        const now = new Date();
+        const todayStart = periodStart("today", now);
+        const match = { guildId, kind: { $in: ["deposit", "withdrawal"] }, createdAt: { $gte: start, $lte: now } };
+        const [payments, waitingDeposits, waitingWithdrawals, duplicateRows, accountIds, walletIds, transactionIds, tournamentIds, verifiedEmails, joined, reviewedToday] = await Promise.all([
+            WalletTransaction.aggregate([
+                { $match: match },
+                { $group: { _id: { kind: "$kind", status: "$status" }, count: { $sum: 1 }, amount: { $sum: "$amount" } } }
+            ]),
+            WalletTransaction.countDocuments({ guildId, kind: "deposit", status: "pending" }),
+            WalletTransaction.countDocuments({ guildId, kind: "withdrawal", status: "pending" }),
+            WalletTransaction.aggregate([
+                { $match: { guildId, kind: "deposit", paymentReference: { $type: "string" } } },
+                { $group: { _id: "$paymentReference", count: { $sum: 1 } } },
+                { $match: { count: { $gt: 1 } } },
+                { $count: "total" }
+            ]),
+            Account.distinct("_id"),
+            Wallet.distinct("userId", { guildId }),
+            WalletTransaction.distinct("userId", { guildId }),
+            Tournament.distinct("participants.userId", { guildId }),
+            Account.countDocuments({ emailVerifiedAt: { $type: "date" } }),
+            Account.countDocuments({ createdAt: { $gte: start, $lte: now } }),
+            WalletTransaction.countDocuments({ guildId, reviewedAt: { $gte: todayStart, $lte: now } })
+        ]);
+        const playersTotal = new Set([...accountIds, ...walletIds, ...transactionIds, ...tournamentIds]).size;
+        const totals = { depositsReceived: { count: 0, amount: 0 }, withdrawalsPaid: { count: 0, amount: 0 } };
+        for (const row of payments) {
+            if (row._id.kind === "deposit" && row._id.status === "approved") {
+                totals.depositsReceived = { count: row.count, amount: safeNumber(row.amount) };
+            }
+            if (row._id.kind === "withdrawal" && row._id.status === "paid") {
+                totals.withdrawalsPaid = { count: row.count, amount: safeNumber(row.amount) };
+            }
+        }
+        res.json({
+            period,
+            playersTotal,
+            verifiedEmails,
+            joined,
+            depositsReceived: totals.depositsReceived,
+            withdrawalsPaid: totals.withdrawalsPaid,
+            waitingDeposits,
+            waitingWithdrawals,
+            duplicateReferences: duplicateRows[0]?.total || 0,
+            reviewedToday
+        });
+    });
+
+    router.get("/players", ownerOnly, readLimit, async (req, res) => {
+        const page = pageNumber(req.query.page);
+        const query = typeof req.query.q === "string" ? req.query.q.trim().slice(0, 80) : "";
+        const regex = query ? new RegExp(escapeRegex(query), "i") : null;
+        const accountFilter = regex ? { $or: [
+            { _id: regex }, { displayName: regex }, { username: regex }, { handle: regex }, { email: regex }, { phone: regex }
+        ] } : {};
+        const now = new Date();
+        const [accounts, wallets, ledgerPlayers, tournamentPlayers, sessions] = await Promise.all([
+            Account.find(accountFilter).select("_id displayName username handle email phone emailVerifiedAt createdAt").sort({ createdAt: -1 }).limit(10000).lean(),
+            Wallet.find({ guildId }).select("userId balance lockedBalance bonusBalance").lean(),
+            WalletTransaction.aggregate([
+                { $match: { guildId } },
+                { $group: {
+                    _id: "$userId",
+                    firstActivityAt: { $min: "$createdAt" },
+                    lastActivityAt: { $max: "$createdAt" },
+                    referralCount: { $sum: { $cond: [{ $eq: ["$kind", "referral_reward"] }, 1, 0] } }
+                } }
+            ]),
+            Tournament.aggregate([
+                { $match: { guildId } },
+                { $unwind: "$participants" },
+                { $group: {
+                    _id: "$participants.userId",
+                    firstTournamentAt: { $min: "$participants.joinedAt" },
+                    lastTournamentAt: { $max: "$participants.joinedAt" }
+                } }
+            ]),
+            Session.find({ expiresAt: { $gt: now } }).select("userId ip createdAt lastSeenAt expiresAt").sort({ lastSeenAt: -1, createdAt: -1 }).lean()
+        ]);
+
+        const players = new Map();
+        for (const account of accounts) players.set(account._id, {
+            id: account._id,
+            name: account.displayName || account.username || "Gyro player",
+            handle: account.handle || account.username || null,
+            provider: "Gyro account",
+            joinedAt: account.createdAt || null,
+            joinedSource: "Account created",
+            email: account.email || null,
+            phone: account.phone || null,
+            emailVerified: Boolean(account.emailVerifiedAt),
+            wallet: { balance: 0, lockedBalance: 0, bonusBalance: 0 },
+            referralCount: 0,
+            lastActivityAt: null,
+            lastSeenAt: null,
+            ip: null
+        });
+        const addPlayer = (id, patch) => {
+            if (!players.has(id)) players.set(id, {
+                id, name: "Discord player", handle: null, provider: "Discord", joinedAt: null,
+                joinedSource: "First recorded activity", email: null, phone: null, emailVerified: false,
+                wallet: { balance: 0, lockedBalance: 0, bonusBalance: 0 }, referralCount: 0,
+                lastActivityAt: null, lastSeenAt: null, ip: null
+            });
+            Object.assign(players.get(id), patch);
+        };
+        for (const row of wallets) addPlayer(row.userId, { wallet: {
+            balance: safeNumber(row.balance), lockedBalance: safeNumber(row.lockedBalance), bonusBalance: safeNumber(row.bonusBalance)
+        } });
+        for (const row of ledgerPlayers) addPlayer(row._id, {
+            ...(row.firstActivityAt ? { joinedAt: players.get(row._id)?.joinedAt || row.firstActivityAt } : {}),
+            referralCount: row.referralCount || 0,
+            lastActivityAt: row.lastActivityAt || null
+        });
+        for (const row of tournamentPlayers) {
+            const player = players.get(row._id);
+            const first = row.firstTournamentAt || null;
+            addPlayer(row._id, {
+                ...(!player?.joinedAt && first ? { joinedAt: first } : {}),
+                lastActivityAt: !player?.lastActivityAt || (row.lastTournamentAt && row.lastTournamentAt > player.lastActivityAt)
+                    ? row.lastTournamentAt : player.lastActivityAt
+            });
+        }
+        for (const session of sessions) {
+            const player = players.get(session.userId);
+            if (!player) continue;
+            const seenAt = session.lastSeenAt || session.createdAt || null;
+            const patch = {};
+            if (seenAt && (!player.lastSeenAt || new Date(seenAt) > new Date(player.lastSeenAt))) patch.lastSeenAt = seenAt;
+            if (!player.ip && session.ip) patch.ip = session.ip;
+            if (Object.keys(patch).length) addPlayer(session.userId, patch);
+        }
+
+        let rows = [...players.values()];
+        if (regex) rows = rows.filter(player => regex.test([
+            player.id, player.name, player.handle || "", player.email || "", player.phone || "", player.ip || ""
+        ].join(" ")));
+        rows.sort((a, b) => new Date(b.joinedAt || b.lastActivityAt || 0) - new Date(a.joinedAt || a.lastActivityAt || 0));
+        const total = rows.length;
+        const pageRows = rows.slice((page - 1) * playerPageSize, page * playerPageSize).map(player => ({
+            ...player,
+            email: maskEmail(player.email),
+            phone: maskPhone(player.phone)
+        }));
+        res.json({ page, limit: playerPageSize, total, players: pageRows });
+    });
+
+    router.get("/players/:userId", ownerOnly, readLimit, async (req, res) => {
+        const userId = req.params.userId;
+        if (!/^[a-zA-Z0-9_-]{1,80}$/.test(userId)) return res.sendStatus(404);
+        const [account, wallet, transactions, session, ipSession, tournament] = await Promise.all([
+            Account.findById(userId).select("_id displayName username handle email phone emailVerifiedAt createdAt").lean(),
+            Wallet.findOne({ guildId, userId }).select("balance lockedBalance bonusBalance").lean(),
+            WalletTransaction.find({ guildId, userId }).select("kind status amount paymentReference upiId createdAt reviewedAt").sort({ createdAt: -1 }).limit(20).lean(),
+            Session.findOne({ userId, expiresAt: { $gt: new Date() } }).select("ip createdAt lastSeenAt").sort({ lastSeenAt: -1, createdAt: -1 }).lean(),
+            Session.findOne({ userId, expiresAt: { $gt: new Date() }, ip: { $type: "string" } }).select("ip").sort({ lastSeenAt: -1, createdAt: -1 }).lean(),
+            Tournament.findOne({ guildId, "participants.userId": userId }).select("participants.joinedAt").sort({ "participants.joinedAt": 1 }).lean()
+        ]);
+        if (!account && !wallet && !transactions.length && !tournament) return res.sendStatus(404);
+        await writeAdminAudit(req.gyroAdmin, "player.details.view", userId);
+        const joinedAt = account?.createdAt || tournament?.participants?.find(participant => participant.userId === userId)?.joinedAt || transactions.at(-1)?.createdAt || null;
+        res.json({
+            id: userId,
+            name: account?.displayName || account?.username || "Discord player",
+            handle: account?.handle || account?.username || null,
+            provider: account ? "Gyro account" : "Discord",
+            email: account?.email || null,
+            phone: account?.phone || null,
+            emailVerified: Boolean(account?.emailVerifiedAt),
+            joinedAt,
+            joinedSource: account ? "Account created" : "First recorded activity",
+            lastSeenAt: session?.lastSeenAt || session?.createdAt || null,
+            lastIp: ipSession?.ip || null,
+            macAddress: null,
+            wallet: {
+                balance: safeNumber(wallet?.balance),
+                lockedBalance: safeNumber(wallet?.lockedBalance),
+                bonusBalance: safeNumber(wallet?.bonusBalance)
+            },
+            activity: transactions.map(transaction => ({
+                kind: transaction.kind,
+                status: transaction.status,
+                amount: transaction.amount,
+                reference: transaction.kind === "deposit" ? transaction.paymentReference : transaction.kind === "withdrawal" ? transaction.upiId : null,
+                createdAt: transaction.createdAt,
+                reviewedAt: transaction.reviewedAt
+            }))
+        });
+    });
+
+    router.get("/payments", ownerOnly, readLimit, async (req, res) => {
+        const kind = req.query.kind || "all";
+        const period = req.query.period || "last90";
+        const page = pageNumber(req.query.page);
+        const limit = 50;
+        const start = periodStart(period);
+        if (!allowedKinds.has(kind)) return res.status(400).json({ error: "Choose all, deposit or withdrawal." });
+        if (!start) return res.status(400).json({ error: "Choose today, last7, last30 or last90." });
+        const filter = { guildId, kind: kind === "all" ? { $in: ["deposit", "withdrawal"] } : kind, createdAt: { $gte: start, $lte: new Date() } };
+        const [transactions, total] = await Promise.all([WalletTransaction.find(filter)
+            .select("_id kind userId amount payerName paymentReference upiId proofUrl status createdAt reviewedAt reviewedBy reviewReason")
+            .sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).lean(), WalletTransaction.countDocuments(filter)]);
+        const ids = [...new Set(transactions.map(transaction => transaction.userId))];
+        const accounts = await Account.find({ _id: { $in: ids } }).select("_id displayName username handle").lean();
+        const nameById = new Map(accounts.map(account => [account._id, account.displayName || account.handle || account.username]));
+        res.json({ kind, period, page, limit, total, payments: transactions.map(transaction => ({
+            id: transaction._id,
+            kind: transaction.kind,
+            playerId: transaction.userId,
+            playerName: nameById.get(transaction.userId) || "Discord player",
+            amount: transaction.amount,
+            payerName: transaction.payerName || null,
+            reference: transaction.kind === "deposit" ? transaction.paymentReference || null : transaction.upiId || null,
+            referenceLabel: transaction.kind === "deposit" ? "UTR" : "UPI ID",
+            proofUrl: safeProofUrl(transaction.proofUrl),
+            status: transaction.status,
+            submittedAt: transaction.createdAt,
+            reviewedAt: transaction.reviewedAt,
+            reviewedBy: transaction.reviewedBy,
+            reviewReason: transaction.reviewReason || null
+        })) });
+    });
+
+    router.post("/payments/:id/review", ownerOnly, writeLimit, async (req, res) => {
+        const id = req.params.id;
+        const decision = req.body?.decision;
+        const reason = typeof req.body?.reason === "string" ? req.body.reason.trim() : "";
+        if (req.body?.confirmed !== true) return res.status(400).json({ error: "Confirm the payment decision before continuing." });
+        if (reason.length < 5 || reason.length > 300) return res.status(400).json({ error: "Enter a reason from 5 to 300 characters." });
+        const original = await WalletTransaction.findOne({ _id: id, guildId, kind: { $in: ["deposit", "withdrawal"] } })
+            .select("kind status paymentReference").lean();
+        if (!original) return res.sendStatus(404);
+        if (original.status !== "pending") return res.status(409).json({ error: "This payment request has already been reviewed." });
+        if (!reviewStatus(original.kind, decision)) return res.status(400).json({ error: "That decision does not apply to this payment type." });
+        if (original.kind === "deposit" && decision === "approve" && !original.paymentReference) {
+            return res.status(409).json({ error: "This deposit has no UTR reference. Do not approve it until the player submits a UTR." });
+        }
+        const transaction = await reviewWalletRequest({
+            transactionId: id,
+            guildId,
+            kind: original.kind,
+            decision,
+            reviewedBy: req.gyroAdmin.id,
+            reason,
+            admin: req.gyroAdmin
+        });
+        if (!transaction) return res.status(409).json({ error: "This request changed while you reviewed it. Refresh the page." });
+        let warning = null;
+        if (transaction.kind === "deposit" && transaction.status === "approved" && !transaction.userId.startsWith("gyro_")) {
+            try {
+                const guild = client.guilds.cache.get(guildId) || await client.guilds.fetch(guildId);
+                await require("../events/walletInteractions").addEsportsRole(
+                    guild, transaction.userId, null, "Wallet deposit verified by Gyro owner"
+                );
+            } catch (error) {
+                warning = "The deposit was credited, but the E-Sports role could not be assigned. Check the bot's role settings.";
+                console.warn("GYRO ADMIN DEPOSIT ROLE ASSIGNMENT FAILED:", error.code || error.name || "Error");
+            }
+        }
+        res.json({ message: `Payment marked ${transaction.status}.`, status: transaction.status, warning });
+    });
+
+    router.get("/ip-blocks", ownerOnly, readLimit, async (req, res) => {
+        const blocks = await IpBlock.find({ guildId, expiresAt: { $gt: new Date() } })
+            .select("ip reason createdBy createdAt expiresAt").sort({ createdAt: -1 }).limit(500).lean();
+        res.json({ blocks });
+    });
+
+    router.post("/ip-blocks", ownerOnly, writeLimit, async (req, res) => {
+        const ip = typeof req.body?.ip === "string" ? req.body.ip.trim() : "";
+        const reason = typeof req.body?.reason === "string" ? req.body.reason.trim() : "";
+        const durationMs = { "1d": 86400000, "7d": 7 * 86400000, "30d": 30 * 86400000 }[req.body?.duration];
+        if (isIP(ip) === 0) return res.status(400).json({ error: "Enter one valid IPv4 or IPv6 address." });
+        if (reason.length < 5 || reason.length > 300) return res.status(400).json({ error: "Enter a reason from 5 to 300 characters." });
+        if (!durationMs) return res.status(400).json({ error: "Choose a 1, 7 or 30 day block." });
+        const createdAt = new Date();
+        const expiresAt = new Date(createdAt.getTime() + durationMs);
+        await withWalletTransaction(async session => {
+            await IpBlock.findOneAndUpdate({ guildId, ip }, {
+                $set: { reason, createdBy: req.gyroAdmin.id, createdAt, expiresAt }
+            }, { upsert: true, new: true, runValidators: true, session });
+            await writeAdminAudit(req.gyroAdmin, "ip.block", ip, reason, { expiresAt }, session);
+        });
+        res.status(201).json({ message: "IP blocked temporarily.", ip, expiresAt });
+    });
+
+    router.delete("/ip-blocks/:ip", ownerOnly, writeLimit, async (req, res) => {
+        const ip = req.params.ip;
+        const reason = typeof req.body?.reason === "string" ? req.body.reason.trim() : "";
+        if (isIP(ip) === 0) return res.status(400).json({ error: "Enter a valid IPv4 or IPv6 address." });
+        if (reason.length < 5 || reason.length > 300) return res.status(400).json({ error: "Enter a reason from 5 to 300 characters." });
+        const removed = await withWalletTransaction(async session => {
+            const block = await IpBlock.findOneAndDelete({ guildId, ip }).session(session);
+            if (block) await writeAdminAudit(req.gyroAdmin, "ip.unblock", ip, reason, null, session);
+            return block;
+        });
+        if (!removed) return res.status(404).json({ error: "No active block was found for that address." });
+        res.json({ message: "IP block removed." });
+    });
+
+    router.get("/audit", ownerOnly, readLimit, async (req, res) => {
+        const limit = Math.max(1, Math.min(Number(req.query.limit) || auditPageSize, auditPageSize));
+        const entries = await require("../models/GyroAdminAudit").find({ guildId })
+            .select("actorId action targetId reason ip details createdAt").sort({ createdAt: -1 }).limit(limit).lean();
+        res.json({ entries });
+    });
+
+    api.use("/admin", router);
+}
+
+function mountIpBlockEnforcement(api, guildId) {
+    api.use(async (req, res, next) => {
+        const ip = clientIp(req);
+        if (!ip) return next();
+        try {
+            const blocked = await IpBlock.exists({ guildId, ip, expiresAt: { $gt: new Date() } });
+            if (blocked) return res.status(403).json({ code: "IP_BLOCKED", error: "This network address is temporarily blocked." });
+            return next();
+        } catch (error) {
+            return next(error);
+        }
+    });
+}
+
+module.exports = { mountAdminApi, mountIpBlockEnforcement, periodStart };

@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Gyro Esports · Admin</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="admin.css">
+  <script src="admin.js" defer></script>
+</head>
+<body>
+  <main id="login-panel" class="login-panel" hidden>
+    <div class="brand-mark">GR</div>
+    <p class="eyebrow">GYRO ESPORTS · ADMIN</p>
+    <h1>Admin dashboard</h1>
+    <p class="muted">Sign in with Discord. Only the current Discord server owner for Gyro’s configured server can access this dashboard.</p>
+    <a class="button primary wide" href="/gyro/api/admin/auth/discord">Continue with Discord</a>
+    <p id="login-message" class="notice" role="status" hidden></p>
+    <p class="privacy-note">Admin activity is recorded. Contact details are masked in lists. Device MAC addresses are not available to websites.</p>
+  </main>
+
+  <div id="admin-app" class="app" hidden>
+    <aside class="sidebar">
+      <a class="brand" href="/gyro/admin.html" aria-label="Gyro admin home"><span class="brand-mark">GR</span><span><b>GYRO ESPORTS</b><small>ADMIN CONSOLE</small></span></a>
+      <p class="nav-label">Workspace</p>
+      <nav id="navigation" class="navigation" aria-label="Admin sections">
+        <button class="nav-item active" data-view="overview"><span>◫</span> Overview</button>
+        <button class="nav-item" data-view="players"><span>♙</span> Players</button>
+        <button class="nav-item" data-view="payments"><span>₹</span> Payments</button>
+        <button class="nav-item" data-view="security"><span>◇</span> Security &amp; blocks</button>
+        <button class="nav-item" data-view="audit"><span>≡</span> Audit log</button>
+      </nav>
+      <div class="sidebar-note"><b>Privacy</b><p>Recent sign-in IPs are retained only while the related player session is active.</p></div>
+    </aside>
+
+    <section class="workspace">
+      <header class="topbar">
+        <div><span class="muted">Gyro Esports</span><span class="slash">/</span><b id="crumb">Overview</b></div>
+        <div class="top-actions"><span id="admin-name" class="admin-name"></span><button id="logout" class="button subtle">Sign out</button></div>
+      </header>
+      <div id="global-message" class="global-message" role="status" hidden></div>
+      <main id="view-root" class="view-root" tabindex="-1"></main>
+    </section>
+  </div>
+
+  <dialog id="action-dialog" class="action-dialog">
+    <form id="action-form" method="dialog">
+      <div class="dialog-head"><div><p class="eyebrow">CONFIRM ADMIN ACTION</p><h2 id="dialog-title">Review request</h2></div><button type="button" class="icon-button" data-close-dialog aria-label="Close">×</button></div>
+      <p id="dialog-copy" class="muted"></p>
+      <label id="duration-wrap" class="field" hidden>Block duration
+        <select id="block-duration"><option value="1d">1 day</option><option value="7d">7 days</option><option value="30d">30 days</option></select>
+      </label>
+      <label id="block-ip-wrap" class="field" hidden>IP address
+        <input id="block-ip-input" type="text" inputmode="decimal" maxlength="45" autocomplete="off" placeholder="IPv4 or IPv6 address">
+      </label>
+      <label class="field">Reason
+        <textarea id="action-reason" rows="3" minlength="5" maxlength="300" required placeholder="Write a short reason (5–300 characters)"></textarea>
+      </label>
+      <label class="confirm-row"><input id="action-confirm" type="checkbox" required><span id="confirm-copy">I have checked this action.</span></label>
+      <div class="dialog-actions"><button type="button" class="button subtle" data-close-dialog>Cancel</button><button id="action-submit" class="button primary" type="submit">Confirm</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="player-dialog" class="player-dialog">
+    <div class="dialog-head"><div><p class="eyebrow">PLAYER PROFILE</p><h2 id="player-title">Player</h2></div><button type="button" class="icon-button" data-close-player aria-label="Close">×</button></div>
+    <div id="player-details" class="player-details"></div>
+  </dialog>
+</body>
+</html>

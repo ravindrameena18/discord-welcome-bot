@@ -17,6 +17,7 @@ const config = require("../config/config.json");
 const Wallet = require("../models/Wallet");
 const WalletTransaction = require("../models/WalletTransaction");
 const { withWalletTransaction, ensureWallet, debitWallet, creditWallet, creditLockedWallet, refundWithdrawalWallet } = require("../services/wallet");
+const { reviewWalletRequest } = require("../services/walletAdminReview");
 const { normalizePaymentReference, isDuplicatePaymentReference } = require("../services/paymentReference");
 const { isSupportedProof } = require("../services/paymentProof");
 
@@ -527,29 +528,13 @@ async function handleWalletReview(interaction, parts) {
 
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const nextStatus = decision === "approve" ? "approved" : decision === "paid" ? "paid" : "rejected";
-    const transaction = await withWalletTransaction(async session => {
-        const pending = await WalletTransaction.findOne({
-            _id: transactionId,
-            guildId: interaction.guildId,
-            kind: expectedKind,
-            status: "pending"
-        }).session(session);
-        if (!pending || pending.reviewMessageId !== interaction.message.id) return null;
-
-        const changed = await WalletTransaction.updateOne(
-            { _id: transactionId, status: "pending" },
-            { $set: { status: nextStatus, reviewedAt: new Date(), reviewedBy: interaction.user.id } },
-            { session }
-        );
-        if (changed.modifiedCount !== 1) return null;
-
-        if (expectedKind === "deposit" && nextStatus === "approved") {
-            await creditLockedWallet(session, pending.guildId, pending.userId, pending.amount);
-        } else if (expectedKind === "withdrawal" && nextStatus === "rejected") {
-            await refundWithdrawalWallet(session, pending.guildId, pending.userId, pending.amount, pending.balancePool);
-        }
-
-        return WalletTransaction.findById(transactionId).session(session);
+    const transaction = await reviewWalletRequest({
+        transactionId,
+        guildId: interaction.guildId,
+        kind: expectedKind,
+        decision,
+        reviewedBy: interaction.user.id,
+        reviewMessageId: interaction.message.id
     });
 
     if (!transaction) {
@@ -682,4 +667,4 @@ async function handleWalletInteraction(interaction) {
     return false;
 }
 
-module.exports = { handleWalletInteraction, ensureWalletPanel, syncApprovedDepositRoles, submitWalletDeposit, submitWalletWithdrawal, validUpiId, walletQrBuffer, MIN_DEPOSIT, MIN_WITHDRAWAL, MAX_AMOUNT, MAX_PROOF_BYTES };
+module.exports = { handleWalletInteraction, ensureWalletPanel, syncApprovedDepositRoles, addEsportsRole, submitWalletDeposit, submitWalletWithdrawal, validUpiId, walletQrBuffer, MIN_DEPOSIT, MIN_WITHDRAWAL, MAX_AMOUNT, MAX_PROOF_BYTES };

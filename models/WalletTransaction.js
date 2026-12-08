@@ -23,7 +23,8 @@ const walletTransactionSchema = new mongoose.Schema({
     tournamentId: { type: String, default: null },
     reviewMessageId: { type: String, default: null },
     reviewedBy: { type: String, default: null },
-    reviewedAt: { type: Date, default: null }
+    reviewedAt: { type: Date, default: null },
+    reviewReason: { type: String, default: null, maxlength: 300 }
 }, { timestamps: true });
 
 walletTransactionSchema.index({ guildId: 1, userId: 1, createdAt: -1 });
