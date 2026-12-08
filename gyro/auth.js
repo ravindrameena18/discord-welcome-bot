@@ -101,7 +101,7 @@ function mountAuth(api, guildId) {
 
     const limitAuth = limitRequests(20, 10 * 60 * 1000, req => req.ip);
     const limitRegistration = limitRequests(8, 10 * 60 * 1000, req => req.ip);
-    const limitEmailOtpByIp = limitRequests(20, 60 * 60 * 1000, req => req.ip);
+    const limitEmailOtpByIp = limitRequests(10, 60 * 60 * 1000, req => req.ip);
     const limitEmailOtpByAddress = limitRequests(3, 60 * 60 * 1000, req => normalizedEmail(req.body?.email) || req.ip);
     api.post("/auth/email-otp/request", limitEmailOtpByIp, limitEmailOtpByAddress, async (req, res) => {
         const email = normalizedEmail(req.body?.email);
