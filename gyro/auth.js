@@ -12,6 +12,17 @@ const sessionAge = 7 * 24 * 60 * 60 * 1000;
 const digest = value => createHash("sha256").update(value).digest("hex");
 const normalizedEmail = value => typeof value === "string" ? value.trim().toLowerCase() : "";
 const validEmail = value => value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+function indianMobile(value) {
+    const input = typeof value === "string" ? value.trim() : "";
+    const compact = input.replace(/[\s().-]/g, "");
+    if (input.length > 24 || !/^\+?\d{10,12}$/.test(compact)) return null;
+    const digits = compact.replace(/^\+/, "");
+    const local = digits.length === 12 && digits.startsWith("91") ? digits.slice(2) : digits;
+    if (!/^[1-9]\d{9}$/.test(local)) return null;
+    const phone = "+91" + local;
+    return { phone, phoneAliases: [phone, local, "91" + local] };
+}
+
 function emailVerificationDigest(email, value) {
     const secret = process.env.GYRO_EMAIL_OTP_SECRET?.trim();
     if (!secret || secret.length < 32) return null;
@@ -95,12 +106,20 @@ function mountAuth(api, guildId) {
     api.post("/auth/email-otp/request", limitEmailOtpByIp, limitEmailOtpByAddress, async (req, res) => {
         const email = normalizedEmail(req.body?.email);
         if (!validEmail(email)) return res.status(400).json({ error: "Enter a valid email address." });
+        const identifier = req.body?.identifier;
+        const mobile = indianMobile(identifier);
+        if (identifier != null && !mobile) {
+            return res.status(400).json({ error: "Enter a valid 10-digit Indian mobile number." });
+        }
         if (!emailVerificationDigest(email, "configuration-check") || !isGyroEmailConfigured()) {
             return res.status(503).json({ error: "Email verification is not configured yet. Please try again later." });
         }
         await Account.init();
         if (await Account.exists({ email })) {
             return res.status(409).json({ error: "An account already uses this email address." });
+        }
+        if (mobile && await Account.exists({ phone: { $in: mobile.phoneAliases } })) {
+            return res.status(409).json({ error: "An account already uses this mobile number." });
         }
         const code = randomInt(0, 1_000_000).toString().padStart(6, "0");
         const now = new Date();
@@ -175,20 +194,12 @@ function mountAuth(api, guildId) {
     async function authenticate(req, res) {
         const registering = req.params.action === "register";
         if (!registering && req.params.action !== "login") return res.sendStatus(404);
-        const submittedId = req.body?.identifier;
-        const signInId = typeof submittedId === "string" ? submittedId.trim() : "";
-        const compactPhone = signInId.replace(/[\s().-]/g, "");
-        const phoneDigits = compactPhone.replace(/^\+/, "");
-        const localPhone = phoneDigits.startsWith("91") && phoneDigits.length === 12
-            ? phoneDigits.slice(2)
-            : phoneDigits;
-        const phoneValid = /^[1-9]\d{9}$/.test(localPhone) && /^\+?\d{10,12}$/.test(compactPhone);
-        const phone = "+91" + localPhone;
-        const phoneAliases = [phone, localPhone, "91" + localPhone];
+        const mobile = indianMobile(req.body?.identifier);
         const password = req.body?.password;
-        if (signInId.length > 24 || !phoneValid || typeof password !== "string" || password.length < 10 || password.length > 128) {
+        if (!mobile || typeof password !== "string" || password.length < 10 || password.length > 128) {
             return res.status(400).json({ error: "Enter a valid 10-digit Indian mobile number and a password of 10–128 characters." });
         }
+        const { phone, phoneAliases } = mobile;
 
         let account;
         let email = "";
@@ -209,7 +220,7 @@ function mountAuth(api, guildId) {
                 expiresAt: { $gt: now }
             }).lean();
             if (!emailVerification) {
-                return res.status(400).json({ error: "Your email verification has expired. Verify your email again." });
+                return res.status(400).json({ code: "EMAIL_VERIFICATION_EXPIRED", error: "Your email verification has expired. Request a new code." });
             }
             const displayName = typeof req.body?.displayName === "string" ? req.body.displayName.trim() : "";
             if (!displayName || displayName.length > 80) return res.status(400).json({ error: "Enter your name (up to 80 characters)." });
@@ -242,9 +253,10 @@ function mountAuth(api, guildId) {
                         email, emailVerifiedAt: emailVerification.verifiedAt, displayName, salt, passwordHash
                     };
                     if (referrerId) {
-                        await withWalletTransaction(async session => {
-                            [account] = await Account.create([accountRecord], { session });
+                        account = await withWalletTransaction(async session => {
+                            const [created] = await Account.create([accountRecord], { session });
                             await settleSignupReferral(session, guildId, id, referrerId);
+                            return created;
                         });
                     } else {
                         account = await Account.create(accountRecord);

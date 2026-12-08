@@ -93,7 +93,9 @@ async function api(endpoint, options = {}) {
     const response = await fetch("/gyro/api" + endpoint, { ...options, headers });
     if (response.status === 204) return null;
     const data = await response.json().catch(() => null);
-    if (!response.ok || !data) throw new Error(data?.error || "Gyro could not connect. Try again.");
+    if (!response.ok || !data) {
+        throw Object.assign(new Error(data?.error || "Gyro could not connect. Try again."), { code: data?.code });
+    }
     return data;
 }
 
@@ -149,6 +151,9 @@ function form(fields, label, submit) {
             await submit(new FormData(node));
         } catch (error) {
             message("dialog-error", error.message);
+            if (dialog.open && dialog.classList.contains("signup-dialog")) {
+                select("dialog-error").scrollIntoView({ block: "nearest" });
+            }
         } finally {
             submitButton.disabled = false;
             select("close-dialog").disabled = false;
@@ -167,72 +172,138 @@ function authDialog(registering = false, afterSignIn) {
         type: "tel", inputMode: "numeric", autocomplete: "tel-national", maxLength: 10, minLength: 10,
         pattern: "[0-9]{10}", placeholder: "10-digit number", prefix: "+91",
         ariaLabel: "10-digit mobile number without country code",
-        hint: registering
-            ? "Enter 10 digits. +91 is added automatically. No phone verification is required."
-            : "Enter 10 digits. +91 is added automatically. SMS verification is not available."
+        hint: registering ? undefined : "Enter 10 digits. +91 is added automatically. SMS verification is not available."
     });
 
     if (registering) {
-        function showEmailStep() {
-            flow.replaceChildren(form([
-                field("Email address", "email", { type: "email", autocomplete: "email", maxLength: 254, placeholder: "you@example.com" })
-            ], "Send verification code", async data => {
-                const email = String(data.get("email") || "").trim().toLowerCase();
-                await api("/auth/email-otp/request", { method: "POST", body: { email } });
-                showCodeStep(email);
-            }), accountSwitch());
+        let verification;
+        const emailField = field("Email address", "email", { type: "email", autocomplete: "email", maxLength: 254, placeholder: "you@example.com" });
+        const referralField = field("Referral code (optional)", "referralCode", {
+            required: false, maxLength: 16, autocapitalize: "characters",
+            hint: "With a valid code, you and your inviter each get ₹5 in tournament bonus funds."
+        });
+        emailField.classList.add("signup-wide");
+        referralField.classList.add("signup-wide");
+        const fields = element("fieldset", undefined, "signup-fields");
+        fields.append(
+            field("Name", "displayName", { autocomplete: "name", maxLength: 80 }),
+            phoneField,
+            emailField,
+            field("Password", "password", { type: "password", minLength: 10, maxLength: 128, autocomplete: "new-password", hint: "At least 10 characters." }),
+            field("Confirm password", "confirmPassword", { type: "password", minLength: 10, maxLength: 128, autocomplete: "new-password" }),
+            referralField
+        );
+        const signInSwitch = accountSwitch();
+        const verifiedNote = element("p", "Email verified.");
+        const detailsForm = form([fields, verifiedNote], "Send verification code", async data => {
+            const details = Object.fromEntries(data);
+            details.displayName = details.displayName.trim();
+            if (!details.displayName) throw new Error("Enter your name.");
+            if (!/^[1-9]\d{9}$/.test(details.identifier)) throw new Error("Enter exactly 10 digits after +91.");
+            if (details.password !== details.confirmPassword) throw new Error("Passwords do not match.");
+            details.identifier = "+91" + details.identifier;
+            details.email = details.email.trim().toLowerCase();
+            fields.disabled = signInSwitch.disabled = true;
+            try {
+                if (verification?.email === details.email) {
+                    await createAccount(details);
+                } else {
+                    await requestCode(details);
+                    showCodeStep(details);
+                }
+            } finally {
+                fields.disabled = signInSwitch.disabled = false;
+            }
+        });
+        const emailInput = detailsForm.elements.email;
+        const detailsSubmit = detailsForm.querySelector("button[type=submit]");
+        emailInput.addEventListener("input", updateDetailsStep);
+
+        function updateDetailsStep() {
+            const emailVerified = verification?.email === emailInput.value.trim().toLowerCase();
+            verifiedNote.hidden = !emailVerified;
+            detailsSubmit.textContent = emailVerified ? label : "Send verification code";
         }
-        function showCodeStep(email) {
+
+        function showDetailsStep() {
+            updateDetailsStep();
+            flow.replaceChildren(detailsForm, signInSwitch);
+            dialog.scrollTop = 0;
+        }
+
+        function requestCode({ email, identifier }) {
+            return api("/auth/email-otp/request", { method: "POST", body: { email, identifier } });
+        }
+
+        function showCodeStep(details) {
+            const { email } = details;
             const codeForm = form([
                 element("p", "Enter the six-digit code sent to " + email + ". It expires in 10 minutes."),
                 field("Email verification code", "code", {
                     inputMode: "numeric", autocomplete: "one-time-code", maxLength: 6, minLength: 6,
                     pattern: "[0-9]{6}", placeholder: "6-digit code"
                 })
-            ], "Verify email", async data => {
-                const result = await api("/auth/email-otp/verify", {
-                    method: "POST", body: { email, code: data.get("code") }
-                });
-                showRegistrationStep(email, result.verificationToken);
+            ], "Verify and create account", async data => {
+                resend.disabled = edit.disabled = signInSwitch.disabled = true;
+                try {
+                    const result = await api("/auth/email-otp/verify", {
+                        method: "POST", body: { email, code: data.get("code") }
+                    });
+                    verification = { email, token: result.verificationToken };
+                    await createAccount(details);
+                } finally {
+                    resend.disabled = edit.disabled = signInSwitch.disabled = false;
+                }
             });
+            const codeInput = codeForm.elements.code;
+            const verify = codeForm.querySelector("button[type=submit]");
             const resend = button("Resend code", async () => {
+                resend.disabled = edit.disabled = signInSwitch.disabled = verify.disabled = true;
+                select("close-dialog").disabled = true;
                 message("dialog-error", "");
                 try {
-                    await api("/auth/email-otp/request", { method: "POST", body: { email } });
+                    await requestCode(details);
+                    codeInput.value = "";
                     message("dialog-error", "A new verification code has been sent.");
                 } catch (error) {
                     message("dialog-error", error.message);
+                } finally {
+                    resend.disabled = edit.disabled = signInSwitch.disabled = verify.disabled = false;
+                    select("close-dialog").disabled = false;
                 }
             }, "secondary");
-            flow.replaceChildren(codeForm, resend, button("Use a different email", showEmailStep, "secondary"), accountSwitch());
+            const edit = button("Edit account details", () => {
+                message("dialog-error", "");
+                showDetailsStep();
+            }, "secondary");
+            flow.replaceChildren(codeForm, resend, edit, signInSwitch);
+            dialog.scrollTop = 0;
+            codeInput.focus();
         }
-        function showRegistrationStep(email, verificationToken) {
-            flow.replaceChildren(form([
-                element("p", "Email verified: " + email),
-                field("Name", "displayName", { autocomplete: "name", maxLength: 80 }),
-                field("Referral code (optional)", "referralCode", { required: false, maxLength: 16, autocapitalize: "characters", hint: "Enter your inviter’s code now. You both get ₹5 as a locked tournament bonus." }),
-                phoneField,
-                field("Password", "password", { type: "password", minLength: 10, maxLength: 128, autocomplete: "new-password" }),
-                field("Confirm password", "confirmPassword", { type: "password", minLength: 10, maxLength: 128, autocomplete: "new-password" })
-            ], label, async data => {
-                if (data.get("password") !== data.get("confirmPassword")) throw new Error("Passwords do not match.");
-                const details = Object.fromEntries(data);
-                const mobile = String(details.identifier || "").replace(/\D/g, "");
-                if (!/^[1-9]\d{9}$/.test(mobile)) throw new Error("Enter exactly 10 digits after +91.");
-                details.identifier = "+91" + mobile;
-                details.email = email;
-                details.emailVerificationToken = verificationToken;
-                await api("/auth/register", { method: "POST", body: details });
-                dialog.close();
-                referralPromptContinuation = afterSignIn || null;
-                await refreshDashboard();
-                if (dashboard?.username && !dashboard?.showReferralPrompt) {
-                    referralPromptContinuation = null;
-                    afterSignIn?.();
-                }
-            }), button("Change email", showEmailStep, "secondary"), accountSwitch());
+
+        async function createAccount(details) {
+            try {
+                await api("/auth/register", {
+                    method: "POST", body: { ...details, emailVerificationToken: verification.token }
+                });
+            } catch (error) {
+                if (error.code === "EMAIL_VERIFICATION_EXPIRED") verification = undefined;
+                showDetailsStep();
+                throw error;
+            }
+            dialog.close();
+            referralPromptContinuation = afterSignIn || null;
+            await refreshDashboard();
+            if (dashboard?.username && !dashboard?.showReferralPrompt) {
+                referralPromptContinuation = null;
+                afterSignIn?.();
+            }
         }
-        showEmailStep();
+        showDetailsStep();
+        dialog.addEventListener("close", () => {
+            const body = select("dialog-body");
+            if (!dialog.open && body.firstElementChild === content) body.replaceChildren();
+        }, { once: true });
     } else {
         flow.replaceChildren(form([
             phoneField,
@@ -260,7 +331,7 @@ function authDialog(registering = false, afterSignIn) {
         content.prepend(discord);
         content.prepend(element("p", "Discord members use their existing server wallet and tournament entries. Gyro accounts have their own wallet."));
     }
-    showDialog(label, content);
+    showDialog(label, content, registering ? "signup-dialog" : "");
 }
 
 let mobileDiscordTimer;

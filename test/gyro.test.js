@@ -4,6 +4,7 @@ const express = require("express");
 const { limitRequests } = require("../gyro/auth");
 const { mountGyro } = require("../gyro/server");
 const { Account, Session } = require("../models/GyroAccount");
+const EmailVerification = require("../models/GyroEmailVerification");
 const Tournament = require("../models/Tournament");
 const Wallet = require("../models/Wallet");
 const WalletTransaction = require("../models/WalletTransaction");
@@ -67,16 +68,63 @@ test("UPI references normalize consistently and duplicate errors are scoped to U
     assert.equal(isDuplicatePaymentReference({ code: 11000, keyPattern: { _id: 1 } }), false);
 });
 
-test("phone registration and login use a hashed password and revoke the session on logout", async t => {
+test("signup verifies email, rejects duplicate identities, and supports mobile login and logout", async t => {
     const app = express();
     const accounts = new Map();
+    const challenges = new Map();
+    const codes = new Map();
+    const emailConfig = {
+        GYRO_EMAIL_OTP_SECRET: "local-test-email-otp-secret-0123456789",
+        GYRO_GMAIL_USER: "sender@example.test",
+        GYRO_GOOGLE_CLIENT_ID: "test-client",
+        GYRO_GOOGLE_CLIENT_SECRET: "test-secret",
+        GYRO_GOOGLE_REFRESH_TOKEN: "test-refresh-token"
+    };
+    const previousConfig = Object.fromEntries(Object.keys(emailConfig).map(key => [key, process.env[key]]));
+    Object.assign(process.env, emailConfig);
+    t.after(() => {
+        for (const [key, value] of Object.entries(previousConfig)) {
+            if (value === undefined) delete process.env[key];
+            else process.env[key] = value;
+        }
+    });
+    const realFetch = globalThis.fetch;
+    t.mock.method(globalThis, "fetch", async (url, options) => {
+        if (url === "https://oauth2.googleapis.com/token") return Response.json({ access_token: "test-access-token" });
+        if (url === "https://gmail.googleapis.com/gmail/v1/users/sender%40example.test/messages/send") {
+            const message = Buffer.from(JSON.parse(options.body).raw, "base64url").toString("utf8");
+            const recipient = message.match(/^To: (.+)\r?$/m)?.[1].trim();
+            const code = message.match(/verification code is (\d{6})/)?.[1];
+            assert.ok(recipient && code);
+            codes.set(recipient, code);
+            return Response.json({ id: "test-message" });
+        }
+        return realFetch(url, options);
+    });
+    t.mock.method(EmailVerification, "findOneAndUpdate", async ({ email }, { $set }) => {
+        const challenge = { _id: email, email, ...$set };
+        challenges.set(email, challenge);
+        return challenge;
+    });
+    t.mock.method(EmailVerification, "findOne", filter => ({ lean: async () => {
+        const challenge = challenges.get(filter.email);
+        if (!challenge) return null;
+        if (filter.verificationTokenHash) return challenge.verificationTokenHash === filter.verificationTokenHash ? challenge : null;
+        return challenge.verifiedAt ? null : challenge;
+    } }));
+    t.mock.method(EmailVerification, "updateOne", async ({ _id }, { $set }) => {
+        Object.assign(challenges.get(_id), $set);
+        return { modifiedCount: 1 };
+    });
+    t.mock.method(EmailVerification, "deleteOne", async ({ _id }) => { challenges.delete(_id); });
     let session;
     t.mock.method(Account, "init", async () => {});
     t.mock.method(Account, "create", async account => {
         accounts.set(account.phone, account);
         return account;
     });
-    const findAccount = filter => [...accounts.values()].find(account => filter.phone?.$in?.includes(account.phone));
+    const findAccount = filter => [...accounts.values()].find(account =>
+        filter.phone?.$in?.includes(account.phone) || account.email === filter.email);
     t.mock.method(Account, "exists", async filter => findAccount(filter) ? { _id: findAccount(filter)._id } : null);
     t.mock.method(Account, "findOne", filter => ({ lean: async () => findAccount(filter) }));
     t.mock.method(Session, "create", async data => { session = data; });
@@ -91,13 +139,37 @@ test("phone registration and login use a hashed password and revoke the session 
     const post = (route, body, headers = {}) => fetch(host + route, {
         method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(body)
     });
-    const account = { identifier: "+919876543210", displayName: "Fixture player", password: "local-fixture-password" };
-    assert.equal((await post("/auth/register", { ...account, confirmPassword: "different" })).status, 400);
-    const registered = await post("/auth/register", { ...account, confirmPassword: account.password });
+    const account = { identifier: "+919876543210", displayName: "Fixture player", email: "player@example.test", password: "local-fixture-password" };
+    const signup = { ...account, confirmPassword: account.password };
+    assert.equal((await post("/auth/register", signup)).status, 400);
+    assert.equal((await post("/auth/email-otp/request", { email: signup.email, identifier: signup.identifier })).status, 200);
+    const verified = await post("/auth/email-otp/verify", { email: signup.email, code: codes.get(signup.email) });
+    assert.equal(verified.status, 200);
+    signup.emailVerificationToken = (await verified.json()).verificationToken;
+    assert.equal((await post("/auth/register", { ...signup, confirmPassword: "different" })).status, 400);
+    const registered = await post("/auth/register", signup);
     assert.equal(registered.status, 200);
     assert.match(registered.headers.get("set-cookie"), /HttpOnly;.*SameSite=Strict/);
     const storedAccount = accounts.get("+919876543210");
     assert.match(storedAccount.passwordHash, /^[0-9a-f]{128}$/);
+    assert.equal(storedAccount.email, signup.email);
+    assert.ok(storedAccount.emailVerifiedAt instanceof Date);
+    const duplicateEmail = await post("/auth/email-otp/request", { email: " PLAYER@example.test ", identifier: "9123456789" });
+    assert.equal(duplicateEmail.status, 409);
+    assert.match((await duplicateEmail.json()).error, /already uses this email/);
+    const anotherEmail = "another@example.test";
+    const duplicatePhone = await post("/auth/email-otp/request", { email: anotherEmail, identifier: "9876543210" });
+    assert.equal(duplicatePhone.status, 409);
+    assert.match((await duplicatePhone.json()).error, /already uses this mobile/);
+    assert.ok(!codes.has(anotherEmail));
+    assert.equal((await post("/auth/email-otp/request", { email: anotherEmail, identifier: "9123456789" })).status, 200);
+    const otherVerification = await post("/auth/email-otp/verify", { email: anotherEmail, code: codes.get(anotherEmail) });
+    assert.equal(otherVerification.status, 200);
+    const duplicateSignup = await post("/auth/register", {
+        ...signup, email: anotherEmail, emailVerificationToken: (await otherVerification.json()).verificationToken
+    });
+    assert.equal(duplicateSignup.status, 409);
+    assert.equal(accounts.size, 1);
     assert.equal((await post("/auth/login", { ...account, password: "wrong-password" })).status, 401);
     const login = await post("/auth/login", account);
     assert.equal(login.status, 200);
