@@ -7,7 +7,7 @@ const WalletTransaction = require("../models/WalletTransaction");
 const Tournament = require("../models/Tournament");
 const IpBlock = require("../models/GyroIpBlock");
 const { clientIp } = require("../services/clientIp");
-const { requireAdmin, revokeAdminSession, writeAdminAudit } = require("./adminAuth");
+const { requireAdmin, requireOwner, revokeAdminSession, writeAdminAudit } = require("./adminAuth");
 const { reviewStatus, reviewWalletRequest } = require("../services/walletAdminReview");
 const { withWalletTransaction } = require("../services/wallet");
 const { limitRequests } = require("./auth");
@@ -68,7 +68,8 @@ function safeProofUrl(value) {
 
 function mountAdminApi(api, guildId, client) {
     const router = express.Router();
-    const ownerOnly = requireAdmin(client, guildId);
+    const authenticated = requireAdmin(client, guildId);
+    const ownerOnly = requireOwner(client, guildId);
     const readLimit = limitRequests(120, 60 * 1000, req => req.gyroAdmin?.id || req.ip);
     const writeLimit = limitRequests(20, 60 * 1000, req => req.gyroAdmin?.id || req.ip);
     router.use((req, res, next) => {
@@ -76,11 +77,11 @@ function mountAdminApi(api, guildId, client) {
         next();
     });
 
-    router.get("/session", ownerOnly, readLimit, (req, res) => {
-        res.json({ authenticated: true, admin: { id: req.gyroAdmin.id, name: req.gyroAdmin.name } });
+    router.get("/session", authenticated, readLimit, (req, res) => {
+        res.json({ authenticated: true, admin: { id: req.gyroAdmin.id, name: req.gyroAdmin.name, role: req.gyroAdmin.role } });
     });
 
-    router.post("/logout", ownerOnly, writeLimit, async (req, res) => {
+    router.post("/logout", authenticated, writeLimit, async (req, res) => {
         try {
             await writeAdminAudit(req.gyroAdmin, "admin.logout");
         } catch {
@@ -285,7 +286,7 @@ function mountAdminApi(api, guildId, client) {
         });
     });
 
-    router.get("/payments", ownerOnly, readLimit, async (req, res) => {
+    router.get("/payments", authenticated, readLimit, async (req, res) => {
         const kind = req.query.kind || "all";
         const period = req.query.period || "last90";
         const page = pageNumber(req.query.page);

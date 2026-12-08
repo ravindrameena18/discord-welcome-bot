@@ -33,6 +33,17 @@ const date = new Intl.DateTimeFormat("en-IN", {
 });
 const prizeLabels = { perKill: "Per kill", first: "1st", second: "2nd", third: "3rd" };
 let dashboard;
+const dashboardSounds = {
+    notification: new Audio("/gyro/audio/notification.mp3"),
+    payment: new Audio("/gyro/audio/payment.mp3")
+};
+for (const sound of Object.values(dashboardSounds)) sound.preload = "auto";
+let soundsUnlocked = false;
+let pendingSound = null;
+let observedSoundUser = null;
+let observedActivity = new Map();
+let observedTournaments = new Set();
+let observedRooms = new Set();
 let refreshSequence = 0;
 let dashboardRequest;
 let startupRetryTimer;
@@ -49,6 +60,73 @@ let tournamentFilter = "all";
 let communityView = "leaderboard";
 let leaderboardPeriod = "daily";
 const sectionLinks = [...document.querySelectorAll(".app-nav a"), select("wallet-shortcut")];
+
+function unlockDashboardSounds() {
+    soundsUnlocked = true;
+    const queued = pendingSound;
+    pendingSound = null;
+    if (queued && queued.expiresAt > Date.now()) playDashboardSound(queued.kind);
+}
+
+document.addEventListener("pointerdown", unlockDashboardSounds, { once: true, passive: true });
+document.addEventListener("keydown", unlockDashboardSounds, { once: true });
+
+function playDashboardSound(kind) {
+    const sound = dashboardSounds[kind];
+    if (!sound) return;
+    if (!soundsUnlocked) {
+        pendingSound = { kind, expiresAt: Date.now() + 15000 };
+        return;
+    }
+    sound.pause();
+    sound.currentTime = 0;
+    sound.play().catch(() => {});
+}
+
+function rememberSoundEvent(set, key, limit = 500) {
+    if (set.has(key)) return false;
+    set.add(key);
+    if (set.size > limit) set.delete(set.values().next().value);
+    return true;
+}
+
+function inspectDashboardSounds(next) {
+    const userKey = next.username ? `${next.provider || "account"}:${next.username}` : "anonymous";
+    const activity = Array.isArray(next.activity) ? next.activity : [];
+    const tournaments = Array.isArray(next.tournaments) ? next.tournaments : [];
+    const newUserSnapshot = observedSoundUser !== userKey;
+    if (newUserSnapshot) {
+        observedSoundUser = userKey;
+        observedActivity = new Map(activity.filter(item => item.id).map(item => [item.id, item.status]));
+        observedTournaments = new Set(tournaments.filter(item => item.id).map(item => item.id));
+        observedRooms = new Set(tournaments.filter(item => item.id && item.room).map(item => `${item.id}:${item.room.id}:${item.room.expiresAt}`));
+        return;
+    }
+
+    let paymentEvent = false;
+    let notificationEvent = false;
+    for (const item of activity) {
+        if (!item.id) continue;
+        const previousStatus = observedActivity.get(item.id);
+        if ((item.kind === "deposit" && item.status === "approved" && previousStatus !== "approved") ||
+            (item.kind === "withdrawal" && item.status === "paid" && previousStatus !== "paid") ||
+            (item.kind === "referral_reward" && item.status === "paid" && previousStatus !== "paid")) {
+            paymentEvent = true;
+        }
+        observedActivity.set(item.id, item.status);
+        if (observedActivity.size > 500) observedActivity.delete(observedActivity.keys().next().value);
+    }
+    for (const tournament of tournaments) {
+        if (!tournament.id) continue;
+        if (rememberSoundEvent(observedTournaments, tournament.id)) notificationEvent = true;
+        if (tournament.room) {
+            const roomKey = `${tournament.id}:${tournament.room.id}:${tournament.room.expiresAt}`;
+            if (rememberSoundEvent(observedRooms, roomKey)) notificationEvent = true;
+        }
+    }
+    if (paymentEvent) playDashboardSound("payment");
+    else if (notificationEvent) playDashboardSound("notification");
+}
 
 function showSection() {
     const active = sectionLinks.find(link => link.hash === location.hash) || sectionLinks[0];
@@ -723,7 +801,10 @@ function refreshDashboard({ reuse = false } = {}) {
     if (reuse && dashboardRequest) return dashboardRequest;
     const sequence = ++refreshSequence;
     dashboardRequest = api("/dashboard").then(data => {
-        if (sequence === refreshSequence && JSON.stringify(data) !== dashboardSnapshot) renderDashboard(data);
+        if (sequence === refreshSequence && JSON.stringify(data) !== dashboardSnapshot) {
+            inspectDashboardSounds(data);
+            renderDashboard(data);
+        }
     }).catch(error => {
         if (sequence !== refreshSequence) return;
         if (!dashboard) {

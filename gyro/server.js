@@ -117,7 +117,7 @@ function mountGyro(app, client) {
                 .sort({ startsAt: -1 }).limit(100).lean(),
             user ? Wallet.findOne({ guildId, userId: user._id }).select("balance lockedBalance bonusBalance").lean() : null,
             user ? WalletTransaction.find({ guildId, userId: user._id })
-                .select("kind status amount tournamentName createdAt -_id").sort({ createdAt: -1 }).limit(30).lean() : []
+                .select("_id kind status amount tournamentName createdAt").sort({ createdAt: -1 }).limit(30).lean() : []
         ]);
         const tournaments = new Map(recentTournaments.map(match => [match._id, match]));
         for (const match of openTournaments) tournaments.set(match._id, match);
@@ -136,7 +136,8 @@ function mountGyro(app, client) {
                 loginIdentifier: user.loginIdentifier || "Discord"
             } : null,
             balance: wallet?.balance || 0, lockedBalance: wallet?.lockedBalance || 0, bonusBalance: wallet?.bonusBalance || 0,
-            totalBalance: (wallet?.balance || 0) + (wallet?.lockedBalance || 0) + (wallet?.bonusBalance || 0), activity,
+            totalBalance: (wallet?.balance || 0) + (wallet?.lockedBalance || 0) + (wallet?.bonusBalance || 0),
+            activity: activity.map(({ _id, ...item }) => ({ id: _id, ...item })),
             matchHistory: matchHistory.map(tournament => {
                 const entry = tournament.participants.find(player => player.userId === user._id);
                 const status = entry?.status === "approved" && tournament.status === "closed"

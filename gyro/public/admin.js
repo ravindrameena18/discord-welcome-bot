@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const $ = selector => document.querySelector(selector);
-  const state = { view: "overview", period: "today", kind: "all", paymentPeriod: "last90", paymentPage: 1, query: "", action: null };
+  const state = { view: "overview", period: "today", kind: "all", paymentPeriod: "last90", paymentPage: 1, query: "", action: null, adminRole: null };
   const viewTitles = { overview: "Overview", players: "Players", payments: "Payments", security: "Security & blocks", audit: "Audit log" };
   const views = { overview: renderOverview, players: renderPlayers, payments: renderPayments, security: renderSecurity, audit: renderAudit };
 
@@ -52,6 +52,7 @@
     }
     if (response.status === 204) return null;
     const data = await response.json().catch(() => ({}));
+    if (response.status === 403 && data.code === "ADMIN_ACCESS_REQUIRED") showLogin("not-authorized");
     if (!response.ok) throw new Error(data.error || "The request could not be completed.");
     return data;
   }
@@ -61,6 +62,7 @@
   }
   function setView(name) {
     if (!views[name]) return;
+    if (state.adminRole === "web_admin" && name !== "payments") return;
     state.view = name;
     document.querySelectorAll(".nav-item").forEach(button => button.classList.toggle("active", button.dataset.view === name));
     $("#crumb").textContent = viewTitles[name];
@@ -73,6 +75,7 @@
     const text = {
       expired: "Your admin session has expired. Please sign in again.",
       "not-owner": "This Discord account is not the current owner of Gyro’s configured server.",
+      "not-authorized": "This Discord account needs the server owner account or the Web Admin role to sign in.",
       unavailable: "The server owner could not be verified. Check the bot connection and try again.",
       membership: "This Discord account could not be verified as a member of the configured server.",
       cancelled: "Discord sign-in was cancelled.",
@@ -159,8 +162,9 @@
 
   async function renderPayments() {
     const root = $("#view-root");
+    const readOnly = state.adminRole === "web_admin";
     const kindOptions = `<select id="payment-kind" class="select" aria-label="Payment type"><option value="all" ${state.kind === "all" ? "selected" : ""}>All requests</option><option value="deposit" ${state.kind === "deposit" ? "selected" : ""}>Deposits</option><option value="withdrawal" ${state.kind === "withdrawal" ? "selected" : ""}>Withdrawals</option></select>`;
-    root.innerHTML = pageHead("Payment review", "Review UTRs and withdrawal UPI IDs. Payouts are sent manually outside Gyro.", `${kindOptions}${periodSelect(state.paymentPeriod, "payment-period")}`) + `<div id="payment-summary" class="kpis" role="group" aria-label="Payment summary"><div class="empty">Loading payment summary…</div></div><section class="panel"><div class="panel-head"><div><div class="panel-title">Payment requests</div><div class="panel-sub">Only pending requests can be reviewed. Every decision needs a reason and confirmation.</div></div><div id="payment-count" class="muted"></div></div><div id="payments-table" class="table-scroll"><div class="empty">Loading payment requests…</div></div><div id="payments-pagination" class="panel-head"></div></section>
+    root.innerHTML = pageHead(readOnly ? "Payments · read only" : "Payment review", readOnly ? "View deposits, withdrawals, UTRs and UPI IDs. Only the server owner can approve, reject, or mark requests paid." : "Review UTRs and withdrawal UPI IDs. Payouts are sent manually outside Gyro.", `${kindOptions}${periodSelect(state.paymentPeriod, "payment-period")}`) + `<div id="payment-summary" class="kpis" role="group" aria-label="Payment summary"><div class="empty">Loading payment summary…</div></div><section class="panel"><div class="panel-head"><div><div class="panel-title">Payment requests</div><div class="panel-sub">${readOnly ? "Read-only access · payment decisions are reserved for the server owner." : "Only pending requests can be reviewed. Every decision needs a reason and confirmation."}</div></div><div id="payment-count" class="muted"></div></div><div id="payments-table" class="table-scroll"><div class="empty">Loading payment requests…</div></div><div id="payments-pagination" class="panel-head"></div></section>
       <div class="small-note"><strong>Withdrawal safety:</strong> “Mark paid” only records that you have already sent the money yourself. This dashboard never sends a bank or UPI transfer.</div>`;
     const query = new URLSearchParams({ kind: state.kind, period: state.paymentPeriod, page: String(state.paymentPage) });
     const data = await api("/payments?" + query.toString());
@@ -175,12 +179,14 @@
     $("#payments-table").innerHTML = rows.length ? `<table><thead><tr><th>Request</th><th>Type</th><th>Player</th><th>Amount</th><th>UTR / UPI ID</th><th>Submitted</th><th>Status</th><th>Action</th></tr></thead><tbody>${rows.map(payment => {
       let actions = "—";
       if (payment.status === "pending") {
+        const lockedAction = readOnly ? ` disabled aria-disabled="true" title="Only the server owner can review payments"` : "";
         actions = payment.kind === "deposit"
-          ? `<button class="button small success" data-payment-id="${escapeHtml(payment.id)}" data-kind="deposit" data-decision="approve">Approve</button> <button class="button small danger" data-payment-id="${escapeHtml(payment.id)}" data-kind="deposit" data-decision="reject">Reject</button>`
-          : `<button class="button small success" data-payment-id="${escapeHtml(payment.id)}" data-kind="withdrawal" data-decision="paid">Mark paid</button> <button class="button small danger" data-payment-id="${escapeHtml(payment.id)}" data-kind="withdrawal" data-decision="reject">Reject</button>`;
+          ? `<button class="button small success" data-payment-id="${escapeHtml(payment.id)}" data-kind="deposit" data-decision="approve"${lockedAction}>Approve</button> <button class="button small danger" data-payment-id="${escapeHtml(payment.id)}" data-kind="deposit" data-decision="reject"${lockedAction}>Reject</button>`
+          : `<button class="button small success" data-payment-id="${escapeHtml(payment.id)}" data-kind="withdrawal" data-decision="paid"${lockedAction}>Mark paid</button> <button class="button small danger" data-payment-id="${escapeHtml(payment.id)}" data-kind="withdrawal" data-decision="reject"${lockedAction}>Reject</button>`;
       }
       const proof = payment.proofUrl ? `<a class="button small" href="${escapeHtml(payment.proofUrl)}" target="_blank" rel="noopener noreferrer">View proof</a>` : "—";
-      return `<tr><td class="mono">${escapeHtml(payment.id)}</td><td>${escapeHtml(payment.kind)}</td><td>${escapeHtml(payment.playerName)}<span class="secondary">${escapeHtml(payment.playerId)}</span></td><td><b>${escapeHtml(currency(payment.amount))}</b></td><td class="mono">${escapeHtml(payment.reference || "Not provided")}<span class="secondary">${escapeHtml(payment.referenceLabel)}</span></td><td>${escapeHtml(date(payment.submittedAt))}</td><td>${statusPill(payment.status)}${payment.reviewReason ? `<span class="secondary">${escapeHtml(payment.reviewReason)}</span>` : ""}</td><td><div class="controls">${proof}${actions}</div></td></tr>`;
+      const ownerOnlyNote = readOnly && payment.status === "pending" ? `<span class="owner-only-note">Owner only</span>` : "";
+      return `<tr><td class="mono">${escapeHtml(payment.id)}</td><td>${escapeHtml(payment.kind)}</td><td>${escapeHtml(payment.playerName)}<span class="secondary">${escapeHtml(payment.playerId)}</span></td><td><b>${escapeHtml(currency(payment.amount))}</b></td><td class="mono">${escapeHtml(payment.reference || "Not provided")}<span class="secondary">${escapeHtml(payment.referenceLabel)}</span></td><td>${escapeHtml(date(payment.submittedAt))}</td><td>${statusPill(payment.status)}${payment.reviewReason ? `<span class="secondary">${escapeHtml(payment.reviewReason)}</span>` : ""}</td><td><div class="controls">${proof}${actions}${ownerOnlyNote}</div></td></tr>`;
     }).join("")}</tbody></table>` : `<div class="empty">No payment requests found for these filters.</div>`;
     const pages = Math.max(1, Math.ceil(data.total / data.limit));
     $("#payments-pagination").innerHTML = `<span class="muted">Showing ${data.total ? (data.page - 1) * data.limit + 1 : 0}–${Math.min(data.page * data.limit, data.total)} of ${data.total}</span><span class="controls"><button class="button small" data-payment-page="${data.page - 1}" ${data.page <= 1 ? "disabled" : ""}>Previous</button><span class="muted">${data.page} / ${pages}</span><button class="button small" data-payment-page="${data.page + 1}" ${data.page >= pages ? "disabled" : ""}>Next</button></span>`;
@@ -315,10 +321,16 @@
   (async () => {
     try {
       const session = await api("/session");
-      $("#admin-name").textContent = session.admin.name + " · owner";
+      if (!["owner", "web_admin"].includes(session.admin.role)) throw new Error("Admin role is unavailable.");
+      state.adminRole = session.admin.role;
+      const webAdmin = state.adminRole === "web_admin";
+      $("#admin-name").textContent = session.admin.name;
+      $("#admin-role-badge").textContent = webAdmin ? "Web Admin · read only" : "Owner";
+      $("#admin-role-badge").hidden = false;
+      document.querySelectorAll(".nav-item").forEach(button => { button.hidden = webAdmin && button.dataset.view !== "payments"; });
       $("#login-panel").hidden = true;
       $("#admin-app").hidden = false;
-      setView("overview");
+      setView(webAdmin ? "payments" : "overview");
     } catch {
       const query = new URLSearchParams(window.location.search);
       const status = query.get("login") || "";

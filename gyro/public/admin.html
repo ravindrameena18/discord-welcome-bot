@@ -14,7 +14,7 @@
     <div class="brand-mark">GR</div>
     <p class="eyebrow">GYRO ESPORTS · ADMIN</p>
     <h1>Admin dashboard</h1>
-    <p class="muted">Sign in with Discord. Only the current Discord server owner for Gyro’s configured server can access this dashboard.</p>
+    <p class="muted">Sign in with Discord. The server owner has full access; members with the Web Admin role can view Payments only.</p>
     <a class="button primary wide" href="/gyro/api/admin/auth/discord">Continue with Discord</a>
     <p id="login-message" class="notice" role="status" hidden></p>
     <p class="privacy-note">Admin activity is recorded. Contact details are masked in lists. Device MAC addresses are not available to websites.</p>
@@ -37,7 +37,7 @@
     <section class="workspace">
       <header class="topbar">
         <div><span class="muted">Gyro Esports</span><span class="slash">/</span><b id="crumb">Overview</b></div>
-        <div class="top-actions"><span id="admin-name" class="admin-name"></span><button id="logout" class="button subtle">Sign out</button></div>
+        <div class="top-actions"><span id="admin-name" class="admin-name"></span><span id="admin-role-badge" class="role-badge" hidden></span><button id="logout" class="button subtle">Sign out</button></div>
       </header>
       <div id="global-message" class="global-message" role="status" hidden></div>
       <main id="view-root" class="view-root" tabindex="-1"></main>

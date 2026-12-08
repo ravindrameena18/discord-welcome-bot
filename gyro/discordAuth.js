@@ -1,7 +1,7 @@
 const { createHash, randomBytes, timingSafeEqual } = require("node:crypto");
 const { limitRequests, startSession } = require("./auth");
 const MobileLogin = require("../models/GyroDiscordLogin");
-const { createAdminSession, resolveGuildOwner, writeAdminAudit } = require("./adminAuth");
+const { createAdminSession, resolveAdminRole, writeAdminAudit } = require("./adminAuth");
 const AdminSession = require("../models/GyroAdminSession");
 const { clientIp } = require("../services/clientIp");
 
@@ -152,15 +152,20 @@ function mountDiscordAuth(api, guildId, client) {
                 return adminFlow ? finishAdmin("failed") : complete("failed");
             }
             if (adminFlow) {
-                const ownerId = await resolveGuildOwner(client, guildId, true);
-                if (!ownerId) return finishAdmin("unavailable");
-                if (user.id !== ownerId) return finishAdmin("not-owner");
+                let role;
+                try {
+                    role = await resolveAdminRole(client, guildId, user.id, true);
+                } catch {
+                    return finishAdmin("unavailable");
+                }
+                if (role === undefined) return finishAdmin("unavailable");
+                if (!role) return finishAdmin("not-authorized");
                 let sessionHash;
                 try {
                     sessionHash = await createAdminSession(req, res, {
-                        guildId, ownerId, ownerName: nick || user.global_name || user.username
+                        guildId, ownerId: user.id, ownerName: nick || user.global_name || user.username
                     });
-                    await writeAdminAudit({ guildId, id: ownerId, ip: clientIp(req) }, "admin.login", null, null, { outcome: "success" });
+                    await writeAdminAudit({ guildId, id: user.id, ip: clientIp(req) }, "admin.login", null, null, { outcome: "success", role });
                 } catch (auditError) {
                     if (sessionHash) await AdminSession.deleteOne({ _id: sessionHash }).catch(() => {});
                     res.clearCookie("gyro_admin_session", { httpOnly: true, secure: config.secure, sameSite: "strict", path: "/gyro/api/admin" });

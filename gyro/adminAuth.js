@@ -6,8 +6,10 @@ const { clientIp } = require("../services/clientIp");
 
 const cookieName = "gyro_admin_session";
 const adminSessionAge = 8 * 60 * 60 * 1000;
+const defaultWebAdminRoleId = "1579871021761306684";
 const digest = value => createHash("sha256").update(value).digest("hex");
 const ownerCache = new Map();
+const adminRoleCache = new Map();
 
 function secureCookie(req) {
     return Boolean(req.secure || process.env.GYRO_PUBLIC_ORIGIN?.trim().startsWith("https://"));
@@ -38,6 +40,41 @@ async function resolveGuildOwner(client, guildId, force = false) {
     }
 }
 
+function webAdminRoleId() {
+    const roleId = process.env.GYRO_WEB_ADMIN_ROLE_ID?.trim() || defaultWebAdminRoleId;
+    return /^\d{17,20}$/.test(roleId) ? roleId : null;
+}
+
+async function resolveAdminRole(client, guildId, userId, force = false) {
+    const cacheKey = guildId + ":" + userId;
+    const cached = adminRoleCache.get(cacheKey);
+    if (!force && cached && cached.expiresAt > Date.now()) return cached.role;
+
+    const ownerId = await resolveGuildOwner(client, guildId, force);
+    if (!ownerId) return undefined;
+    if (ownerId === userId) {
+        adminRoleCache.set(cacheKey, { role: "owner", expiresAt: Date.now() + 5000 });
+        return "owner";
+    }
+
+    const roleId = webAdminRoleId();
+    if (!roleId) return null;
+    if (!client?.rest?.get) return undefined;
+    try {
+        const member = await client.rest.get(Routes.guildMember(guildId, userId));
+        const role = Array.isArray(member?.roles) && member.roles.includes(roleId) ? "web_admin" : null;
+        if (role) adminRoleCache.set(cacheKey, { role, expiresAt: Date.now() + 5000 });
+        else adminRoleCache.delete(cacheKey);
+        return role;
+    } catch (error) {
+        if (error?.status === 404 || error?.code === 10007) {
+            adminRoleCache.delete(cacheKey);
+            return null;
+        }
+        throw error;
+    }
+}
+
 function clearGuildOwnerCache(guildId) {
     if (guildId) ownerCache.delete(guildId);
     else ownerCache.clear();
@@ -57,30 +94,61 @@ async function createAdminSession(req, res, { guildId, ownerId, ownerName }) {
     return digest(rawToken);
 }
 
+async function authenticateAdmin(client, guildId, req, res) {
+    const token = getAdminToken(req);
+    if (!token) {
+        res.status(401).json({ error: "Sign in with the Discord server owner or Web Admin account." });
+        return null;
+    }
+    const sessionHash = digest(token);
+    const session = await AdminSession.findOne({ _id: sessionHash, guildId, expiresAt: { $gt: new Date() } }).lean();
+    if (!session) {
+        res.clearCookie(cookieName, adminCookieOptions(req));
+        res.status(401).json({ error: "Admin session expired. Sign in again." });
+        return null;
+    }
+    let role;
+    try {
+        role = await resolveAdminRole(client, guildId, session.ownerId);
+    } catch {
+        res.status(503).json({ error: "Could not verify Discord admin access. Try again shortly." });
+        return null;
+    }
+    if (role === undefined) {
+        res.status(503).json({ error: "Could not verify Discord admin access. Try again shortly." });
+        return null;
+    }
+    if (!role) {
+        await AdminSession.deleteOne({ _id: sessionHash });
+        res.clearCookie(cookieName, adminCookieOptions(req));
+        res.status(403).json({ code: "ADMIN_ACCESS_REQUIRED", error: "This Discord account no longer has Gyro admin access." });
+        return null;
+    }
+    req.gyroAdmin = {
+        id: session.ownerId,
+        name: session.ownerName,
+        guildId,
+        sessionHash,
+        ip: clientIp(req),
+        role
+    };
+    return req.gyroAdmin;
+}
+
 function requireAdmin(client, guildId) {
     return async (req, res, next) => {
-        const token = getAdminToken(req);
-        if (!token) return res.status(401).json({ error: "Sign in with the Discord server owner account." });
-        const sessionHash = digest(token);
-        const session = await AdminSession.findOne({ _id: sessionHash, guildId, expiresAt: { $gt: new Date() } }).lean();
-        if (!session) {
-            res.clearCookie(cookieName, adminCookieOptions(req));
-            return res.status(401).json({ error: "Admin session expired. Sign in again." });
+        if (!await authenticateAdmin(client, guildId, req, res)) return;
+        return next();
+    };
+}
+
+function requireOwner(client, guildId) {
+    return async (req, res, next) => {
+        const admin = await authenticateAdmin(client, guildId, req, res);
+        if (!admin) return;
+        if (admin.role !== "owner") {
+            return res.status(403).json({ code: "OWNER_REQUIRED", error: "Only the Discord server owner can use this admin action." });
         }
-        const ownerId = await resolveGuildOwner(client, guildId);
-        if (!ownerId) return res.status(503).json({ error: "Could not verify the Discord server owner. Try again shortly." });
-        if (session.ownerId !== ownerId) {
-            await AdminSession.deleteOne({ _id: sessionHash });
-            res.clearCookie(cookieName, adminCookieOptions(req));
-            return res.status(403).json({ error: "Admin access is limited to the current Discord server owner." });
-        }
-        req.gyroAdmin = {
-            id: session.ownerId,
-            name: session.ownerName,
-            guildId,
-            sessionHash,
-            ip: clientIp(req)
-        };
         return next();
     };
 }
@@ -111,6 +179,8 @@ module.exports = {
     createAdminSession,
     getAdminToken,
     requireAdmin,
+    requireOwner,
+    resolveAdminRole,
     resolveGuildOwner,
     revokeAdminSession,
     writeAdminAudit
