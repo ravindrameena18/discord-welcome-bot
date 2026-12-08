@@ -352,6 +352,7 @@ dialog::backdrop { background: #070811ce; }
 .deposit-dialog input[type="file"]:hover::file-selector-button { border-color: var(--accent); color: var(--accent-ink); background: var(--accent); }
 .dialog-header { display: flex; gap: .8rem; justify-content: space-between; align-items: start; margin-bottom: 1rem; }
 dialog form { display: grid; gap: .9rem; }
+.auth-account-note { margin: .1rem 0 .9rem; padding: .7rem .8rem; border: 1px solid var(--accent-line); border-left: 3px solid var(--accent); border-radius: .6rem; color: var(--text); background: linear-gradient(100deg, var(--accent-surface), #ffda850a); font-family: "Trebuchet MS", system-ui, sans-serif; font-size: .98rem; font-weight: 600; line-height: 1.5; letter-spacing: .01em; }
 .signup-dialog { width: min(36rem, calc(100% - 2rem)); }
 .signup-fields { display: grid; gap: .75rem 1rem; grid-template-columns: repeat(2, minmax(0, 1fr)); min-inline-size: 0; margin: 0; padding: 0; border: 0; }
 .signup-fields > label { align-content: start; }

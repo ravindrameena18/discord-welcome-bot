@@ -349,7 +349,7 @@ function authDialog(registering = false, afterSignIn) {
             });
         }
         content.prepend(discord);
-        content.prepend(element("p", "Discord members use their existing server wallet and tournament entries. Gyro accounts have their own wallet."));
+        content.prepend(element("p", "Discord members use their existing server wallet and tournament entries. Gyro accounts have their own wallet.", "auth-account-note"));
     }
     showDialog(label, content, registering ? "signup-dialog" : "");
 }
