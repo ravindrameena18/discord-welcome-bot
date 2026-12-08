@@ -184,8 +184,7 @@ function authDialog(registering = false, afterSignIn) {
         emailError.setAttribute("role", "alert");
         emailField.append(emailError);
         const referralField = field("Referral code (optional)", "referralCode", {
-            required: false, maxLength: 16, autocapitalize: "characters",
-            hint: "With a valid code, you and your inviter each get ₹5 in tournament bonus funds."
+            required: false, maxLength: 16, autocapitalize: "characters"
         });
         emailField.classList.add("signup-wide");
         referralField.classList.add("signup-wide");
