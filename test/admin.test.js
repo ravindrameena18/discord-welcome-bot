@@ -110,6 +110,7 @@ test("admin client boots before the player search controls are rendered", async 
     vm.runInNewContext(source, { document, fetch, history, URL, URLSearchParams, window, setTimeout, clearTimeout, Intl }, { filename: "admin.js" });
     await new Promise(resolve => setImmediate(resolve));
     assert.equal(elements.get("#login-panel").hidden, false);
+    assert.equal(elements.get("#login-message").hidden, true);
 
     playerControlsRendered = true;
     elements.set("#player-search", { value: "pilot" });

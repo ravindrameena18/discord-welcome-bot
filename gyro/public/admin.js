@@ -77,6 +77,7 @@
     }[status];
     const notice = $("#login-message");
     if (text) { notice.textContent = text; notice.hidden = false; }
+    else { notice.textContent = ""; notice.hidden = true; }
     const url = new URL(window.location.href);
     url.searchParams.delete("login");
     history.replaceState({}, "", url.pathname + url.hash);
