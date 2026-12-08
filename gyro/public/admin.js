@@ -157,11 +157,17 @@
   async function renderPayments() {
     const root = $("#view-root");
     const kindOptions = `<select id="payment-kind" class="select" aria-label="Payment type"><option value="all" ${state.kind === "all" ? "selected" : ""}>All requests</option><option value="deposit" ${state.kind === "deposit" ? "selected" : ""}>Deposits</option><option value="withdrawal" ${state.kind === "withdrawal" ? "selected" : ""}>Withdrawals</option></select>`;
-    root.innerHTML = pageHead("Payment review", "Review UTRs and withdrawal UPI IDs. Payouts are sent manually outside Gyro.", `${kindOptions}${periodSelect(state.paymentPeriod, "payment-period")}`) + `<section class="panel"><div class="panel-head"><div><div class="panel-title">Payment requests</div><div class="panel-sub">Only pending requests can be reviewed. Every decision needs a reason and confirmation.</div></div><div id="payment-count" class="muted"></div></div><div id="payments-table" class="table-scroll"><div class="empty">Loading payment requests…</div></div><div id="payments-pagination" class="panel-head"></div></section>
+    root.innerHTML = pageHead("Payment review", "Review UTRs and withdrawal UPI IDs. Payouts are sent manually outside Gyro.", `${kindOptions}${periodSelect(state.paymentPeriod, "payment-period")}`) + `<div id="payment-summary" class="kpis" role="group" aria-label="Payment summary"><div class="empty">Loading payment summary…</div></div><section class="panel"><div class="panel-head"><div><div class="panel-title">Payment requests</div><div class="panel-sub">Only pending requests can be reviewed. Every decision needs a reason and confirmation.</div></div><div id="payment-count" class="muted"></div></div><div id="payments-table" class="table-scroll"><div class="empty">Loading payment requests…</div></div><div id="payments-pagination" class="panel-head"></div></section>
       <div class="small-note"><strong>Withdrawal safety:</strong> “Mark paid” only records that you have already sent the money yourself. This dashboard never sends a bank or UPI transfer.</div>`;
     const query = new URLSearchParams({ kind: state.kind, period: state.paymentPeriod, page: String(state.paymentPage) });
     const data = await api("/payments?" + query.toString());
     const rows = data.payments;
+    const summary = data.summary;
+    $("#payment-summary").innerHTML = `
+      ${kpi("Pending deposits", summary.pendingDeposits.toLocaleString("en-IN"), "Waiting for review", "↓", true)}
+      ${kpi("Pending withdrawals", summary.pendingWithdrawals.toLocaleString("en-IN"), "Waiting for review", "↑", true)}
+      ${kpi("Deposits this month", currency(summary.monthlyDeposits.amount), `${summary.monthlyDeposits.count.toLocaleString("en-IN")} approved · ${summary.monthLabel}`, "↓", true)}
+      ${kpi("Withdrawals this month", currency(summary.monthlyWithdrawals.amount), `${summary.monthlyWithdrawals.count.toLocaleString("en-IN")} paid · ${summary.monthLabel}`, "↑", true)}`;
     $("#payment-count").textContent = `${data.total.toLocaleString("en-IN")} requests`;
     $("#payments-table").innerHTML = rows.length ? `<table><thead><tr><th>Request</th><th>Type</th><th>Player</th><th>Amount</th><th>UTR / UPI ID</th><th>Submitted</th><th>Status</th><th>Action</th></tr></thead><tbody>${rows.map(payment => {
       let actions = "—";
