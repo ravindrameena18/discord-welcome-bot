@@ -5,7 +5,7 @@ const EmailVerification = require("../models/GyroEmailVerification");
 const { buildGyroHandle, HANDLE_VERSION } = require("../services/gyroHandle");
 const { withWalletTransaction } = require("../services/wallet");
 const { resolveSignupReferrer, settleSignupReferral } = require("../services/referrals");
-const { sendGyroEmailVerificationCode } = require("../services/gyroEmail");
+const { isGyroEmailConfigured, sendGyroEmailVerificationCode } = require("../services/gyroEmail");
 
 const hashPassword = promisify(scrypt);
 const sessionAge = 7 * 24 * 60 * 60 * 1000;
@@ -95,11 +95,7 @@ function mountAuth(api, guildId) {
     api.post("/auth/email-otp/request", limitEmailOtpByIp, limitEmailOtpByAddress, async (req, res) => {
         const email = normalizedEmail(req.body?.email);
         if (!validEmail(email)) return res.status(400).json({ error: "Enter a valid email address." });
-        if (!emailVerificationDigest(email, "configuration-check")) {
-            return res.status(503).json({ error: "Email verification is not configured yet. Please try again later." });
-        }
-        const { GYRO_GMAIL_USER, GYRO_GMAIL_APP_PASSWORD } = process.env;
-        if (!GYRO_GMAIL_USER?.trim() || !GYRO_GMAIL_APP_PASSWORD?.trim()) {
+        if (!emailVerificationDigest(email, "configuration-check") || !isGyroEmailConfigured()) {
             return res.status(503).json({ error: "Email verification is not configured yet. Please try again later." });
         }
         await Account.init();
