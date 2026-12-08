@@ -2,6 +2,11 @@ const nodemailer = require("nodemailer");
 
 const mailComposer = nodemailer.createTransport({ streamTransport: true, buffer: true });
 const requestTimeoutMs = 10000;
+const gmailErrorReasons = new Set([
+    "SERVICE_DISABLED", "ACCESS_TOKEN_SCOPE_INSUFFICIENT", "RATE_LIMIT_EXCEEDED",
+    "accessNotConfigured", "insufficientPermissions", "domainPolicy", "forbidden",
+    "dailyLimitExceeded", "rateLimitExceeded", "userRateLimitExceeded"
+]);
 
 function gmailSettings() {
     const user = process.env.GYRO_GMAIL_USER?.trim();
@@ -70,8 +75,16 @@ async function sendGyroEmailVerificationCode(email, code) {
         body: JSON.stringify({ raw: message.toString("base64url") }),
         signal: AbortSignal.timeout(requestTimeoutMs)
     });
+    if (!response.ok) {
+        const result = await response.json().catch(() => null);
+        const error = result?.error;
+        const details = Array.isArray(error?.details) ? error.details : [];
+        const errors = Array.isArray(error?.errors) ? error.errors : [];
+        const reason = [...details, ...errors].find(entry => gmailErrorReasons.has(entry?.reason))?.reason;
+        const code = `GMAIL_SEND_HTTP_${response.status}`;
+        throw providerError(reason ? `${code}_${reason}` : code);
+    }
     await response.arrayBuffer().catch(() => null);
-    if (!response.ok) throw providerError(`GMAIL_SEND_HTTP_${response.status}`);
 }
 
 module.exports = { isGyroEmailConfigured, sendGyroEmailVerificationCode };
