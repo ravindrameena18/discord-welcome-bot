@@ -2,26 +2,27 @@
 
 ## Intent
 
-Give the Gyro owner an at-a-glance view of pending deposits, pending withdrawals, deposits completed this month, and withdrawals paid this month.
+Give the Gyro owner an at-a-glance view of pending deposits, pending withdrawals, deposits completed in the selected range, and withdrawals paid in the selected range.
 
 ## Goals and constraints
 
 - Use real wallet transaction records scoped to the configured Gyro server.
 - Pending counts include all currently pending deposit and withdrawal requests, independent of the table filters.
-- Monthly amounts include approved deposits and paid withdrawals whose `reviewedAt` falls in the current IST calendar month.
-- Keep the existing payment type, date-range, and pagination controls scoped to the request table.
+- Completed totals include approved deposits and paid withdrawals whose `reviewedAt` falls in the selected IST date range.
+- The existing date-range selector updates both the request table and completed-total cards.
+- Pending counts remain the total currently pending queue, independent of the selected date range and payment type.
 - Do not change review or payout behavior.
 
 ## Approaches
 
 - Add a summary endpoint and fetch it separately: clear separation, but adds another request and duplicate loading state.
-- Reuse the Overview endpoint: fewer changes, but its date-range semantics do not represent a calendar month.
-- Add summary fields to the existing `/payments` response: one request for cards and table, while the server can keep summary semantics independent of list filters. This is the selected approach.
+- Reuse the Overview endpoint: fewer changes, but it would not follow the Payments range selector.
+- Add selected-range summary fields to the existing `/payments` response: one request updates the cards and table together. This is the selected approach.
 
 ## Design
 
-The `/payments` API returns pending counts and monthly completed amount/count pairs in a `summary` object alongside the filtered payment page. `renderPayments` displays four existing KPI cards above the payment table. The month label uses India time.
+The `/payments` API returns pending counts and selected-range completed amount/count pairs in `summary.deposits` and `summary.withdrawals`, alongside the filtered payment page. The completed totals use `reviewedAt`; table rows use `createdAt`. `renderPayments` displays four KPI cards above the payment table. The two completed-total cards show the selected period badge and use separate deposit/withdrawal accents. The page scrollbar follows the dark admin palette.
 
 ## Calls left to the implementer
 
-Use one Mongo aggregation for summary values, keep the card layout responsive through the existing `.kpis` styles, and retain the current table filters unchanged.
+Use one Mongo aggregation for summary values, keep the card layout responsive through the existing `.kpis` styles, and retain the current payment-type and pagination behavior.

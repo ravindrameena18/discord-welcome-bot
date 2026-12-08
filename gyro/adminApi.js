@@ -26,11 +26,6 @@ function periodStart(period, now = new Date()) {
     return new Date(dayStartUtc - IST_OFFSET_MS - (days - 1) * 86400000);
 }
 
-function istMonthStart(now = new Date()) {
-    const indiaNow = new Date(now.getTime() + IST_OFFSET_MS);
-    return new Date(Date.UTC(indiaNow.getUTCFullYear(), indiaNow.getUTCMonth(), 1) - IST_OFFSET_MS);
-}
-
 function escapeRegex(value) {
     return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
@@ -299,16 +294,15 @@ function mountAdminApi(api, guildId, client) {
         if (!allowedKinds.has(kind)) return res.status(400).json({ error: "Choose all, deposit or withdrawal." });
         if (!start) return res.status(400).json({ error: "Choose today, last7, last30 or last90." });
         const now = new Date();
-        const monthStart = istMonthStart(now);
-        const monthLabel = new Intl.DateTimeFormat("en-IN", { month: "long", year: "numeric", timeZone: "Asia/Kolkata" }).format(monthStart);
+        const periodLabel = { today: "Today", last7: "Last 7 days", last30: "Last 30 days", last90: "Last 90 days" }[period];
         const filter = { guildId, kind: kind === "all" ? { $in: ["deposit", "withdrawal"] } : kind, createdAt: { $gte: start, $lte: now } };
-        const depositThisMonth = { $and: [
+        const depositInPeriod = { $and: [
             { $eq: ["$kind", "deposit"] }, { $eq: ["$status", "approved"] },
-            { $gte: ["$reviewedAt", monthStart] }, { $lte: ["$reviewedAt", now] }
+            { $gte: ["$reviewedAt", start] }, { $lte: ["$reviewedAt", now] }
         ] };
-        const withdrawalThisMonth = { $and: [
+        const withdrawalInPeriod = { $and: [
             { $eq: ["$kind", "withdrawal"] }, { $eq: ["$status", "paid"] },
-            { $gte: ["$reviewedAt", monthStart] }, { $lte: ["$reviewedAt", now] }
+            { $gte: ["$reviewedAt", start] }, { $lte: ["$reviewedAt", now] }
         ] };
         const [transactions, total, summaryRows] = await Promise.all([WalletTransaction.find(filter)
             .select("_id kind userId amount payerName paymentReference upiId proofUrl status createdAt reviewedAt reviewedBy reviewReason")
@@ -319,10 +313,10 @@ function mountAdminApi(api, guildId, client) {
                     _id: null,
                     pendingDeposits: { $sum: { $cond: [{ $and: [{ $eq: ["$kind", "deposit"] }, { $eq: ["$status", "pending"] }] }, 1, 0] } },
                     pendingWithdrawals: { $sum: { $cond: [{ $and: [{ $eq: ["$kind", "withdrawal"] }, { $eq: ["$status", "pending"] }] }, 1, 0] } },
-                    monthlyDepositCount: { $sum: { $cond: [depositThisMonth, 1, 0] } },
-                    monthlyDepositAmount: { $sum: { $cond: [depositThisMonth, "$amount", 0] } },
-                    monthlyWithdrawalCount: { $sum: { $cond: [withdrawalThisMonth, 1, 0] } },
-                    monthlyWithdrawalAmount: { $sum: { $cond: [withdrawalThisMonth, "$amount", 0] } }
+                    periodDepositCount: { $sum: { $cond: [depositInPeriod, 1, 0] } },
+                    periodDepositAmount: { $sum: { $cond: [depositInPeriod, "$amount", 0] } },
+                    periodWithdrawalCount: { $sum: { $cond: [withdrawalInPeriod, 1, 0] } },
+                    periodWithdrawalAmount: { $sum: { $cond: [withdrawalInPeriod, "$amount", 0] } }
                 } }
             ])
         ]);
@@ -333,9 +327,9 @@ function mountAdminApi(api, guildId, client) {
         res.json({ kind, period, page, limit, total, summary: {
             pendingDeposits: safeNumber(summary.pendingDeposits),
             pendingWithdrawals: safeNumber(summary.pendingWithdrawals),
-            monthlyDeposits: { amount: safeNumber(summary.monthlyDepositAmount), count: safeNumber(summary.monthlyDepositCount) },
-            monthlyWithdrawals: { amount: safeNumber(summary.monthlyWithdrawalAmount), count: safeNumber(summary.monthlyWithdrawalCount) },
-            monthLabel
+            deposits: { amount: safeNumber(summary.periodDepositAmount), count: safeNumber(summary.periodDepositCount) },
+            withdrawals: { amount: safeNumber(summary.periodWithdrawalAmount), count: safeNumber(summary.periodWithdrawalCount) },
+            periodLabel
         }, payments: transactions.map(transaction => ({
             id: transaction._id,
             kind: transaction.kind,

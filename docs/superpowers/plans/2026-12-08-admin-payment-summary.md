@@ -13,8 +13,9 @@
 ## Global Constraints
 
 - Every summary query is scoped to the configured `guildId`.
-- Current-month totals use `reviewedAt` in the IST calendar month.
-- Table filters and payment actions retain their current behavior.
+- Completed totals use `reviewedAt` within the selected Today / Last 7 / Last 30 / Last 90 IST date range.
+- Pending counts represent all currently pending requests; the selected period does not hide older pending items.
+- Payment-type filtering and payment actions retain their current behavior.
 - Do not add or run tests unless the user asks for testing or verification.
 
 ## Review Focus
@@ -32,11 +33,10 @@
 - Modify: `gyro/adminApi.js`
 
 **Interfaces:**
-- `/payments` returns `summary.pendingDeposits`, `summary.pendingWithdrawals`, `summary.monthlyDeposits`, `summary.monthlyWithdrawals`, and `summary.monthLabel` in addition to existing pagination fields.
-- Each monthly object contains `amount` and `count`.
+- `/payments` returns `summary.pendingDeposits`, `summary.pendingWithdrawals`, `summary.deposits`, `summary.withdrawals`, and `summary.periodLabel` in addition to existing pagination fields.
+- Each selected-range completed-total object contains `amount` and `count`.
 
-- [x] Add an IST calendar-month start helper.
-- [x] Aggregate pending counts and approved/paid monthly values using `reviewedAt`; attach the result to the existing filtered response.
+- [x] Use the existing IST date-range start for approved/paid selected-range values using `reviewedAt`; attach the result to the existing filtered response.
 
 ### Task 2: Render the four cards
 
@@ -47,5 +47,14 @@
 **Interfaces:**
 - `renderPayments` consumes the `summary` object returned by `/payments` and displays the cards before the request table.
 
-- [x] Render pending deposit and withdrawal counts plus monthly deposit and paid-withdrawal totals and counts.
-- [x] Preserve the existing payment filters and pagination.
+- [x] Render pending deposit and withdrawal counts plus selected-range deposit and paid-withdrawal totals and counts.
+- [x] Preserve payment-type filtering and pagination.
+
+### Task 3: Improve settlement card and scrollbar styling
+
+**Files:**
+- Modify: `gyro/public/admin.js`
+- Modify: `gyro/public/admin.css`
+
+- [x] Give the deposit and withdrawal total cards distinct accents and a selected-period badge.
+- [x] Style the browser scrollbar to match the dark admin dashboard.

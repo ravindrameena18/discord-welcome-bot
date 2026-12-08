@@ -2,3 +2,21 @@
 @media(max-width:1100px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.view-root{padding:24px 20px 40px}.topbar{padding:0 20px}}
 @media(max-width:720px){.app{grid-template-columns:1fr}.sidebar{position:relative;width:100%;height:auto;padding:12px 14px;border-right:0;border-bottom:1px solid var(--line)}.brand{padding:0 4px 10px}.brand-mark{width:36px;height:36px}.nav-label,.sidebar-note{display:none}.navigation{display:flex;overflow:auto;gap:5px}.nav-item{width:auto;flex:none;padding:8px 10px;font-size:11px}.nav-item span{display:none}.topbar{height:56px;padding:0 14px;font-size:12px}.view-root{padding:20px 14px 34px}.page-head{align-items:flex-start;flex-direction:column}.page-head h1{font-size:26px}.controls{width:100%}.search-input{flex:1;min-width:0}.select{flex:1}.kpis{gap:9px}.kpi{padding:12px}.kpi-value{font-size:22px}.kpi-label{font-size:11px}.split-kpis{grid-template-columns:1fr}.panel-head{align-items:flex-start;flex-direction:column;padding:14px}.panel-head .controls{width:100%}.global-message{margin:14px 14px 0}.admin-name{max-width:100px}.details-grid{grid-template-columns:1fr}.login-panel{margin:8vh auto;padding:23px}}
 [hidden]{display:none!important}
+
+/* Payment totals use distinct, calm accents to separate money in and money out. */
+.settlement-kpi{position:relative;overflow:hidden;padding:16px 16px 16px 20px;border-color:color-mix(in srgb,var(--settlement-accent) 32%,var(--line));background:linear-gradient(145deg,color-mix(in srgb,var(--settlement-accent) 9%,var(--panel)),#101620 78%)}
+.settlement-kpi::before{position:absolute;top:12px;bottom:12px;left:0;width:3px;border-radius:0 4px 4px 0;background:var(--settlement-accent);content:""}
+.settlement-kpi--deposit{--settlement-accent:#59d5a1}
+.settlement-kpi--withdrawal{--settlement-accent:#9aaeff}
+.settlement-kpi .kpi-label{gap:9px;font-weight:750}
+.settlement-kpi .kpi-value{margin:12px 0 4px;color:var(--settlement-accent);font-variant-numeric:tabular-nums}
+.settlement-kpi .kpi-foot strong{color:#dce6f5;font-weight:700}
+.period-badge{flex:none;padding:3px 8px;border:1px solid color-mix(in srgb,var(--settlement-accent) 38%,transparent);border-radius:999px;background:color-mix(in srgb,var(--settlement-accent) 9%,transparent);color:var(--settlement-accent);font-size:10px;font-weight:750;white-space:nowrap}
+@media(max-width:720px){.settlement-kpi .kpi-label{align-items:flex-start;flex-direction:column;gap:6px}}
+
+/* Keep the browser scrollbar visible but in the same dark dashboard palette. */
+html{scrollbar-color:#43536b #0b111a;scrollbar-width:thin}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-track{border-radius:999px;background:#0b111a}
+::-webkit-scrollbar-thumb{border:2px solid #0b111a;border-radius:999px;background:#3a4a62}
+::-webkit-scrollbar-thumb:hover{background:#7189aa}

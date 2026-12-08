@@ -28,6 +28,9 @@
   function kpi(label, value, foot, icon = "•", accent = false) {
     return `<article class="kpi"><div class="kpi-label">${escapeHtml(label)}<span class="kpi-icon">${escapeHtml(icon)}</span></div><div class="kpi-value ${accent ? "accent" : ""}">${escapeHtml(value)}</div><div class="kpi-foot">${escapeHtml(foot)}</div></article>`;
   }
+  function paymentTotalKpi(label, total, count, statusLabel, periodLabel, variant) {
+    return `<article class="kpi settlement-kpi ${variant}"><div class="kpi-label"><span>${escapeHtml(label)}</span><span class="period-badge">${escapeHtml(periodLabel)}</span></div><div class="kpi-value">${escapeHtml(total)}</div><div class="kpi-foot"><strong>${escapeHtml(count.toLocaleString("en-IN"))} ${escapeHtml(statusLabel)}</strong></div></article>`;
+  }
   function showMessage(message, kind = "error") {
     const node = $("#global-message");
     node.textContent = message;
@@ -166,8 +169,8 @@
     $("#payment-summary").innerHTML = `
       ${kpi("Pending deposits", summary.pendingDeposits.toLocaleString("en-IN"), "Waiting for review", "↓", true)}
       ${kpi("Pending withdrawals", summary.pendingWithdrawals.toLocaleString("en-IN"), "Waiting for review", "↑", true)}
-      ${kpi("Deposits this month", currency(summary.monthlyDeposits.amount), `${summary.monthlyDeposits.count.toLocaleString("en-IN")} approved · ${summary.monthLabel}`, "↓", true)}
-      ${kpi("Withdrawals this month", currency(summary.monthlyWithdrawals.amount), `${summary.monthlyWithdrawals.count.toLocaleString("en-IN")} paid · ${summary.monthLabel}`, "↑", true)}`;
+      ${paymentTotalKpi("Deposits received", currency(summary.deposits.amount), summary.deposits.count, "approved", summary.periodLabel, "settlement-kpi--deposit")}
+      ${paymentTotalKpi("Withdrawals paid", currency(summary.withdrawals.amount), summary.withdrawals.count, "paid", summary.periodLabel, "settlement-kpi--withdrawal")}`;
     $("#payment-count").textContent = `${data.total.toLocaleString("en-IN")} requests`;
     $("#payments-table").innerHTML = rows.length ? `<table><thead><tr><th>Request</th><th>Type</th><th>Player</th><th>Amount</th><th>UTR / UPI ID</th><th>Submitted</th><th>Status</th><th>Action</th></tr></thead><tbody>${rows.map(payment => {
       let actions = "—";
