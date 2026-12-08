@@ -81,6 +81,43 @@ test("real admin page is sample-free and its data APIs deny anonymous requests",
     }
 });
 
+test("admin client boots before the player search controls are rendered", async () => {
+    const { readFileSync } = require("node:fs");
+    const { join } = require("node:path");
+    const vm = require("node:vm");
+    const source = readFileSync(join(__dirname, "../gyro/public/admin.js"), "utf8");
+    const listeners = new Map();
+    const elements = new Map();
+    let playerControlsRendered = false;
+    const document = {
+        addEventListener(type, handler) { listeners.set(type, handler); },
+        querySelector(selector) {
+            if (!playerControlsRendered && ["#player-search-button", "#player-search"].includes(selector)) return null;
+            if (!elements.has(selector)) elements.set(selector, {
+                hidden: true, textContent: "", className: "", value: "",
+                addEventListener() {}, close() {}, focus() {}
+            });
+            return elements.get(selector);
+        }
+    };
+    const requests = [];
+    const fetch = async url => {
+        requests.push(String(url));
+        return { status: 401, ok: false };
+    };
+    const window = { location: { href: "https://gyro.example.test/gyro/admin.html" } };
+    const history = { replaceState() {} };
+    vm.runInNewContext(source, { document, fetch, history, URL, URLSearchParams, window, setTimeout, clearTimeout, Intl }, { filename: "admin.js" });
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(elements.get("#login-panel").hidden, false);
+
+    playerControlsRendered = true;
+    elements.set("#player-search", { value: "pilot" });
+    const searchButton = {};
+    await listeners.get("click")({ target: { closest: selector => selector === "#player-search-button" ? searchButton : null } });
+    assert.ok(requests.some(url => url.includes("/gyro/api/admin/players?page=1&q=pilot")));
+});
+
 test("Discord OAuth callback never creates admin access for a non-owner", async t => {
     const express = require("express");
     const { mountGyro } = require("../gyro/server");

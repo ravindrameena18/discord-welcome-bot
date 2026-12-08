@@ -255,6 +255,13 @@
   }
 
   document.addEventListener("click", event => {
+    const search = event.target.closest("#player-search-button");
+    if (search) {
+      const input = $("#player-search");
+      if (!input) return;
+      state.query = input.value.trim();
+      return safeLoad(() => loadPlayers(1));
+    }
     const nav = event.target.closest("[data-view]");
     if (nav) return setView(nav.dataset.view);
     const detail = event.target.closest("[data-player-id]");
@@ -283,10 +290,6 @@
       event.preventDefault();
       safeLoad(submitAction);
     }
-  });
-  $("#player-search-button").addEventListener("click", () => {
-    state.query = $("#player-search").value.trim();
-    safeLoad(() => loadPlayers(1));
   });
   document.addEventListener("keydown", event => {
     if (event.key === "Enter" && event.target.id === "player-search") {
