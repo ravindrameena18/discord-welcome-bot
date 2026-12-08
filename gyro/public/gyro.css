@@ -356,6 +356,7 @@ dialog form { display: grid; gap: .9rem; }
 .signup-fields { display: grid; gap: .75rem 1rem; grid-template-columns: repeat(2, minmax(0, 1fr)); min-inline-size: 0; margin: 0; padding: 0; border: 0; }
 .signup-fields > label { align-content: start; }
 .signup-wide { grid-column: 1 / -1; }
+.signup-email-error { color: var(--accent); }
 @media (max-width: 520px) {
     .signup-fields { grid-template-columns: minmax(0, 1fr); }
 }

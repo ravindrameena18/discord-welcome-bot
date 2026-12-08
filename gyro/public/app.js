@@ -178,6 +178,11 @@ function authDialog(registering = false, afterSignIn) {
     if (registering) {
         let verification;
         const emailField = field("Email address", "email", { type: "email", autocomplete: "email", maxLength: 254, placeholder: "you@example.com" });
+        const emailError = element("span", undefined, "field-hint signup-email-error");
+        emailError.id = "signup-email-error";
+        emailError.hidden = true;
+        emailError.setAttribute("role", "alert");
+        emailField.append(emailError);
         const referralField = field("Referral code (optional)", "referralCode", {
             required: false, maxLength: 16, autocapitalize: "characters",
             hint: "With a valid code, you and your inviter each get ₹5 in tournament bonus funds."
@@ -203,6 +208,7 @@ function authDialog(registering = false, afterSignIn) {
             if (details.password !== details.confirmPassword) throw new Error("Passwords do not match.");
             details.identifier = "+91" + details.identifier;
             details.email = details.email.trim().toLowerCase();
+            clearEmailError();
             fields.disabled = signInSwitch.disabled = true;
             try {
                 if (verification?.email === details.email) {
@@ -211,13 +217,28 @@ function authDialog(registering = false, afterSignIn) {
                     await requestCode(details);
                     showCodeStep(details);
                 }
+            } catch (error) {
+                if (error.code !== "INVALID_EMAIL_ADDRESS") throw error;
+                emailError.textContent = error.message;
+                emailError.hidden = false;
+                emailInput.setAttribute("aria-invalid", "true");
             } finally {
                 fields.disabled = signInSwitch.disabled = false;
             }
+            if (!emailError.hidden) emailInput.focus();
         });
         const emailInput = detailsForm.elements.email;
         const detailsSubmit = detailsForm.querySelector("button[type=submit]");
-        emailInput.addEventListener("input", updateDetailsStep);
+        emailInput.setAttribute("aria-describedby", emailError.id);
+        emailInput.addEventListener("input", () => {
+            clearEmailError();
+            updateDetailsStep();
+        });
+
+        function clearEmailError() {
+            emailError.hidden = true;
+            emailInput.removeAttribute("aria-invalid");
+        }
 
         function updateDetailsStep() {
             const emailVerified = verification?.email === emailInput.value.trim().toLowerCase();
@@ -238,7 +259,7 @@ function authDialog(registering = false, afterSignIn) {
         function showCodeStep(details) {
             const { email } = details;
             const codeForm = form([
-                element("p", "Enter the six-digit code sent to " + email + ". It expires in 10 minutes."),
+                element("p", "Enter the six-digit code for " + email + ". If it doesn’t arrive, check the address and your spam folder. The code expires in 10 minutes."),
                 field("Email verification code", "code", {
                     inputMode: "numeric", autocomplete: "one-time-code", maxLength: 6, minLength: 6,
                     pattern: "[0-9]{6}", placeholder: "6-digit code"
@@ -264,7 +285,7 @@ function authDialog(registering = false, afterSignIn) {
                 try {
                     await requestCode(details);
                     codeInput.value = "";
-                    message("dialog-error", "A new verification code has been sent.");
+                    message("dialog-error", "New code requested. Check your inbox and spam folder.");
                 } catch (error) {
                     message("dialog-error", error.message);
                 } finally {

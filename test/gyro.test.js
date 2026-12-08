@@ -1,5 +1,6 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
+const { Resolver } = require("node:dns/promises");
 const express = require("express");
 const { limitRequests } = require("../gyro/auth");
 const { mountGyro } = require("../gyro/server");
@@ -12,6 +13,7 @@ const { model } = require("mongoose");
 const { settleSignupReferral, REFERRAL_REWARD } = require("../services/referrals");
 const { normalizePaymentReference, isDuplicatePaymentReference } = require("../services/paymentReference");
 const { isSupportedProof } = require("../services/paymentProof");
+const { canReceiveMail } = require("../services/gyroEmailAddress");
 
 async function serve(t, app) {
     const server = await new Promise(resolve => {
@@ -68,11 +70,33 @@ test("UPI references normalize consistently and duplicate errors are scoped to U
     assert.equal(isDuplicatePaymentReference({ code: 11000, keyPattern: { _id: 1 } }), false);
 });
 
+test("email domains without MX records can use SMTP address fallback", async t => {
+    const dnsError = code => Object.assign(new Error(code), { code });
+    t.mock.method(Resolver.prototype, "resolveMx", async () => { throw dnsError("ENODATA"); });
+    t.mock.method(Resolver.prototype, "resolve4", async domain => {
+        if (domain === "legacy.example") return ["192.0.2.1"];
+        throw dnsError("ENODATA");
+    });
+    t.mock.method(Resolver.prototype, "resolve6", async domain => {
+        if (domain === "temporary.example") throw dnsError("ETIMEOUT");
+        throw dnsError("ENODATA");
+    });
+    assert.equal(await canReceiveMail("legacy.example"), true);
+    assert.equal(await canReceiveMail("no-records.example"), false);
+    await assert.rejects(canReceiveMail("temporary.example"), { code: "ETIMEOUT" });
+});
+
 test("signup verifies email, rejects duplicate identities, and supports mobile login and logout", async t => {
     const app = express();
     const accounts = new Map();
     const challenges = new Map();
     const codes = new Map();
+    const resolveMx = t.mock.method(Resolver.prototype, "resolveMx", async domain => {
+        if (domain === "no-mail.test") return [{ exchange: "", priority: 0 }];
+        if (domain === "missing.test") throw Object.assign(new Error("ENOTFOUND"), { code: "ENOTFOUND" });
+        assert.equal(domain, "example.test");
+        return [{ exchange: "mx.example.test", priority: 10 }];
+    });
     const emailConfig = {
         GYRO_EMAIL_OTP_SECRET: "local-test-email-otp-secret-0123456789",
         GYRO_GMAIL_USER: "sender@example.test",
@@ -141,6 +165,17 @@ test("signup verifies email, rejects duplicate identities, and supports mobile l
     });
     const account = { identifier: "+919876543210", displayName: "Fixture player", email: "player@example.test", password: "local-fixture-password" };
     const signup = { ...account, confirmPassword: account.password };
+    const invalidFormat = await post("/auth/email-otp/request", { email: "player..name@example.test", identifier: signup.identifier });
+    assert.equal(invalidFormat.status, 400);
+    assert.equal((await invalidFormat.json()).code, "INVALID_EMAIL_ADDRESS");
+    assert.equal(resolveMx.mock.callCount(), 0);
+    for (const email of ["player@no-mail.test", "player@missing.test"]) {
+        const failed = await post("/auth/email-otp/request", { email, identifier: signup.identifier });
+        assert.equal(failed.status, 400);
+        assert.equal((await failed.json()).code, "INVALID_EMAIL_ADDRESS");
+    }
+    assert.equal(codes.size, 0);
+    assert.equal(challenges.size, 0);
     assert.equal((await post("/auth/register", signup)).status, 400);
     assert.equal((await post("/auth/email-otp/request", { email: signup.email, identifier: signup.identifier })).status, 200);
     const verified = await post("/auth/email-otp/verify", { email: signup.email, code: codes.get(signup.email) });

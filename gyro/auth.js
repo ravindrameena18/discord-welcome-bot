@@ -6,12 +6,12 @@ const { buildGyroHandle, HANDLE_VERSION } = require("../services/gyroHandle");
 const { withWalletTransaction } = require("../services/wallet");
 const { resolveSignupReferrer, settleSignupReferral } = require("../services/referrals");
 const { isGyroEmailConfigured, sendGyroEmailVerificationCode } = require("../services/gyroEmail");
+const { validEmail, canReceiveMail } = require("../services/gyroEmailAddress");
 
 const hashPassword = promisify(scrypt);
 const sessionAge = 7 * 24 * 60 * 60 * 1000;
 const digest = value => createHash("sha256").update(value).digest("hex");
 const normalizedEmail = value => typeof value === "string" ? value.trim().toLowerCase() : "";
-const validEmail = value => value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 function indianMobile(value) {
     const input = typeof value === "string" ? value.trim() : "";
     const compact = input.replace(/[\s().-]/g, "");
@@ -105,7 +105,9 @@ function mountAuth(api, guildId) {
     const limitEmailOtpByAddress = limitRequests(3, 60 * 60 * 1000, req => normalizedEmail(req.body?.email) || req.ip);
     api.post("/auth/email-otp/request", limitEmailOtpByIp, limitEmailOtpByAddress, async (req, res) => {
         const email = normalizedEmail(req.body?.email);
-        if (!validEmail(email)) return res.status(400).json({ error: "Enter a valid email address." });
+        if (!validEmail(email)) {
+            return res.status(400).json({ code: "INVALID_EMAIL_ADDRESS", error: "Enter a valid email address, such as name@gmail.com." });
+        }
         const identifier = req.body?.identifier;
         const mobile = indianMobile(identifier);
         if (identifier != null && !mobile) {
@@ -120,6 +122,15 @@ function mountAuth(api, guildId) {
         }
         if (mobile && await Account.exists({ phone: { $in: mobile.phoneAliases } })) {
             return res.status(409).json({ error: "An account already uses this mobile number." });
+        }
+        const domain = email.split("@")[1];
+        try {
+            if (!(await canReceiveMail(domain))) {
+                return res.status(400).json({ code: "INVALID_EMAIL_ADDRESS", error: "This email domain cannot receive mail. Check the part after @." });
+            }
+        } catch (error) {
+            console.warn("GYRO EMAIL DOMAIN CHECK FAILED:", error.code || error.name);
+            return res.status(503).json({ error: "We could not check the email domain right now. Try again shortly." });
         }
         const code = randomInt(0, 1_000_000).toString().padStart(6, "0");
         const now = new Date();
@@ -144,7 +155,7 @@ function mountAuth(api, guildId) {
             }
             return res.status(503).json({ error: "We could not send the verification email. Please try again later." });
         }
-        return res.json({ message: "A verification code has been sent to your email." });
+        return res.json({ message: "Code requested. Check your inbox and spam folder." });
     });
     api.post("/auth/email-otp/verify", limitRequests(20, 10 * 60 * 1000, req => req.ip), async (req, res) => {
         const email = normalizedEmail(req.body?.email);
