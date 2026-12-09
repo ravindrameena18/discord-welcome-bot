@@ -5,6 +5,7 @@ const { randomUUID } = require("node:crypto");
 const Tournament = require("../models/Tournament");
 const Wallet = require("../models/Wallet");
 const WalletTransaction = require("../models/WalletTransaction");
+const GyroCampaignCode = require("../models/GyroCampaignCode");
 const { Account } = require("../models/GyroAccount");
 const { assignedSlotNumber } = require("../services/tournamentPlayerDetails");
 const { roomCredentialsExpired, ROOM_CREDENTIAL_TTL_MS } = require("../services/roomCredentialExpiry");
@@ -15,6 +16,7 @@ const { mountDiscordAuth } = require("./discordAuth");
 const { mountAdminApi, mountIpBlockEnforcement } = require("./adminApi");
 const { mountGyroPushApi } = require("./pushApi");
 const { notifyUser } = require("../services/gyroPushNotifications");
+const { withWalletTransaction, creditBonusWallet } = require("../services/wallet");
 const { normalizePaymentReference, isDuplicatePaymentReference } = require("../services/paymentReference");
 const { proofExtension } = require("../services/paymentProof");
 const { getReferralProfile, consumeReferralPrompt, canApplySignupReferral, applySignupReferral, REFERRAL_REWARD } = require("../services/referrals");
@@ -193,6 +195,44 @@ function mountGyro(app, client) {
         void notifyUser(req.gyroUser._id, "referral_reward_paid", { guildId, id: "welcome:" + guildId + ":" + req.gyroUser._id });
         void notifyUser(result.referrerId, "referral_reward_paid", { guildId, id: "referral-bonus:" + guildId + ":" + req.gyroUser._id });
         res.json({ message: `Referral code applied. You and your inviter each received ₹${REFERRAL_REWARD} locked for tournament entry.` });
+    });
+
+    api.post("/campaigns/redeem", requireAccount, limitRequests(6, 10 * 60 * 1000), async (req, res) => {
+        const code = typeof req.body?.code === "string" ? req.body.code.trim().toUpperCase() : "";
+        if (!/^[A-Z0-9]{4,24}$/.test(code)) return res.status(400).json({ error: "Enter a 4–24 character campaign code using letters or numbers." });
+        const userId = req.gyroUser._id;
+        const now = new Date();
+        try {
+            const redeemed = await withWalletTransaction(async session => {
+                const campaign = await GyroCampaignCode.findOneAndUpdate({
+                    guildId, code, enabled: true,
+                    $and: [
+                        { $or: [{ expiresAt: null }, { expiresAt: { $gt: now } }] },
+                        { $expr: { $or: [
+                            { $eq: ["$maxUses", null] },
+                            { $lt: ["$usedCount", "$maxUses"] }
+                        ] } }
+                    ]
+                }, { $inc: { usedCount: 1 } }, { new: true, session }).lean();
+                if (!campaign) return null;
+                const transactionId = `campaign:${campaign._id}:${userId}`;
+                await WalletTransaction.create([{
+                    _id: transactionId, guildId, userId, kind: "campaign_reward",
+                    amount: campaign.bonusAmount, bonusAmount: campaign.bonusAmount,
+                    status: "paid", tournamentName: "Redeem code " + campaign.code
+                }], { session });
+                await creditBonusWallet(session, guildId, userId, campaign.bonusAmount);
+                return { amount: campaign.bonusAmount, codeId: String(campaign._id) };
+            });
+            if (!redeemed) return res.status(400).json({ error: "This code is invalid, expired, paused, or has reached its use limit." });
+            void notifyUser(userId, "campaign_reward_paid", {
+                guildId, id: `${redeemed.codeId}:${userId}`, amount: redeemed.amount
+            });
+            res.json({ message: `Code redeemed. ₹${redeemed.amount} locked tournament bonus was added to your wallet.` });
+        } catch (error) {
+            if (error?.code === 11000) return res.status(409).json({ error: "This code has already been redeemed by this account." });
+            throw error;
+        }
     });
 
     api.get("/leaderboard/:period", requireAccount, async (req, res) => {

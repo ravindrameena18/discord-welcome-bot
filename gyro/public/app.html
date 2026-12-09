@@ -7,8 +7,8 @@
     <title>Gyro | Player app</title>
     <link rel="icon" href="/gyro/icon-192.png?v=silver-gr-clear">
     <link rel="apple-touch-icon" href="/gyro/icon-192.png?v=silver-gr-clear">
-    <link rel="stylesheet" href="/gyro/gyro.css?v=20261209-notification-center">
-    <script src="/gyro/app.js?v=20261209-notification-center" defer></script>
+    <link rel="stylesheet" href="/gyro/gyro.css?v=20261209-campaigns">
+    <script src="/gyro/app.js?v=20261209-campaigns" defer></script>
 </head>
 <body class="player-page is-booting">
     <div class="startup-skeleton" id="startup-skeleton" role="status" aria-label="Loading Gyro" aria-busy="true">
@@ -69,6 +69,7 @@
                 <div class="actions profile-actions">
                     <button type="button" class="button secondary" id="edit-profile-name">Change name</button>
                     <button type="button" class="button secondary" id="enter-referral-code" hidden>Enter referral code</button>
+                    <button type="button" class="button secondary" id="redeem-campaign-code" hidden>Redeem code</button>
                     <button type="button" class="button secondary profile-sign-out" id="sign-out">Sign out</button>
                 </div>
             </div>
@@ -83,7 +84,7 @@
                     <span class="download-icon" aria-hidden="true"></span>
                 </button>
             </div>
-            <a class="button secondary wallet-shortcut" href="#wallet" id="wallet-shortcut" hidden>Wallet</a>
+            <a class="button secondary wallet-shortcut" href="#wallet" id="wallet-shortcut" aria-label="Wallet balance" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-12a2 2 0 0 1 2-2h13M3 9h16M16 14h.01"/></svg><span class="wallet-shortcut-label">Wallet</span><span class="wallet-shortcut-separator" aria-hidden="true">·</span><strong id="wallet-shortcut-value"></strong></a>
             <button type="button" class="button" id="account">Sign in</button>
         </div>
     </header>

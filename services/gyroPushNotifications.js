@@ -87,6 +87,18 @@ function notificationEvent(type, details = {}) {
             target: "wallet",
             sound: "payment"
         },
+        campaign_announcement: {
+            title: "Gyro update",
+            body: "Open Gyro to see the latest update.",
+            target: "tournaments",
+            sound: "notification"
+        },
+        campaign_reward_paid: {
+            title: "Reward code redeemed",
+            body: "A locked tournament bonus was added to your wallet.",
+            target: "wallet",
+            sound: "payment"
+        },
         tournament_created: {
             title: "New Gyro tournament",
             body: "A new tournament is open to join.",
@@ -109,6 +121,14 @@ function notificationEvent(type, details = {}) {
     const base = events[type];
     if (!base) return null;
     const result = { ...base };
+    if (type === "campaign_announcement") {
+        const clean = value => typeof value === "string" ? value.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, " ").replace(/[ \t]+/g, " ").trim() : "";
+        result.title = clean(details.title).slice(0, 100) || result.title;
+        result.body = clean(details.body).slice(0, 240) || result.body;
+    }
+    if (type === "campaign_reward_paid" && Number.isFinite(Number(details.amount))) {
+        result.body = `${new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 }).format(Number(details.amount))} in locked tournament bonus funds was added to your Gyro wallet.`;
+    }
     if (type === "tournament_created" && typeof details.name === "string") {
         const name = details.name.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 72);
         if (name) result.title = name;

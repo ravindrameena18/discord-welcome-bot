@@ -16,6 +16,7 @@ The bot hosts the download page at `/gyro/`, the installable app at `/gyro/app.h
 - Set the web service health check to `/health`. If the service sits behind exactly one trusted reverse proxy that overwrites forwarded headers, set `GYRO_TRUST_PROXY=1`.
 - Background player notifications use FCM for the Android APK and Web Push for installed browser apps. In Render, set `GYRO_FCM_SERVICE_ACCOUNT_JSON` to a Firebase service-account JSON, and set `GYRO_WEB_PUSH_PUBLIC_KEY`, `GYRO_WEB_PUSH_PRIVATE_KEY`, and `GYRO_WEB_PUSH_SUBJECT` (a `mailto:` or HTTPS contact URL). Keep private values in Render secrets only. Android/browser notification permission must be granted for background push delivery.
 - The player header's bell opens a server-saved notification inbox shared by the website, Android WebView app, and Windows EXE. It stores payment, referral, tournament, and room-entry updates even when push permission is off or the device was offline. The admin dashboard has a separate bell for payment/entry review activity; each admin's read state is independent. Existing Android/browser permission settings continue to control background push delivery.
+- The owner-only **Campaigns** admin page sends a text/emoji notification to player inboxes and creates redeem codes for locked tournament bonus funds. Codes can have an expiry and total use limit; each Gyro account can redeem a code once. Player-to-player referral codes remain a separate feature.
 
 ### Secure admin dashboard
 

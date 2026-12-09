@@ -1,5 +1,6 @@
 const express = require("express");
 const { isIP } = require("node:net");
+const { randomBytes } = require("node:crypto");
 const Account = require("../models/GyroAccount").Account;
 const Session = require("../models/GyroAccount").Session;
 const Wallet = require("../models/Wallet");
@@ -9,11 +10,13 @@ const IpBlock = require("../models/GyroIpBlock");
 const PlayerBlock = require("../models/GyroPlayerBlock");
 const GyroPushSubscription = require("../models/GyroPushSubscription");
 const GyroNotification = require("../models/GyroNotification");
+const GyroCampaignCode = require("../models/GyroCampaignCode");
 const { clientIp } = require("../services/clientIp");
 const { requireAdmin, requireOwner, revokeAdminSession, writeAdminAudit } = require("./adminAuth");
 const { reviewStatus, reviewWalletRequest } = require("../services/walletAdminReview");
 const { withWalletTransaction } = require("../services/wallet");
 const { limitRequests } = require("./auth");
+const { notifyAllPlayers } = require("../services/gyroPushNotifications");
 
 const IST_OFFSET_MS = 330 * 60 * 1000;
 const allowedPeriods = new Set(["today", "last7", "last30", "last90"]);
@@ -122,6 +125,76 @@ function mountAdminApi(api, guildId, client) {
         );
         if (!result.matchedCount) return res.sendStatus(404);
         res.sendStatus(204);
+    });
+
+    router.post("/campaigns/notify", ownerOnly, writeLimit, async (req, res) => {
+        const clean = value => typeof value === "string"
+            ? value.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, " ").replace(/[ \t]+/g, " ").trim()
+            : "";
+        const title = clean(req.body?.title);
+        const body = clean(req.body?.body);
+        if (!title || title.length > 100) return res.status(400).json({ error: "Enter a notification title between 1 and 100 characters." });
+        if (!body || body.length > 240) return res.status(400).json({ error: "Enter a message between 1 and 240 characters." });
+        const id = randomBytes(16).toString("hex");
+        await notifyAllPlayers("campaign_announcement", { id, guildId, title, body });
+        await writeAdminAudit(req.gyroAdmin, "campaign.notification.send", id, null, { title, length: body.length });
+        res.status(201).json({ message: "Notification sent to Gyro players.", id });
+    });
+
+    router.get("/campaigns/codes", ownerOnly, readLimit, async (req, res) => {
+        const codes = await GyroCampaignCode.find({ guildId }).sort({ createdAt: -1 }).limit(100).lean();
+        res.json({ codes: codes.map(code => ({
+            id: String(code._id), code: code.code, bonusAmount: code.bonusAmount,
+            maxUses: code.maxUses, usedCount: code.usedCount, enabled: code.enabled,
+            expiresAt: code.expiresAt, createdAt: code.createdAt
+        })) });
+    });
+
+    router.post("/campaigns/codes", ownerOnly, writeLimit, async (req, res) => {
+        const requestedCode = typeof req.body?.code === "string" ? req.body.code.trim().toUpperCase() : "";
+        const code = requestedCode || "GYRO" + randomBytes(4).toString("hex").toUpperCase();
+        if (!/^[A-Z0-9]{4,24}$/.test(code)) return res.status(400).json({ error: "Use 4–24 letters or numbers for the redeem code." });
+        const bonusAmount = Number(req.body?.bonusAmount);
+        if (!Number.isSafeInteger(bonusAmount) || bonusAmount < 1 || bonusAmount > 10000) {
+            return res.status(400).json({ error: "Bonus must be a whole amount from ₹1 to ₹10,000." });
+        }
+        const maxUses = req.body?.maxUses === "" || req.body?.maxUses == null ? null : Number(req.body.maxUses);
+        if (maxUses !== null && (!Number.isSafeInteger(maxUses) || maxUses < 1 || maxUses > 1000000)) {
+            return res.status(400).json({ error: "Use limit must be a whole number from 1 to 1,000,000, or leave it blank." });
+        }
+        let expiresAt = null;
+        if (req.body?.expiresAt) {
+            const localExpiry = String(req.body.expiresAt);
+            // Admin date/time fields represent India Standard Time, regardless of Render's server timezone.
+            expiresAt = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(localExpiry)
+                ? new Date(`${localExpiry}:00+05:30`)
+                : new Date(NaN);
+            if (!Number.isFinite(expiresAt.getTime()) || expiresAt <= new Date()) return res.status(400).json({ error: "Choose a future expiry date, or leave it blank." });
+        }
+        try {
+            const created = await GyroCampaignCode.create({ guildId, code, bonusAmount, maxUses, expiresAt, createdBy: req.gyroAdmin.id });
+            await writeAdminAudit(req.gyroAdmin, "campaign.code.create", String(created._id), null, { code, bonusAmount, maxUses, expiresAt });
+            res.status(201).json({ message: "Redeem code created.", code: {
+                id: String(created._id), code: created.code, bonusAmount: created.bonusAmount,
+                maxUses: created.maxUses, usedCount: created.usedCount, enabled: created.enabled,
+                expiresAt: created.expiresAt, createdAt: created.createdAt
+            } });
+        } catch (error) {
+            if (error?.code === 11000) return res.status(409).json({ error: "That code already exists. Choose another code." });
+            throw error;
+        }
+    });
+
+    router.post("/campaigns/codes/:id/disable", ownerOnly, writeLimit, async (req, res) => {
+        if (!/^[a-f0-9]{24}$/i.test(req.params.id)) return res.sendStatus(404);
+        const code = await GyroCampaignCode.findOneAndUpdate(
+            { _id: req.params.id, guildId, enabled: true },
+            { $set: { enabled: false } },
+            { new: true }
+        ).select("code bonusAmount usedCount maxUses").lean();
+        if (!code) return res.status(404).json({ error: "This redeem code is not active." });
+        await writeAdminAudit(req.gyroAdmin, "campaign.code.disable", req.params.id, null, { code: code.code, usedCount: code.usedCount });
+        res.json({ message: "Redeem code disabled." });
     });
 
     router.post("/logout", authenticated, writeLimit, async (req, res) => {

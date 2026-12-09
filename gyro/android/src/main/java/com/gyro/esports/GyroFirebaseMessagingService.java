@@ -36,6 +36,7 @@ public final class GyroFirebaseMessagingService extends FirebaseMessagingService
         return "deposit_approved".equals(type) || "withdrawal_paid".equals(type)
             || "deposit_rejected".equals(type) || "withdrawal_rejected".equals(type)
             || "referral_reward_paid".equals(type)
+            || "campaign_announcement".equals(type) || "campaign_reward_paid".equals(type)
             || "tournament_created".equals(type) || "tournament_entry_approved".equals(type)
             || "tournament_entry_rejected".equals(type);
     }
@@ -53,7 +54,7 @@ public final class GyroFirebaseMessagingService extends FirebaseMessagingService
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return;
         boolean entryApproved = "tournament_entry_approved".equals(type);
         boolean entryCancelled = "tournament_entry_rejected".equals(type);
-        boolean tournament = "tournament_created".equals(type) || entryApproved || entryCancelled;
+        boolean tournament = "tournament_created".equals(type) || "campaign_announcement".equals(type) || entryApproved || entryCancelled;
         Intent intent = new Intent(this, LauncherActivity.class)
             .putExtra("pushTarget", tournament ? "tournaments" : "wallet")
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);

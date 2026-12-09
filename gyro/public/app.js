@@ -188,6 +188,8 @@ const pushMessages = {
     withdrawal_paid: ["Withdrawal sent", "Your withdrawal was marked as paid."],
     withdrawal_rejected: ["Withdrawal declined", "Open Gyro to see the reason your withdrawal was declined."],
     referral_reward_paid: ["Referral bonus received", "₹5 in tournament bonus funds was added to your Gyro wallet."],
+    campaign_announcement: ["Gyro update", "Open Gyro to see the latest update."],
+    campaign_reward_paid: ["Reward code redeemed", "A locked tournament bonus was added to your Gyro wallet."],
     tournament_created: ["New Gyro tournament", "A new tournament is open to join."],
     tournament_entry_approved: ["Entry approved", "Your tournament entry was approved."],
     tournament_entry_rejected: ["Entry declined", "Your tournament entry was not approved."]
@@ -208,7 +210,7 @@ function showGyroPush(notification) {
     if (id && !rememberSoundEvent(seenPushEvents, id, 100)) return true;
     const [title, body] = pushMessages[notification.type];
     const entryDecision = notification.type === "tournament_entry_approved" || notification.type === "tournament_entry_rejected";
-    const tournament = notification.type === "tournament_created" || entryDecision;
+    const tournament = notification.type === "tournament_created" || notification.type === "campaign_announcement" || entryDecision;
     select("gyro-push-title").textContent = String(notification.title || title).slice(0, 100);
     select("gyro-push-body").textContent = String(notification.body || body).slice(0, 180);
     select("gyro-push-open").href = tournament ? "#tournaments" : "#wallet";
@@ -218,7 +220,7 @@ function showGyroPush(notification) {
     pushToastTimer = setTimeout(() => { toast.hidden = true; }, 9000);
     const sound = notification.type === "tournament_entry_approved" ? "entryApproved"
         : notification.type === "tournament_entry_rejected" ? "entryCancelled"
-            : tournament ? "notification" : "payment";
+            : notification.type === "campaign_announcement" || tournament ? "notification" : "payment";
     playDashboardSound(sound);
     void refreshPlayerNotifications({ countOnly: true });
     return true;
@@ -253,7 +255,7 @@ function renderPlayerNotifications() {
             button.dataset.notificationId = item.id;
             button.dataset.notificationTarget = ["wallet", "tournaments"].includes(item.target) ? item.target : "tournaments";
             button.setAttribute("role", "listitem");
-            const icon = item.type.includes("deposit") || item.type.includes("referral_reward") ? "₹"
+            const icon = item.type.includes("deposit") || item.type.includes("referral_reward") || item.type.includes("campaign_reward") ? "₹"
                 : item.type.includes("withdrawal") ? "↗"
                     : item.type.includes("approved") ? "✓"
                         : item.type.includes("rejected") ? "×" : "★";
@@ -825,6 +827,25 @@ async function referralDialog() {
     }
 }
 
+function campaignCodeDialog() {
+    if (!dashboard?.username) return authDialog(false, campaignCodeDialog);
+    const content = element("div", undefined, "stack campaign-redeem");
+    content.append(
+        element("p", "Enter a Gyro campaign code to add its reward to your locked tournament bonus balance."),
+        form([field("Redeem code", "code", {
+            maxLength: 24, minLength: 4, pattern: "[A-Za-z0-9]{4,24}",
+            autocapitalize: "characters", autocomplete: "off", placeholder: "Example: GYRO2026"
+        })], "Redeem code", async data => {
+            const result = await api("/campaigns/redeem", { method: "POST", body: { code: data.get("code") } });
+            dialog.close();
+            await refreshDashboard();
+            void refreshPlayerNotifications({ countOnly: true });
+            message("feedback", result.message);
+        })
+    );
+    showDialog("Redeem campaign code", content);
+}
+
 function signupReferralDialog(onDone) {
     const content = element("div", undefined, "stack referral-entry");
     content.append(
@@ -1051,15 +1072,16 @@ function renderDashboard(next) {
     select("profile-provider").textContent = profile.provider === "discord" ? "Discord linked" : "Gyro account";
     select("edit-profile-name").hidden = profile.provider === "discord";
     select("enter-referral-code").hidden = !next.referral?.canApply;
+    select("redeem-campaign-code").hidden = !next.username;
     select("balance").textContent = next.username ? money.format(next.balance) : "—";
     select("locked-balance").textContent = next.username ? `Locked deposits: ${money.format(next.lockedBalance || 0)} · Enter a tournament with these funds; match winnings are withdrawable.` : "";
     select("bonus-balance").textContent = next.username ? `Locked referral bonus: ${money.format(next.bonusBalance || 0)} · Use it to join tournaments; match winnings are withdrawable.` : "";
     select("wallet-shortcut").hidden = !next.username;
-    select("wallet-shortcut").textContent = "Wallet · " + money.format(next.totalBalance ?? next.balance);
+    select("wallet-shortcut-value").textContent = money.format(next.totalBalance ?? next.balance);
     renderModes(next.tournaments);
     renderTournaments(next.tournaments);
     const activity = next.activity.map(item => {
-        const kind = { deposit: "Deposit", tournament_entry: "Entry fee", tournament_win: "Prize", withdrawal: "Withdrawal", referral_reward: "Locked referral bonus" }[item.kind];
+        const kind = { deposit: "Deposit", tournament_entry: "Entry fee", tournament_win: "Prize", withdrawal: "Withdrawal", referral_reward: "Locked referral bonus", campaign_reward: "Campaign code bonus" }[item.kind];
         const title = item.tournamentName || kind;
         return element("p", title + " · " + money.format(item.amount) + " · " + item.status, "record");
     });
@@ -1174,6 +1196,7 @@ select("refresh").addEventListener("click", () => {
 });
 select("account").addEventListener("click", () => authDialog());
 select("enter-referral-code").addEventListener("click", () => signupReferralDialog());
+select("redeem-campaign-code").addEventListener("click", campaignCodeDialog);
 const tournamentFilterPicker = select("tournament-filter");
 const tournamentFilterTrigger = select("tournament-filter-trigger");
 const tournamentFilterMenu = select("tournament-filter-menu");

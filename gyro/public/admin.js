@@ -1,11 +1,11 @@
 (() => {
   "use strict";
   const $ = selector => document.querySelector(selector);
-  const state = { view: "overview", period: "today", kind: "all", paymentPeriod: "last90", paymentPage: 1, query: "", action: null, adminRole: null };
+  const state = { view: "overview", period: "today", kind: "all", paymentPeriod: "last90", paymentPage: 1, query: "", action: null, adminRole: null, campaignTab: "notify" };
   const notificationInbox = { items: [], unreadCount: 0, filter: "all", page: 1, hasMore: false, open: false, loading: false };
   let lastNotificationRefreshAt = 0;
-  const viewTitles = { overview: "Overview", players: "Players", payments: "Payments", security: "Security & blocks", audit: "Audit log" };
-  const views = { overview: renderOverview, players: renderPlayers, payments: renderPayments, security: renderSecurity, audit: renderAudit };
+  const viewTitles = { overview: "Overview", players: "Players", payments: "Payments", security: "Security & blocks", audit: "Audit log", campaigns: "Campaigns" };
+  const views = { overview: renderOverview, players: renderPlayers, payments: renderPayments, security: renderSecurity, audit: renderAudit, campaigns: renderCampaigns };
 
   function escapeHtml(value) {
     return String(value ?? "").replace(/[&<>"']/g, character => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
@@ -194,6 +194,80 @@
       </section>`;
   }
 
+  async function renderCampaigns() {
+    const root = $("#view-root");
+    const notifyActive = state.campaignTab === "notify";
+    root.innerHTML = pageHead("Campaigns", "Send player updates and manage one-time wallet reward codes.") + `
+      <div class="campaign-tabs" role="tablist" aria-label="Campaign tools">
+        <button class="campaign-tab ${notifyActive ? "active" : ""}" type="button" role="tab" aria-selected="${notifyActive}" data-campaign-tab="notify">Send notification</button>
+        <button class="campaign-tab ${!notifyActive ? "active" : ""}" type="button" role="tab" aria-selected="${!notifyActive}" data-campaign-tab="codes">Redeem codes</button>
+      </div>
+      <section class="panel campaign-panel" ${notifyActive ? "" : "hidden"}>
+        <div class="panel-head"><div><div class="panel-title">Send a notification</div><div class="panel-sub">This message appears in players’ Gyro notification bell. Background push depends on their device permission.</div></div></div>
+        <form id="campaign-notify-form" class="campaign-form">
+          <label class="field">Notification title<input name="title" maxlength="100" required placeholder="Example: Weekend tournament is live"></label>
+          <label class="field">Message<textarea name="body" rows="4" maxlength="240" required placeholder="Write the update. Emojis are supported."></textarea><span class="field-hint">Up to 240 characters. Shown in the app inbox and push alert.</span></label>
+          <button class="button primary" type="submit">Send to all players</button>
+        </form>
+      </section>
+      <section class="campaign-panel" ${!notifyActive ? "" : "hidden"}>
+        <section class="panel">
+          <div class="panel-head"><div><div class="panel-title">Create redeem code</div><div class="panel-sub">The reward goes into locked tournament bonus funds and can be used once per Gyro account.</div></div></div>
+          <form id="campaign-code-form" class="campaign-form campaign-code-form">
+            <label class="field">Code (optional)<input name="code" maxlength="24" minlength="4" pattern="[A-Za-z0-9]{4,24}" autocomplete="off" placeholder="Leave blank to generate one"></label>
+            <label class="field">Bonus amount (₹)<input name="bonusAmount" type="number" min="1" max="10000" step="1" required value="5"></label>
+            <label class="field">Total uses<input name="maxUses" type="number" min="1" max="1000000" step="1" placeholder="Unlimited"></label>
+            <label class="field">Expiry (optional)<input name="expiresAt" type="datetime-local"></label>
+            <button class="button primary" type="submit">Create redeem code</button>
+          </form>
+        </section>
+        <section class="panel">
+          <div class="panel-head"><div><div class="panel-title">Redeem codes</div><div class="panel-sub">Players can redeem each code once. You can disable a code at any time.</div></div><button class="button small" type="button" id="campaign-refresh">Refresh</button></div>
+          <div id="campaign-codes-table" class="table-scroll"><div class="empty">Loading codes…</div></div>
+        </section>
+      </section>`;
+    if (!notifyActive) await loadCampaignCodes();
+  }
+
+  async function loadCampaignCodes() {
+    const root = $("#campaign-codes-table");
+    if (!root) return;
+    const data = await api("/campaigns/codes");
+    const codes = data.codes || [];
+    if (!codes.length) { root.innerHTML = `<div class="empty">No redeem codes yet.</div>`; return; }
+    root.innerHTML = `<table><thead><tr><th>Code</th><th>Bonus</th><th>Uses</th><th>Expiry</th><th>Status</th><th>Action</th></tr></thead><tbody>${codes.map(code => {
+      const expired = code.expiresAt && new Date(code.expiresAt) <= new Date();
+      const exhausted = code.maxUses !== null && code.usedCount >= code.maxUses;
+      const status = !code.enabled ? "Paused" : expired ? "Expired" : exhausted ? "Used up" : "Active";
+      const pill = status === "Active" ? "green" : status === "Paused" ? "red" : "";
+      return `<tr><td><code class="campaign-code">${escapeHtml(code.code)}</code></td><td>${escapeHtml(currency(code.bonusAmount))}</td><td>${escapeHtml(code.usedCount)} / ${escapeHtml(code.maxUses ?? "∞")}</td><td>${escapeHtml(code.expiresAt ? date(code.expiresAt) : "Never")}</td><td><span class="pill ${pill}">${status}</span></td><td>${code.enabled && !expired && !exhausted ? `<button class="button small danger" type="button" data-campaign-disable="${escapeHtml(code.id)}">Disable</button>` : "—"}</td></tr>`;
+    }).join("")}</tbody></table>`;
+  }
+
+  async function submitCampaignNotification(form) {
+    const submit = form.querySelector('[type="submit"]');
+    submit.disabled = true;
+    try {
+      const payload = Object.fromEntries(new FormData(form));
+      const result = await api("/campaigns/notify", { method: "POST", body: payload });
+      form.reset();
+      showMessage(result.message, "success");
+    } finally { submit.disabled = false; }
+  }
+
+  async function submitCampaignCode(form) {
+    const submit = form.querySelector('[type="submit"]');
+    submit.disabled = true;
+    try {
+      const payload = Object.fromEntries(new FormData(form));
+      const result = await api("/campaigns/codes", { method: "POST", body: payload });
+      form.reset();
+      form.elements.bonusAmount.value = "5";
+      showMessage(`${result.message} Code: ${result.code.code}`, "success");
+      await loadCampaignCodes();
+    } finally { submit.disabled = false; }
+  }
+
   async function renderPlayers() {
     const root = $("#view-root");
     root.innerHTML = pageHead("Players", "Search Gyro accounts and wallet-linked Discord members.", `<input id="player-search" class="search-input" type="search" maxlength="80" value="${escapeHtml(state.query)}" placeholder="Name, email, phone or ID"><button id="player-search-button" class="button primary">Search</button>`) + `<section class="panel"><div class="panel-head"><div><div class="panel-title">Player records</div><div class="panel-sub">Email and mobile are masked in this list. Open a profile to reveal them; that access is logged.</div></div><div id="player-count" class="muted"></div></div><div id="player-table" class="table-scroll">${tableSkeleton(6, 5)}</div><div id="player-pagination" class="panel-head"></div></section>
@@ -379,6 +453,16 @@
     }
     const nav = event.target.closest("[data-view]");
     if (nav) return setView(nav.dataset.view);
+    const campaignTab = event.target.closest("[data-campaign-tab]");
+    if (campaignTab) { state.campaignTab = campaignTab.dataset.campaignTab; return safeLoad(renderCampaigns); }
+    if (event.target.closest("#campaign-refresh")) return safeLoad(loadCampaignCodes);
+    const disableCampaign = event.target.closest("[data-campaign-disable]");
+    if (disableCampaign) return safeLoad(async () => {
+      if (!window.confirm("Disable this redeem code? Players will no longer be able to use it.")) return;
+      const result = await api(`/campaigns/codes/${encodeURIComponent(disableCampaign.dataset.campaignDisable)}/disable`, { method: "POST", body: {} });
+      showMessage(result.message, "success");
+      await loadCampaignCodes();
+    });
     const detail = event.target.closest("[data-player-id]");
     if (detail) return safeLoad(() => openPlayer(detail.dataset.playerId));
     const page = event.target.closest("[data-player-page]");
@@ -408,6 +492,14 @@
     if (event.target.id === "action-form") {
       event.preventDefault();
       safeLoad(submitAction);
+    }
+    if (event.target.id === "campaign-notify-form") {
+      event.preventDefault();
+      safeLoad(() => submitCampaignNotification(event.target));
+    }
+    if (event.target.id === "campaign-code-form") {
+      event.preventDefault();
+      safeLoad(() => submitCampaignCode(event.target));
     }
   });
   document.addEventListener("keydown", event => {

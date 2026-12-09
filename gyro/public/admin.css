@@ -101,3 +101,17 @@ html{scrollbar-color:#43536b #0b111a;scrollbar-width:thin}
 @media(prefers-reduced-motion:reduce){.notification-panel,.notification-item{scroll-behavior:auto;transition:none}}
 .notification-bell:focus-visible,.notification-close:focus-visible,.notification-item:focus-visible,.notification-mark-all:focus-visible,.notification-more:focus-visible{outline:3px solid #ffd56b;outline-offset:2px}
 @media(max-width:720px){.top-actions{gap:6px}.admin-name{display:none}}
+
+.campaign-tabs{display:flex;gap:8px;margin:0 0 16px;padding:4px;border:1px solid var(--line);border-radius:12px;background:var(--panel);width:max-content;max-width:100%}
+.campaign-tab{min-height:42px;padding:8px 16px;border:1px solid transparent;border-radius:9px;background:transparent;color:var(--muted);font-weight:750}
+.campaign-tab.active{border-color:#604d20;background:#252115;color:var(--gold)}
+.campaign-panel[hidden]{display:none}
+.campaign-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;padding:18px}
+.campaign-form .field{display:grid;gap:6px;margin:0;color:#dfe7f2;font-size:12px;font-weight:700}
+.campaign-form .field input,.campaign-form .field textarea{width:100%;min-height:42px;padding:10px 12px;border:1px solid #35445a;border-radius:9px;background:#0d141f;color:var(--text)}
+.campaign-form .field textarea{resize:vertical;min-height:100px;line-height:1.5}
+.campaign-form .field-hint{color:var(--muted);font-size:11px;font-weight:500}
+.campaign-form>.button{justify-self:start;min-height:44px}
+.campaign-code-form>.button{grid-column:1/-1}
+.campaign-code{padding:5px 8px;border:1px solid #604d20;border-radius:8px;background:#252115;color:var(--gold);font-weight:850;letter-spacing:.06em;user-select:all}
+@media(max-width:720px){.campaign-form{grid-template-columns:minmax(0,1fr);padding:14px}.campaign-code-form>.button{grid-column:auto}.campaign-tabs{width:100%}.campaign-tab{flex:1;padding-inline:8px}}

@@ -3,12 +3,12 @@ const shell = [
     "/gyro/gyro.css", "/gyro/audio/entry_approved.wav", "/gyro/audio/entry_cancelled.wav",
     "/gyro/icon-192.png?v=silver-gr-clear", "/gyro/icon-512.png?v=silver-gr-clear", "/gyro/icon-maskable-512.png?v=silver-gr-clear"
 ];
-const cacheName = "gyro-shell-v14";
+const cacheName = "gyro-shell-v15";
 
 function safeNotification(data) {
-    const allowed = new Set(["deposit_approved", "withdrawal_paid", "deposit_rejected", "withdrawal_rejected", "referral_reward_paid", "tournament_created", "tournament_entry_approved", "tournament_entry_rejected"]);
+    const allowed = new Set(["deposit_approved", "withdrawal_paid", "deposit_rejected", "withdrawal_rejected", "referral_reward_paid", "campaign_announcement", "campaign_reward_paid", "tournament_created", "tournament_entry_approved", "tournament_entry_rejected"]);
     if (!data || !allowed.has(data.type)) return null;
-    const target = data.type === "tournament_created" || data.type.startsWith("tournament_entry_")
+    const target = data.type === "tournament_created" || data.type === "campaign_announcement" || data.type.startsWith("tournament_entry_")
         ? "/gyro/app.html#tournaments" : "/gyro/app.html#wallet";
     return {
         id: String(data.id || data.type).slice(0, 100),
