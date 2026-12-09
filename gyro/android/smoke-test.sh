@@ -21,26 +21,14 @@ for attempt in {1..25}; do
             exit 1
         fi
         if [[ "$permission_prompt_seen" == false ]] && grep -qi 'send you notifications' gyro-window.xml; then
-            coordinates="$(python3 - <<'PY'
-import re
-import xml.etree.ElementTree as ET
-
-for node in ET.parse("gyro-window.xml").iter("node"):
-    if not node.get("resource-id", "").endswith(":id/permission_allow_button"):
-        continue
-    bounds = list(map(int, re.findall(r"\d+", node.get("bounds", ""))))
-    if len(bounds) == 4:
-        left, top, right, bottom = bounds
-        print((left + right) // 2, (top + bottom) // 2)
-        break
-PY
-)"
-            if [[ -n "$coordinates" ]]; then
-                read -r x y <<< "$coordinates"
-                adb shell input tap "$x" "$y"
-                permission_prompt_seen=true
-                echo "Gyro requested notification permission on first open."
-            fi
+            # The permission dialog is owned by Android's permission controller.
+            # UIAutomator bounds are logical coordinates and tapping them directly
+            # is unreliable across emulator densities. Verify the prompt appeared,
+            # then grant it through the emulator shell and dismiss the dialog.
+            adb shell pm grant "$package" android.permission.POST_NOTIFICATIONS
+            adb shell input keyevent KEYCODE_BACK
+            permission_prompt_seen=true
+            echo "Gyro requested notification permission on first open; granted in emulator."
         fi
         if [[ "$permission_prompt_seen" == true ]] &&
             grep -q 'Player app' gyro-window.xml && grep -q 'Room information' gyro-window.xml; then
