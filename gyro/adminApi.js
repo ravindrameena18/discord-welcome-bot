@@ -16,6 +16,7 @@ const { requireAdmin, requireOwner, revokeAdminSession, writeAdminAudit } = requ
 const { reviewStatus, reviewWalletRequest } = require("../services/walletAdminReview");
 const { withWalletTransaction } = require("../services/wallet");
 const { limitRequests } = require("./auth");
+const GyroPlayerIp = require("../models/GyroPlayerIp");
 const { notifyAllPlayers, notifyUser } = require("../services/gyroPushNotifications");
 
 const IST_OFFSET_MS = 330 * 60 * 1000;
@@ -287,7 +288,7 @@ function mountAdminApi(api, guildId, client) {
             { _id: regex }, { displayName: regex }, { username: regex }, { handle: regex }, { email: regex }, { phone: regex }
         ] } : {};
         const now = new Date();
-        const [accounts, wallets, ledgerPlayers, tournamentPlayers, sessions] = await Promise.all([
+        const [accounts, wallets, ledgerPlayers, tournamentPlayers, sessions, latestIps] = await Promise.all([
             Account.find(accountFilter).select("_id displayName username handle email phone emailVerifiedAt createdAt").sort({ createdAt: -1 }).limit(10000).lean(),
             Wallet.find({ guildId }).select("userId balance lockedBalance bonusBalance").lean(),
             WalletTransaction.aggregate([
@@ -308,7 +309,8 @@ function mountAdminApi(api, guildId, client) {
                     lastTournamentAt: { $max: "$participants.joinedAt" }
                 } }
             ]),
-            Session.find({ expiresAt: { $gt: now } }).select("userId ip createdAt lastSeenAt expiresAt").sort({ lastSeenAt: -1, createdAt: -1 }).lean()
+            Session.find({ expiresAt: { $gt: now } }).select("userId ip createdAt lastSeenAt expiresAt").sort({ lastSeenAt: -1, createdAt: -1 }).lean(),
+            GyroPlayerIp.find({ guildId }).select("userId ip").lean()
         ]);
 
         const players = new Map();
@@ -363,6 +365,10 @@ function mountAdminApi(api, guildId, client) {
             if (!player.ip && session.ip) patch.ip = session.ip;
             if (Object.keys(patch).length) addPlayer(session.userId, patch);
         }
+        for (const record of latestIps) {
+            const player = players.get(record.userId);
+            if (player) player.ip = record.ip;
+        }
 
         let rows = [...players.values()];
         if (regex) rows = rows.filter(player => regex.test([
@@ -386,12 +392,13 @@ function mountAdminApi(api, guildId, client) {
     router.get("/players/:userId", ownerOnly, readLimit, async (req, res) => {
         const userId = req.params.userId;
         if (!/^[a-zA-Z0-9_-]{1,80}$/.test(userId)) return res.sendStatus(404);
-        const [account, wallet, transactions, session, ipSession, tournament, playerBlock] = await Promise.all([
+        const [account, wallet, transactions, session, ipSession, latestIp, tournament, playerBlock] = await Promise.all([
             Account.findById(userId).select("_id displayName username handle email phone emailVerifiedAt createdAt").lean(),
             Wallet.findOne({ guildId, userId }).select("balance lockedBalance bonusBalance").lean(),
             WalletTransaction.find({ guildId, userId }).select("kind status amount paymentReference upiId createdAt reviewedAt").sort({ createdAt: -1 }).limit(20).lean(),
             Session.findOne({ userId, expiresAt: { $gt: new Date() } }).select("ip createdAt lastSeenAt").sort({ lastSeenAt: -1, createdAt: -1 }).lean(),
             Session.findOne({ userId, expiresAt: { $gt: new Date() }, ip: { $type: "string" } }).select("ip").sort({ lastSeenAt: -1, createdAt: -1 }).lean(),
+            GyroPlayerIp.findOne({ guildId, userId }).select("ip").lean(),
             Tournament.findOne({ guildId, "participants.userId": userId }).select("participants.joinedAt").sort({ "participants.joinedAt": 1 }).lean(),
             PlayerBlock.findOne({ guildId, userId }).select("reason createdBy createdAt").lean()
         ]);
@@ -409,7 +416,7 @@ function mountAdminApi(api, guildId, client) {
             joinedAt,
             joinedSource: account ? "Account created" : "First recorded activity",
             lastSeenAt: session?.lastSeenAt || session?.createdAt || null,
-            lastIp: ipSession?.ip || null,
+            lastIp: latestIp?.ip || ipSession?.ip || null,
             accountBlocked: Boolean(playerBlock),
             accountBlockReason: playerBlock?.reason || null,
             macAddress: null,

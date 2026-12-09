@@ -11,6 +11,7 @@ const { isGyroEmailConfigured, sendGyroEmailVerificationCode } = require("../ser
 const { validEmail, canReceiveMail } = require("../services/gyroEmailAddress");
 const { notifyUser } = require("../services/gyroPushNotifications");
 const { clientIp } = require("../services/clientIp");
+const GyroPlayerIp = require("../models/GyroPlayerIp");
 
 const hashPassword = promisify(scrypt);
 const sessionAge = 7 * 24 * 60 * 60 * 1000;
@@ -60,14 +61,22 @@ function limitRequests(max, interval, keyFor = req => req.gyroUser?._id || req.i
     };
 }
 
-async function startSession(req, res, userId, discordName, authMethod, authIdentifier) {
+async function startSession(req, res, userId, discordName, authMethod, authIdentifier, guildId) {
     const accountSession = randomBytes(32).toString("hex");
     const now = new Date();
+    const ip = clientIp(req);
     await Session.create({
         _id: digest(accountSession), userId, discordName, authMethod, authIdentifier,
-        ip: clientIp(req), createdAt: now, lastSeenAt: now,
+        ip, createdAt: now, lastSeenAt: now,
         expiresAt: new Date(now.getTime() + sessionAge)
     });
+    if (ip && guildId) {
+        try {
+            await GyroPlayerIp.updateOne({ guildId, userId }, { $set: { ip, lastSeenAt: now } }, { upsert: true });
+        } catch (error) {
+            console.warn("Gyro latest player IP could not be saved.", error?.code || "database-error");
+        }
+    }
     const previous = sessionId(req);
     if (previous) {
         await Session.deleteOne({ _id: previous });
@@ -327,7 +336,7 @@ function mountAuth(api, guildId) {
         if (await GyroPlayerBlock.exists({ guildId, userId: account._id })) {
             return res.status(403).json({ code: "ACCOUNT_BLOCKED", error: "This Gyro account is blocked. Contact the server owner for help." });
         }
-        await startSession(req, res, account._id, undefined, authMethod, authIdentifier);
+        await startSession(req, res, account._id, undefined, authMethod, authIdentifier, guildId);
         res.json({ username: account.handle || account.username, displayName: account.displayName, provider: authMethod });
     }
     api.post("/auth/:action", (req, res, next) =>

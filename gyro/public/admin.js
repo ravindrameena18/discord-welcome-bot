@@ -213,7 +213,7 @@
         ${kpi("Date range", state.period === "today" ? "Today" : state.period.replace("last", "Last ") + " days", "India Standard Time", "◷")}
       </div>
       <section class="panel"><div class="panel-head"><div><div class="panel-title">What this dashboard records</div><div class="panel-sub">Only data present in Gyro’s server records is shown.</div></div></div>
-        <div class="small-note"><strong>Privacy:</strong> new sign-ins record a short-lived public IP while the player session is active. Older IPs are not backfilled. Discord-only users may not have app email or mobile details. Websites cannot read a device MAC address.</div>
+        <div class="small-note"><strong>IP privacy:</strong> Gyro keeps only each player’s latest sign-in IP and replaces it on their next sign-in. Existing players’ IPs appear after they sign in again. Discord-only users may not have app email or mobile details. Websites cannot read a device MAC address.</div>
       </section>`;
   }
 
@@ -331,7 +331,7 @@
   async function renderPlayers() {
     const root = $("#view-root");
     root.innerHTML = pageHead("Players", "Search Gyro accounts and wallet-linked Discord members.", `<input id="player-search" class="search-input" type="search" maxlength="80" value="${escapeHtml(state.query)}" placeholder="Name, email, phone or ID"><button id="player-search-button" class="button primary">Search</button>`) + `<section class="panel"><div class="panel-head"><div><div class="panel-title">Player records</div><div class="panel-sub">Email and mobile are masked in this list. Open a profile to reveal them; that access is logged.</div></div><div id="player-count" class="muted"></div></div><div id="player-table" class="table-scroll">${tableSkeleton(6, 5)}</div><div id="player-pagination" class="panel-head"></div></section>
-      <div class="small-note"><strong>IP history:</strong> the latest IP is available only for active sessions created after this feature goes live. MAC address is unavailable to websites.</div>`;
+      <div class="small-note"><strong>IP privacy:</strong> only the latest sign-in IP is stored and replaced on the next sign-in. Existing players’ IPs appear after they sign in again. MAC address is unavailable to websites.</div>`;
     await loadPlayers(state.playersPage);
   }
   async function loadPlayers(page = 1) {
@@ -345,7 +345,7 @@
       <tr><td><div class="player-cell"><span class="avatar">${escapeHtml(player.name.split(/\s+/).map(x => x[0]).slice(0,2).join("").toUpperCase())}</span><div><span class="player-name">${escapeHtml(player.name)}</span><span class="secondary">${escapeHtml(player.id)}${player.handle ? " · @" + escapeHtml(player.handle) : ""}</span></div></div></td>
       <td>${escapeHtml(date(player.joinedAt, false))}<span class="secondary">${escapeHtml(player.joinedSource)}</span></td>
       <td>${escapeHtml(player.email || "Unavailable")}<span class="secondary">${escapeHtml(player.phone || "Unavailable")}</span></td>
-      <td class="mono">${escapeHtml(player.ip || "Not recorded")}</td>
+      <td class="mono">${escapeHtml(player.ip || "—")}</td>
       <td>${escapeHtml(currency((player.wallet?.balance || 0) + (player.wallet?.lockedBalance || 0) + (player.wallet?.bonusBalance || 0)))}</td>
       <td><div class="player-row-actions"><span class="pill ${player.accountBlocked ? "red" : "green"}">${player.accountBlocked ? "Account blocked" : "Account active"}</span>${player.accountBlocked
         ? `<button class="button small success" data-unblock-player="${escapeHtml(player.id)}" data-player-row-action>Unblock</button>`
@@ -364,14 +364,14 @@
       ["Player ID", data.id], ["Handle", data.handle ? "@" + data.handle : "Not available"],
       ["Account type", data.provider], ["Joined", date(data.joinedAt)], ["Join source", data.joinedSource],
       ["Last seen", date(data.lastSeenAt)], ["Email", data.email || "Unavailable"], ["Email status", data.email ? (data.emailVerified ? "Verified" : "Pending") : "Not linked"],
-      ["Mobile", data.phone || "Unavailable"], ["Latest recorded IP", data.lastIp || "Not recorded"],
+      ["Mobile", data.phone || "Unavailable"], ["Latest sign-in IP", data.lastIp || "—"],
       ["Device MAC", "Unavailable to websites"], ["Available wallet", currency(data.wallet.balance)],
       ["Locked wallet", currency(data.wallet.lockedBalance)], ["Bonus wallet", currency(data.wallet.bonusBalance)]
     ];
     $("#player-details").innerHTML = `<div class="details-grid">${fields.map(([label,value]) => `<div class="detail"><span class="detail-label">${escapeHtml(label)}</span><span class="detail-value">${escapeHtml(value)}</span></div>`).join("")}</div>
       <div class="panel"><div class="panel-head"><div><div class="panel-title">Recent wallet activity</div><div class="panel-sub">UTR for deposits · UPI ID for withdrawals</div></div></div><div class="table-scroll">${data.activity.length ? `<table><thead><tr><th>Type</th><th>Amount</th><th>Reference</th><th>Status</th><th>Date</th></tr></thead><tbody>${data.activity.map(item => `<tr><td>${escapeHtml(item.kind)}</td><td>${escapeHtml(currency(item.amount))}</td><td class="mono">${escapeHtml(item.reference || "—")}</td><td>${statusPill(item.status)}</td><td>${escapeHtml(date(item.createdAt))}</td></tr>`).join("")}</tbody></table>` : `<div class="empty">No wallet activity recorded.</div>`}</div></div>
       ${data.accountBlockReason ? `<p class="privacy-note">Block reason: ${escapeHtml(data.accountBlockReason)}</p>` : ""}
-      <p class="privacy-note">Opening a player profile is recorded in the admin audit log. IP records are limited to active sign-in sessions; no historical IP is inferred.</p>`;
+      <p class="privacy-note">Opening a player profile is recorded in the admin audit log. Only the latest sign-in IP is retained and replaced at the next sign-in.</p>`;
     if (!$("#player-dialog").open) $("#player-dialog").showModal();
   }
 

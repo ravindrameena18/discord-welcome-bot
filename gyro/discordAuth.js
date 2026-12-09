@@ -85,7 +85,7 @@ function mountDiscordAuth(api, guildId, client) {
             const pending = await MobileLogin.exists(filter);
             return res.json({ status: pending ? "pending" : "expired" });
         }
-        if (login.result === "success") await startSession(req, res, login.userId, login.discordName);
+        if (login.result === "success") await startSession(req, res, login.userId, login.discordName, "discord", login.userId, guildId);
         res.json({ status: login.result });
     });
 
@@ -117,7 +117,7 @@ function mountDiscordAuth(api, guildId, client) {
                 }
             }
             if (!mobile) {
-                if (result === "success") await startSession(req, res, userId, discordName);
+                if (result === "success") await startSession(req, res, userId, discordName, "discord", userId, guildId);
                 return finish(result);
             }
             await MobileLogin.updateOne({ _id: mobile._id, result: { $exists: false } }, { $set: { result, userId, discordName } });
