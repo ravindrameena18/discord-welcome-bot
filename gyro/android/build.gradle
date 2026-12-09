@@ -12,7 +12,7 @@ if (parsedOrigin.scheme != "https" || !parsedOrigin.host || parsedOrigin.userInf
     (parsedOrigin.path && parsedOrigin.path != "/") || parsedOrigin.query || parsedOrigin.fragment) {
     throw new GradleException("GYRO_PUBLIC_ORIGIN must be an HTTPS origin without a path.")
 }
-def appUrl = parsedOrigin.toString().replaceAll("/+$", "") + "/gyro/app.html"
+def appUrl = parsedOrigin.toString().replaceFirst('/$', '') + "/gyro/app.html"
 def versionCodeValue = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger()
 def versionNameValue = System.getenv("GITHUB_REF_NAME") ?: "gyro-local"
 
