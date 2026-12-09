@@ -16,6 +16,9 @@
 
 /* Keep the browser scrollbar visible but in the same dark dashboard palette. */
 html{scrollbar-color:#43536b #0b111a;scrollbar-width:thin}
+.player-dialog{width:min(940px,calc(100vw - 40px));max-height:min(88vh,900px);overflow:auto;overscroll-behavior:contain}
+@media(max-width:720px){.player-dialog{width:calc(100vw - 20px);max-height:calc(100dvh - 28px);padding:16px}}
+body.player-dialog-scroll-lock{position:fixed;inset-inline:0;width:100%;overflow:hidden}
 ::-webkit-scrollbar{width:10px;height:10px}
 ::-webkit-scrollbar-track{border-radius:999px;background:#0b111a}
 ::-webkit-scrollbar-thumb{border:2px solid #0b111a;border-radius:999px;background:#3a4a62}

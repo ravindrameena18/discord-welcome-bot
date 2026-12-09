@@ -6,6 +6,16 @@
   let lastNotificationRefreshAt = 0;
   const viewTitles = { overview: "Overview", players: "Players", payments: "Payments", security: "Security & blocks", audit: "Audit log", campaigns: "Campaigns" };
   const views = { overview: renderOverview, players: renderPlayers, payments: renderPayments, security: renderSecurity, audit: renderAudit, campaigns: renderCampaigns };
+  let playerDialogScrollY = 0;
+  const playerDialog = $("#player-dialog");
+  playerDialog.addEventListener("close", () => {
+    document.body.classList.remove("player-dialog-scroll-lock");
+    document.body.style.removeProperty("top");
+    window.scrollTo(0, playerDialogScrollY);
+  });
+  playerDialog.addEventListener("click", event => {
+    if (event.target === playerDialog) playerDialog.close();
+  });
 
   function escapeHtml(value) {
     return String(value ?? "").replace(/[&<>"']/g, character => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
@@ -373,7 +383,12 @@
       <div class="panel"><div class="panel-head"><div><div class="panel-title">Recent wallet activity</div><div class="panel-sub">Deposits show UTR · withdrawals show UPI ID · referral rewards show the invited player</div></div></div><div class="table-scroll">${data.activity.length ? `<table><thead><tr><th>Type</th><th>Amount</th><th>UTR / UPI ID / player</th><th>Status</th><th>Date</th></tr></thead><tbody>${data.activity.map(item => `<tr><td>${escapeHtml(item.kind === "referral_reward" ? "Referral invite" : item.kind.replaceAll("_", " "))}</td><td>${escapeHtml(currency(item.amount))}</td><td class="mono">${escapeHtml(item.reference || "—")}</td><td>${statusPill(item.status)}</td><td>${escapeHtml(date(item.createdAt))}</td></tr>`).join("")}</tbody></table>` : `<div class="empty">No wallet activity recorded.</div>`}</div></div>
       ${data.accountBlockReason ? `<p class="privacy-note">Block reason: ${escapeHtml(data.accountBlockReason)}</p>` : ""}
       <p class="privacy-note">Opening a player profile is recorded in the admin audit log. Only the latest sign-in IP is retained and replaced at the next sign-in.</p>`;
-    if (!$("#player-dialog").open) $("#player-dialog").showModal();
+    if (!playerDialog.open) {
+      playerDialogScrollY = window.scrollY;
+      document.body.style.top = `-${playerDialogScrollY}px`;
+      document.body.classList.add("player-dialog-scroll-lock");
+      playerDialog.showModal();
+    }
   }
 
   async function renderPayments() {
