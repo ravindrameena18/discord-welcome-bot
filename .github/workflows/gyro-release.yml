@@ -1,6 +1,7 @@
 name: Gyro Android and Windows release
 
 on:
+  workflow_dispatch:
   push:
     tags:
       - 'gyro-v*'
@@ -10,6 +11,7 @@ permissions:
 
 jobs:
   android:
+    if: github.event_name == 'push' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -81,6 +83,7 @@ jobs:
           path: Gyro-Android.apk
           if-no-files-found: error
   windows:
+    if: github.event_name == 'push'
     runs-on: windows-latest
     timeout-minutes: 25
     env:
@@ -131,7 +134,7 @@ jobs:
           if-no-files-found: error
   release:
     needs: [android, windows]
-    if: ${{ !cancelled() && needs.windows.result == 'success' }}
+    if: ${{ !cancelled() && github.event_name == 'push' && needs.windows.result == 'success' }}
     permissions:
       contents: write
     runs-on: ubuntu-latest
@@ -157,7 +160,7 @@ jobs:
           fi
           test -s release/Gyro-Android.apk
           test -s release/latest.yml
-          notes="Download Gyro-Android.apk for Android or Gyro-Windows.exe for Windows x64. Android downloads updates and asks you to approve installation. Windows downloads updates automatically over HTTPS and offers an install action. Web app: ${GYRO_PUBLIC_ORIGIN%/}/gyro/"
+          notes="Download Gyro-Android.apk for Android or Gyro-Windows.exe for Windows x64. Windows downloads updates automatically over HTTPS and offers an install action. Web app: ${GYRO_PUBLIC_ORIGIN%/}/gyro/"
           if [[ "$GITHUB_REF_NAME" == gyro-v1.2.15 ]]; then
             notes+=" Existing Windows installs need one manual install of this version to enable future auto-updates."
           fi

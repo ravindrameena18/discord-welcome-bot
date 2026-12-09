@@ -21,3 +21,8 @@ apk="${apks[0]}"
 test -s "$apk"
 cp "$apk" "${1:-Gyro-Android.apk}"
 "$tools/apksigner" verify "${1:-Gyro-Android.apk}"
+permissions="$("$tools/aapt" dump permissions "${1:-Gyro-Android.apk}")"
+if [[ "$permissions" == *"android.permission.REQUEST_INSTALL_PACKAGES"* ]]; then
+    echo "The signed APK must not request permission to install packages."
+    exit 1
+fi

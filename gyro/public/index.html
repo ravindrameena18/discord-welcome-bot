@@ -4,11 +4,13 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#10121a">
-    <meta name="description" content="Download Gyro for Android or Windows, or open it in your browser.">
+    <meta name="description" content="Install the Gyro web app, download Gyro for Windows, or play in your browser.">
     <title>Gyro Esports | Download or play online</title>
     <link rel="icon" href="/gyro/icon-192.png?v=silver-gr-clear">
     <link rel="apple-touch-icon" href="/gyro/icon-192.png?v=silver-gr-clear">
+    <link rel="manifest" href="/gyro/manifest.webmanifest">
     <link rel="stylesheet" href="/gyro/gyro.css?v=20261206-landing-logo-size">
+    <script src="/gyro/install.js?v=20261209-web-install" defer></script>
 </head>
 <body class="download-page">
     <header class="topbar wrap">
@@ -24,10 +26,12 @@
                 <h1>Find your<br><em>next match.</em></h1>
                 <p>Find tournaments, reserve your seat and get room details with a Gyro account. Manage your wallet and follow match updates from the same app.</p>
                 <div class="actions">
-                    <a class="button secondary" href="https://github.com/ravindrameena18/discord-welcome-bot/releases/latest/download/Gyro-Android.apk">Download Android APK</a>
+                    <button type="button" class="button secondary" id="install" aria-describedby="install-help">Install Gyro web app</button>
                     <a class="button secondary" href="https://github.com/ravindrameena18/discord-welcome-bot/releases/latest/download/Gyro-Windows.exe">Download Windows EXE</a>
                     <a class="button" href="/gyro/app.html">Open in browser</a>
                 </div>
+                <p class="install-help" id="install-help" role="status" hidden></p>
+                <p>Android APK downloads are paused for review. You can use the same Gyro account in the web app.</p>
             </div>
             <div class="hero-art" aria-hidden="true"><img src="/gyro/icon-512.png?v=silver-gr-clear" width="512" height="512" alt=""></div>
         </section>

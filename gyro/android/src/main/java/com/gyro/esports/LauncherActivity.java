@@ -2,7 +2,6 @@ package com.gyro.esports;
 
 import android.Manifest;
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
@@ -10,7 +9,6 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.provider.Settings;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceError;
@@ -33,7 +31,6 @@ public final class LauncherActivity extends Activity {
     private static final long MAX_RETRY_MS = 15000;
     private static volatile LauncherActivity foreground;
     private WebView web;
-    private boolean installAfterSettings;
     private boolean notificationPermissionPending;
     private String pendingPushRequest;
     private Uri retryPage;
@@ -55,7 +52,6 @@ public final class LauncherActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        installAfterSettings = savedInstanceState != null && savedInstanceState.getBoolean("installAfterSettings");
         notificationPermissionPending = savedInstanceState != null &&
             savedInstanceState.getBoolean("notificationPermissionPending");
         Uri app = Uri.parse(getString(R.string.gyro_url));
@@ -164,9 +160,6 @@ public final class LauncherActivity extends Activity {
         if (getIntent().hasExtra("pushTarget")) navigateFromNotification(getIntent());
         else if (getIntent().getBooleanExtra("showRooms", false)) loadPlayerPage(app + "#rooms");
         else if (savedInstanceState == null || web.restoreState(savedInstanceState) == null) loadPlayerPage(app.toString());
-        Updates.schedule(this);
-        if (getIntent().getBooleanExtra("showUpdate", false)) checkForUpdate(true);
-        else checkForUpdate(false);
     }
 
     private android.webkit.ValueCallback<Uri[]> fileCallback;
@@ -218,7 +211,6 @@ public final class LauncherActivity extends Activity {
         if (web == null) return;
         if (intent.hasExtra("pushTarget")) navigateFromNotification(intent);
         if (intent.getBooleanExtra("showRooms", false)) loadPlayerPage(getString(R.string.gyro_url) + "#rooms");
-        if (intent.getBooleanExtra("showUpdate", false)) checkForUpdate(true);
     }
 
     @Override protected void onResume() {
@@ -362,10 +354,6 @@ public final class LauncherActivity extends Activity {
             fileCallback.onReceiveValue(android.webkit.WebChromeClient.FileChooserParams.parseResult(result, data));
             fileCallback = null;
         }
-        if (request == 12 && installAfterSettings) {
-            installAfterSettings = false;
-            if (Build.VERSION.SDK_INT >= 26 && getPackageManager().canRequestPackageInstalls()) checkForUpdate(true);
-        }
     }
 
     @Override
@@ -373,7 +361,6 @@ public final class LauncherActivity extends Activity {
         super.onSaveInstanceState(state);
         if (web != null && retryPage == null &&
             (web.getUrl() == null || !web.getUrl().startsWith("https://gyro-offline.invalid/"))) web.saveState(state);
-        state.putBoolean("installAfterSettings", installAfterSettings);
         state.putBoolean("notificationPermissionPending", notificationPermissionPending);
     }
 
@@ -383,34 +370,4 @@ public final class LauncherActivity extends Activity {
         else super.onBackPressed();
     }
 
-    private void checkForUpdate(boolean interactive) {
-        Updates.run(this, (version, ready, failed) -> runOnUiThread(() -> {
-            if (isFinishing() || isDestroyed()) return;
-            if (ready != null) {
-                new AlertDialog.Builder(this).setTitle("Gyro " + version + " is ready")
-                    .setMessage("The update has been downloaded. Android will ask you to confirm installation.")
-                    .setNegativeButton("Later", null)
-                    .setPositiveButton("Install", (dialog, which) -> install(ready)).show();
-            } else if (interactive) {
-                String message = failed ? "Update check failed. Try again later."
-                    : version == null ? "Gyro is up to date." : "Downloading Gyro " + version + "…";
-                Toast.makeText(this, message, Toast.LENGTH_LONG).show();
-            }
-        }));
-    }
-
-    private void install(Uri apk) {
-        if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
-            installAfterSettings = true;
-            startActivityForResult(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())), 12);
-            return;
-        }
-        Intent installer = new Intent(Intent.ACTION_VIEW).setDataAndType(apk, "application/vnd.android.package-archive")
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        try {
-            startActivity(installer);
-        } catch (android.content.ActivityNotFoundException error) {
-            Toast.makeText(this, "Android could not open the update installer.", Toast.LENGTH_LONG).show();
-        }
-    }
 }

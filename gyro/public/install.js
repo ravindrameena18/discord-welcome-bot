@@ -22,11 +22,16 @@ installButton.addEventListener("click", async () => {
     if (installPrompt) {
         const prompt = installPrompt;
         installPrompt = null;
-        await prompt.prompt();
-        return;
+        try {
+            await prompt.prompt();
+            const choice = await prompt.userChoice;
+            if (choice.outcome === "accepted") return;
+        } catch {
+            // The browser menu is also available when the prompt cannot open.
+        }
     }
     installHelp.hidden = false;
     installHelp.textContent = /iPhone|iPad|iPod/.test(navigator.userAgent)
         ? "In Safari, tap Share, then Add to Home Screen."
-        : "Open your browser menu and choose Install app or Add to Home screen. You can also use Gyro in this browser.";
+        : "In Chrome, open the ⋮ menu and choose Install app or Add to Home screen. You can also tap Open in browser.";
 });

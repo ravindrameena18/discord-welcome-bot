@@ -49,13 +49,7 @@ PY
                 echo "Android did not grant the requested notification permission."
                 exit 1
             fi
-            job_state="$(adb shell cmd jobscheduler get-job-state "$package" 27)"
-            if [[ -z "$job_state" || "$job_state" == *unknown* ]]; then
-                printf 'Update job was not scheduled: %s\n' "$job_state"
-                exit 1
-            fi
             echo "Gyro opened its live player page with room navigation."
-            echo "Gyro scheduled background updates."
             exit 0
         fi
     fi

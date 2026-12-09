@@ -14,7 +14,7 @@ if (parsedOrigin.scheme != "https" || !parsedOrigin.host || parsedOrigin.userInf
 }
 def appUrl = parsedOrigin.toString().replaceFirst('/$', '') + "/gyro/app.html"
 def versionCodeValue = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger()
-def versionNameValue = System.getenv("GITHUB_REF_NAME") ?: "gyro-local"
+def versionNameValue = System.getenv("GITHUB_REF_TYPE") == "tag" ? System.getenv("GITHUB_REF_NAME") : "gyro-review-" + versionCodeValue
 
 def generatedAssets = layout.buildDirectory.dir("generated/gyroAssets")
 tasks.register("copyOfflinePage", Copy) {
