@@ -200,7 +200,7 @@ let nativePushRequestId = 0;
 let pushToastTimer;
 let pushSyncIdentity = null;
 let pushRegistration;
-const notificationInbox = { items: [], unreadCount: 0, filter: "all", page: 1, hasMore: false, open: false, identity: null };
+const notificationInbox = { items: [], unreadCount: 0, filter: "all", page: 1, hasMore: false, open: false, identity: null, loading: false, pendingRefresh: null };
 let lastNotificationCountAt = 0;
 
 function showGyroPush(notification) {
@@ -283,7 +283,11 @@ function renderPlayerNotifications() {
 }
 
 async function refreshPlayerNotifications({ page = 1, append = false, countOnly = false } = {}) {
-    if (!dashboard?.username || notificationInbox.loading) return;
+    if (!dashboard?.username) return;
+    if (notificationInbox.loading) {
+        notificationInbox.pendingRefresh = { page, append, countOnly };
+        return;
+    }
     notificationInbox.loading = true;
     try {
         const unread = !countOnly && notificationInbox.filter === "unread" ? "&unread=1" : "";
@@ -301,6 +305,9 @@ async function refreshPlayerNotifications({ page = 1, append = false, countOnly 
         if (!countOnly) select("notification-list").replaceChildren(element("p", error.message || "Notifications could not be loaded.", "notification-empty"));
     } finally {
         notificationInbox.loading = false;
+        const pending = notificationInbox.pendingRefresh;
+        notificationInbox.pendingRefresh = null;
+        if (pending) queueMicrotask(() => void refreshPlayerNotifications(pending));
     }
 }
 
@@ -318,6 +325,7 @@ select("notification-close").addEventListener("click", () => {
 document.querySelectorAll("[data-notification-filter]").forEach(button => button.addEventListener("click", () => {
     notificationInbox.filter = button.dataset.notificationFilter;
     notificationInbox.page = 1;
+    renderPlayerNotifications();
     void refreshPlayerNotifications();
 }));
 select("notification-mark-all").addEventListener("click", async () => {
@@ -360,6 +368,19 @@ document.addEventListener("keydown", event => {
     select("notification-panel").hidden = true;
     select("notification-bell").setAttribute("aria-expanded", "false");
 });
+function closePlayerNotifications() {
+    if (!notificationInbox.open) return;
+    notificationInbox.open = false;
+    select("notification-panel").hidden = true;
+    select("notification-bell").setAttribute("aria-expanded", "false");
+}
+document.addEventListener("pointerdown", event => {
+    if (!(event.target instanceof Element)) return;
+    if (!select("notification-panel").contains(event.target) && !select("notification-bell").contains(event.target)) closePlayerNotifications();
+}, true);
+document.addEventListener("scroll", event => {
+    if (!select("notification-panel").contains(event.target)) closePlayerNotifications();
+}, { capture: true, passive: true });
 
 function requestNativePushToken(promptPermission) {
     return new Promise((resolve, reject) => {

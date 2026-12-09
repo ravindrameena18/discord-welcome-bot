@@ -2,7 +2,7 @@
   "use strict";
   const $ = selector => document.querySelector(selector);
   const state = { view: "overview", period: "today", kind: "all", paymentPeriod: "last90", paymentPage: 1, query: "", action: null, adminRole: null, campaignTab: "notify" };
-  const notificationInbox = { items: [], unreadCount: 0, filter: "all", page: 1, hasMore: false, open: false, loading: false };
+  const notificationInbox = { items: [], unreadCount: 0, filter: "all", page: 1, hasMore: false, open: false, loading: false, pendingRefresh: null };
   let lastNotificationRefreshAt = 0;
   const viewTitles = { overview: "Overview", players: "Players", payments: "Payments", security: "Security & blocks", audit: "Audit log", campaigns: "Campaigns" };
   const views = { overview: renderOverview, players: renderPlayers, payments: renderPayments, security: renderSecurity, audit: renderAudit, campaigns: renderCampaigns };
@@ -111,7 +111,11 @@
     document.querySelectorAll("[data-admin-notification-filter]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.adminNotificationFilter === notificationInbox.filter)));
   }
   async function refreshNotifications({ page = 1, append = false, countOnly = false } = {}) {
-    if (!state.adminRole || notificationInbox.loading) return;
+    if (!state.adminRole) return;
+    if (notificationInbox.loading) {
+      notificationInbox.pendingRefresh = { page, append, countOnly };
+      return;
+    }
     notificationInbox.loading = true;
     try {
       const unread = !countOnly && notificationInbox.filter === "unread" ? "&unread=1" : "";
@@ -129,6 +133,9 @@
       if (!countOnly) $("#admin-notification-list").replaceChildren(Object.assign(document.createElement("p"), { className: "notification-empty", textContent: error.message || "Notifications could not be loaded." }));
     } finally {
       notificationInbox.loading = false;
+      const pending = notificationInbox.pendingRefresh;
+      notificationInbox.pendingRefresh = null;
+      if (pending) queueMicrotask(() => void refreshNotifications(pending));
     }
   }
   async function safeLoad(work) {
@@ -513,6 +520,19 @@
       $("#admin-notification-bell").setAttribute("aria-expanded", "false");
     }
   });
+  function closeAdminNotifications() {
+    if (!notificationInbox.open) return;
+    notificationInbox.open = false;
+    $("#admin-notification-panel").hidden = true;
+    $("#admin-notification-bell").setAttribute("aria-expanded", "false");
+  }
+  document.addEventListener("pointerdown", event => {
+    if (!(event.target instanceof Element)) return;
+    if (!( $("#admin-notification-panel").contains(event.target) || $("#admin-notification-bell").contains(event.target) )) closeAdminNotifications();
+  }, true);
+  document.addEventListener("scroll", event => {
+    if (!$("#admin-notification-panel").contains(event.target)) closeAdminNotifications();
+  }, { capture: true, passive: true });
   $("#admin-notification-bell").addEventListener("click", () => {
     notificationInbox.open = !notificationInbox.open;
     $("#admin-notification-panel").hidden = !notificationInbox.open;
@@ -527,6 +547,7 @@
   document.querySelectorAll("[data-admin-notification-filter]").forEach(button => button.addEventListener("click", () => {
     notificationInbox.filter = button.dataset.adminNotificationFilter;
     notificationInbox.page = 1;
+    renderNotifications();
     void refreshNotifications();
   }));
   $("#admin-notification-mark-all").addEventListener("click", () => safeLoad(async () => {
