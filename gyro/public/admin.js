@@ -28,6 +28,16 @@
   function kpi(label, value, foot, icon = "•", accent = false) {
     return `<article class="kpi"><div class="kpi-label">${escapeHtml(label)}<span class="kpi-icon">${escapeHtml(icon)}</span></div><div class="kpi-value ${accent ? "accent" : ""}">${escapeHtml(value)}</div><div class="kpi-foot">${escapeHtml(foot)}</div></article>`;
   }
+  function metricSkeleton(wide = false) {
+    return `<article class="kpi skeleton-kpi${wide ? " skeleton-kpi-wide" : ""}" aria-hidden="true"><div class="skeleton-line skeleton-label"></div><span class="skeleton-shape skeleton-icon"></span><div class="skeleton-line skeleton-value"></div><div class="skeleton-line skeleton-caption"></div></article>`;
+  }
+  function tableSkeleton(columns = 6, rows = 5) {
+    const columnCount = Math.max(2, Math.min(8, columns));
+    return `<div class="skeleton-table columns-${columnCount}" aria-hidden="true"><div class="skeleton-table-head">${Array.from({ length: columnCount }, () => `<span class="skeleton-shape"></span>`).join("")}</div>${Array.from({ length: rows }, () => `<div class="skeleton-table-row">${Array.from({ length: columnCount }, () => `<span class="skeleton-shape"></span>`).join("")}</div>`).join("")}</div>`;
+  }
+  function overviewSkeleton() {
+    return `<div class="admin-skeleton" role="status" aria-label="Loading overview" aria-busy="true"><div class="kpis">${Array.from({ length: 4 }, () => metricSkeleton()).join("")}</div><div class="split-kpis">${Array.from({ length: 2 }, () => metricSkeleton(true)).join("")}</div><div class="kpis">${Array.from({ length: 4 }, () => metricSkeleton()).join("")}</div><section class="panel skeleton-info"><div class="panel-head"><div class="skeleton-line skeleton-label"></div></div><div class="skeleton-line skeleton-info-line"></div></section></div>`;
+  }
   function paymentTotalKpi(label, total, count, statusLabel, periodLabel, variant) {
     return `<article class="kpi settlement-kpi ${variant}"><div class="kpi-label"><span>${escapeHtml(label)}</span><span class="period-badge">${escapeHtml(periodLabel)}</span></div><div class="kpi-value">${escapeHtml(total)}</div><div class="kpi-foot"><strong>${escapeHtml(count.toLocaleString("en-IN"))} ${escapeHtml(statusLabel)}</strong></div></article>`;
   }
@@ -95,7 +105,7 @@
 
   async function renderOverview() {
     const root = $("#view-root");
-    root.innerHTML = pageHead("Overview", "Live Gyro accounts and wallet activity.", periodSelect(state.period, "overview-period")) + `<div id="overview-content"><div class="empty">Loading live server records…</div></div>`;
+    root.innerHTML = pageHead("Overview", "Live Gyro accounts and wallet activity.", periodSelect(state.period, "overview-period")) + `<div id="overview-content">${overviewSkeleton()}</div>`;
     const data = await api("/overview?period=" + encodeURIComponent(state.period));
     $("#overview-content").innerHTML = `
       <div class="kpis">
@@ -121,13 +131,14 @@
 
   async function renderPlayers() {
     const root = $("#view-root");
-    root.innerHTML = pageHead("Players", "Search Gyro accounts and wallet-linked Discord members.", `<input id="player-search" class="search-input" type="search" maxlength="80" value="${escapeHtml(state.query)}" placeholder="Name, email, phone or ID"><button id="player-search-button" class="button primary">Search</button>`) + `<section class="panel"><div class="panel-head"><div><div class="panel-title">Player records</div><div class="panel-sub">Email and mobile are masked in this list. Open a profile to reveal them; that access is logged.</div></div><div id="player-count" class="muted"></div></div><div id="player-table" class="table-scroll"><div class="empty">Loading player records…</div></div><div id="player-pagination" class="panel-head"></div></section>
+    root.innerHTML = pageHead("Players", "Search Gyro accounts and wallet-linked Discord members.", `<input id="player-search" class="search-input" type="search" maxlength="80" value="${escapeHtml(state.query)}" placeholder="Name, email, phone or ID"><button id="player-search-button" class="button primary">Search</button>`) + `<section class="panel"><div class="panel-head"><div><div class="panel-title">Player records</div><div class="panel-sub">Email and mobile are masked in this list. Open a profile to reveal them; that access is logged.</div></div><div id="player-count" class="muted"></div></div><div id="player-table" class="table-scroll">${tableSkeleton(6, 5)}</div><div id="player-pagination" class="panel-head"></div></section>
       <div class="small-note"><strong>IP history:</strong> the latest IP is available only for active sessions created after this feature goes live. MAC address is unavailable to websites.</div>`;
     await loadPlayers();
   }
   async function loadPlayers(page = 1) {
     const query = new URLSearchParams({ page: String(page) });
     if (state.query) query.set("q", state.query);
+    $("#player-table").innerHTML = tableSkeleton(6, 5);
     const data = await api("/players?" + query.toString());
     $("#player-count").textContent = `${data.total.toLocaleString("en-IN")} records`;
     const table = data.players.length ? `<table><thead><tr><th>Player</th><th>Joined</th><th>Email / mobile</th><th>Latest IP</th><th>Wallet</th><th>Profile</th></tr></thead><tbody>${data.players.map(player => `
@@ -169,12 +180,15 @@
     const root = $("#view-root");
     const readOnly = state.adminRole === "web_admin";
     const kindOptions = `<select id="payment-kind" class="select" aria-label="Payment type"><option value="all" ${state.kind === "all" ? "selected" : ""}>All requests</option><option value="deposit" ${state.kind === "deposit" ? "selected" : ""}>Deposits</option><option value="withdrawal" ${state.kind === "withdrawal" ? "selected" : ""}>Withdrawals</option></select>`;
-    root.innerHTML = pageHead(readOnly ? "Payments · read only" : "Payment review", readOnly ? "View deposits, withdrawals, UTRs and UPI IDs. Only the server owner can approve, reject, or mark requests paid." : "Review UTRs and withdrawal UPI IDs. Payouts are sent manually outside Gyro.", `${kindOptions}${periodSelect(state.paymentPeriod, "payment-period")}`) + `<div id="payment-summary" class="kpis" role="group" aria-label="Payment summary"><div class="empty">Loading payment summary…</div></div><section class="panel"><div class="panel-head"><div><div class="panel-title">Payment requests</div><div class="panel-sub">${readOnly ? "Read-only access · payment decisions are reserved for the server owner." : "Only pending requests can be reviewed. Every decision needs a reason and confirmation."}</div></div><div id="payment-count" class="muted"></div></div><div id="payments-table" class="table-scroll"><div class="empty">Loading payment requests…</div></div><div id="payments-pagination" class="panel-head"></div></section>
+    root.innerHTML = pageHead(readOnly ? "Payments · read only" : "Payment review", readOnly ? "View deposits, withdrawals, UTRs and UPI IDs. Only the server owner can approve, reject, or mark requests paid." : "Review UTRs and withdrawal UPI IDs. Payouts are sent manually outside Gyro.", `${kindOptions}${periodSelect(state.paymentPeriod, "payment-period")}`) + `<div id="payment-summary" class="kpis admin-skeleton" role="status" aria-label="Loading payment summary" aria-busy="true">${Array.from({ length: 4 }, () => metricSkeleton()).join("")}</div><section class="panel"><div class="panel-head"><div><div class="panel-title">Payment requests</div><div class="panel-sub">${readOnly ? "Read-only access · payment decisions are reserved for the server owner." : "Only pending requests can be reviewed. Every decision needs a reason and confirmation."}</div></div><div id="payment-count" class="muted"></div></div><div id="payments-table" class="table-scroll">${tableSkeleton(8, 5)}</div><div id="payments-pagination" class="panel-head"></div></section>
       <div class="small-note"><strong>Withdrawal safety:</strong> “Mark paid” only records that you have already sent the money yourself. This dashboard never sends a bank or UPI transfer.</div>`;
     const query = new URLSearchParams({ kind: state.kind, period: state.paymentPeriod, page: String(state.paymentPage) });
     const data = await api("/payments?" + query.toString());
     const rows = data.payments;
     const summary = data.summary;
+    $("#payment-summary").removeAttribute("role");
+    $("#payment-summary").removeAttribute("aria-label");
+    $("#payment-summary").removeAttribute("aria-busy");
     $("#payment-summary").innerHTML = `
       ${kpi("Pending deposits", summary.pendingDeposits.toLocaleString("en-IN"), "Waiting for review", "↓", true)}
       ${kpi("Pending withdrawals", summary.pendingWithdrawals.toLocaleString("en-IN"), "Waiting for review", "↑", true)}
@@ -199,7 +213,7 @@
 
   async function renderSecurity() {
     const root = $("#view-root");
-    root.innerHTML = pageHead("Security & blocks", "Temporary IP blocks for the current Gyro server.", `<button id="add-block" class="button primary">Block an IP</button>`) + `<section class="panel"><div class="panel-head"><div><div class="panel-title">Active IP blocks</div><div class="panel-sub">A shared, mobile, VPN or changing IP can affect other people. Blocks expire automatically.</div></div></div><div id="blocks-table" class="table-scroll"><div class="empty">Loading active blocks…</div></div></section>
+    root.innerHTML = pageHead("Security & blocks", "Temporary IP blocks for the current Gyro server.", `<button id="add-block" class="button primary">Block an IP</button>`) + `<section class="panel"><div class="panel-head"><div><div class="panel-title">Active IP blocks</div><div class="panel-sub">A shared, mobile, VPN or changing IP can affect other people. Blocks expire automatically.</div></div></div><div id="blocks-table" class="table-scroll">${tableSkeleton(6, 4)}</div></section>
       <div class="small-note"><strong>IP source:</strong> Render’s trusted ingress IP header is validated before use. If no trusted address is present, the dashboard will not infer one. A website cannot read MAC addresses.</div>`;
     const data = await api("/ip-blocks");
     $("#blocks-table").innerHTML = data.blocks.length ? `<table><thead><tr><th>IP address</th><th>Reason</th><th>Blocked by</th><th>Started</th><th>Expires</th><th>Action</th></tr></thead><tbody>${data.blocks.map(block => `<tr><td class="mono">${escapeHtml(block.ip)}</td><td>${escapeHtml(block.reason)}</td><td class="mono">${escapeHtml(block.createdBy)}</td><td>${escapeHtml(date(block.createdAt))}</td><td>${escapeHtml(date(block.expiresAt))}</td><td><button class="button small danger" data-unblock-ip="${escapeHtml(block.ip)}">Unblock</button></td></tr>`).join("")}</tbody></table>` : `<div class="empty">There are no active IP blocks.</div>`;
@@ -207,7 +221,7 @@
 
   async function renderAudit() {
     const root = $("#view-root");
-    root.innerHTML = pageHead("Audit log", "Recent admin sign-ins, profile views, payment reviews and security changes.") + `<section class="panel"><div id="audit-table" class="table-scroll"><div class="empty">Loading audit entries…</div></div></section>`;
+    root.innerHTML = pageHead("Audit log", "Recent admin sign-ins, profile views, payment reviews and security changes.") + `<section class="panel"><div id="audit-table" class="table-scroll">${tableSkeleton(6, 6)}</div></section>`;
     const data = await api("/audit");
     $("#audit-table").innerHTML = data.entries.length ? `<table><thead><tr><th>Time</th><th>Admin</th><th>Action</th><th>Target</th><th>Reason</th><th>IP</th></tr></thead><tbody>${data.entries.map(entry => `<tr><td>${escapeHtml(date(entry.createdAt))}</td><td class="mono">${escapeHtml(entry.actorId)}</td><td>${escapeHtml(entry.action)}</td><td class="mono">${escapeHtml(entry.targetId || "—")}</td><td>${escapeHtml(entry.reason || "—")}</td><td class="mono">${escapeHtml(entry.ip || "Not recorded")}</td></tr>`).join("")}</tbody></table>` : `<div class="empty">No admin audit entries yet.</div>`;
   }

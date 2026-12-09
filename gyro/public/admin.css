@@ -39,3 +39,35 @@ html{scrollbar-color:#43536b #0b111a;scrollbar-width:thin}
 .button:disabled{opacity:.42;cursor:not-allowed;filter:none}
 .button:disabled:hover{filter:none}
 .owner-only-note{color:var(--muted);font-size:10px;font-weight:700;white-space:nowrap}
+
+/* Admin-only loading placeholders keep page geometry stable while data loads. */
+.skeleton-kpi{position:relative;min-height:138px;overflow:hidden}
+.skeleton-kpi-wide{min-height:150px}
+.skeleton-line,.skeleton-shape{display:block;overflow:hidden;border-radius:999px;background:linear-gradient(105deg,#344155 20%,#46546a 38%,#748199 49%,#46546a 60%,#344155 80%);background-size:220% 100%;animation:admin-skeleton-shimmer 1.5s ease-in-out infinite}
+.skeleton-line{height:12px}
+.skeleton-label{width:44%;height:11px;margin:3px 0 19px}
+.skeleton-icon{position:absolute;top:16px;right:16px;width:27px;height:27px;border-radius:8px}
+.skeleton-value{width:42%;height:21px;margin:0 0 11px}
+.skeleton-caption{width:59%;height:9px}
+.skeleton-kpi-wide .skeleton-value{width:31%;height:23px}
+.skeleton-kpi-wide .skeleton-caption{width:48%}
+.skeleton-info{min-height:118px;padding-bottom:14px}
+.skeleton-info .panel-head{padding:17px 18px}
+.skeleton-info-line{width:74%;height:11px;margin:18px}
+.skeleton-table{min-width:760px}
+.skeleton-table-head,.skeleton-table-row{display:grid;align-items:center;gap:16px;padding:13px 15px;border-bottom:1px solid #263144}
+.skeleton-table-head{background:#151d29}
+.skeleton-table-head .skeleton-shape{width:58%;height:8px;opacity:.7}
+.skeleton-table-row{min-height:51px}
+.skeleton-table-row .skeleton-shape{width:72%;height:10px}
+.skeleton-table-row .skeleton-shape:nth-child(2n){width:54%}
+.columns-2 .skeleton-table-head,.columns-2 .skeleton-table-row{grid-template-columns:repeat(2,minmax(0,1fr))}
+.columns-3 .skeleton-table-head,.columns-3 .skeleton-table-row{grid-template-columns:repeat(3,minmax(0,1fr))}
+.columns-4 .skeleton-table-head,.columns-4 .skeleton-table-row{grid-template-columns:repeat(4,minmax(0,1fr))}
+.columns-5 .skeleton-table-head,.columns-5 .skeleton-table-row{grid-template-columns:repeat(5,minmax(0,1fr))}
+.columns-6 .skeleton-table-head,.columns-6 .skeleton-table-row{grid-template-columns:repeat(6,minmax(0,1fr))}
+.columns-7 .skeleton-table-head,.columns-7 .skeleton-table-row{grid-template-columns:repeat(7,minmax(0,1fr))}
+.columns-8 .skeleton-table-head,.columns-8 .skeleton-table-row{grid-template-columns:repeat(8,minmax(0,1fr))}
+@keyframes admin-skeleton-shimmer{to{background-position-x:-220%}}
+@media(prefers-reduced-motion:reduce){.skeleton-line,.skeleton-shape{animation:none;background:#3d4a5f}}
+@media(max-width:720px){.skeleton-kpi{min-height:126px}.skeleton-kpi-wide{min-height:138px}}
