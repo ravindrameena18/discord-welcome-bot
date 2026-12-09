@@ -855,7 +855,7 @@ function campaignCodeDialog() {
         element("p", "Enter a Gyro campaign code to add its reward to your locked tournament bonus balance."),
         form([field("Redeem code", "code", {
             maxLength: 24, minLength: 4, pattern: "[A-Za-z0-9]{4,24}",
-            autocapitalize: "characters", autocomplete: "off", placeholder: "Example: GYRO2026"
+            autocapitalize: "characters", autocomplete: "off", placeholder: ""
         })], "Redeem code", async data => {
             const result = await api("/campaigns/redeem", { method: "POST", body: { code: data.get("code") } });
             dialog.close();
