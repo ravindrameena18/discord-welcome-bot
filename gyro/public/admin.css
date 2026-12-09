@@ -107,7 +107,7 @@ html{scrollbar-color:#43536b #0b111a;scrollbar-width:thin}
 .campaign-tab.active{border-color:#604d20;background:#252115;color:var(--gold)}
 .campaign-panel[hidden]{display:none}
 .campaign-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;padding:18px}
-.campaign-form .field{display:grid;gap:6px;margin:0;color:#dfe7f2;font-size:12px;font-weight:700}
+.campaign-form .field{display:grid;align-content:start;align-self:start;gap:6px;margin:0;color:#dfe7f2;font-size:12px;font-weight:700}
 .campaign-form .field input,.campaign-form .field textarea{width:100%;min-height:42px;padding:10px 12px;border:1px solid #35445a;border-radius:9px;background:#0d141f;color:var(--text)}
 .campaign-form .field textarea{resize:vertical;min-height:100px;line-height:1.5}
 .campaign-form .field-hint{color:var(--muted);font-size:11px;font-weight:500}
