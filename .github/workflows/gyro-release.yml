@@ -3,8 +3,13 @@ name: Gyro Android and Windows release
 on:
   workflow_dispatch:
   push:
+    branches:
+      - main
     tags:
       - 'gyro-v*'
+    paths:
+      - 'gyro/android/**'
+      - '.github/workflows/gyro-release.yml'
 
 permissions:
   contents: read
@@ -83,7 +88,7 @@ jobs:
           path: Gyro-Android.apk
           if-no-files-found: error
   windows:
-    if: github.event_name == 'push'
+    if: github.ref_type == 'tag' && github.event_name == 'push'
     runs-on: windows-latest
     timeout-minutes: 25
     env:
@@ -134,7 +139,7 @@ jobs:
           if-no-files-found: error
   release:
     needs: [android, windows]
-    if: ${{ !cancelled() && github.event_name == 'push' && needs.windows.result == 'success' }}
+    if: ${{ !cancelled() && github.ref_type == 'tag' && github.event_name == 'push' && needs.windows.result == 'success' }}
     permissions:
       contents: write
     runs-on: ubuntu-latest
