@@ -13,6 +13,7 @@ const { submitWalletDeposit, submitWalletWithdrawal, validUpiId, walletQrBuffer,
 const { mountAuth, requireAccount, limitRequests } = require("./auth");
 const { mountDiscordAuth } = require("./discordAuth");
 const { mountAdminApi, mountIpBlockEnforcement } = require("./adminApi");
+const { mountGyroPushApi } = require("./pushApi");
 const { normalizePaymentReference, isDuplicatePaymentReference } = require("../services/paymentReference");
 const { proofExtension } = require("../services/paymentProof");
 const { getReferralProfile, consumeReferralPrompt, canApplySignupReferral, applySignupReferral, REFERRAL_REWARD } = require("../services/referrals");
@@ -102,6 +103,7 @@ function mountGyro(app, client) {
     mountAdminApi(api, guildId, client);
     mountIpBlockEnforcement(api, guildId);
     mountAuth(api, guildId);
+    mountGyroPushApi(api);
 
     api.get("/dashboard", async (req, res) => {
         const user = req.gyroUser;

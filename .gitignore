@@ -4,3 +4,5 @@ logs/
 data/
 gyro/desktop/config.json
 gyro/desktop/dist/
+gyro/android/.gradle/
+gyro/android/build/

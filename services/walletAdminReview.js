@@ -5,6 +5,7 @@ const {
     refundWithdrawalWallet
 } = require("./wallet");
 const { writeAdminAudit } = require("../gyro/adminAuth");
+const { notifyUser } = require("./gyroPushNotifications");
 
 function reviewStatus(kind, decision) {
     if (kind === "deposit" && decision === "approve") return "approved";
@@ -29,7 +30,7 @@ async function reviewWalletRequest({
         throw new TypeError("Admin payment decisions require a 5–300 character reason.");
     }
 
-    return withWalletTransaction(async session => {
+    const reviewed = await withWalletTransaction(async session => {
         const pending = await WalletTransaction.findOne({
             _id: transactionId,
             guildId,
@@ -67,6 +68,10 @@ async function reviewWalletRequest({
         }
         return WalletTransaction.findById(transactionId).session(session);
     });
+    if (reviewed) {
+        void notifyUser(reviewed.userId, `${kind}_${nextStatus}`, { id: reviewed._id });
+    }
+    return reviewed;
 }
 
 module.exports = { reviewStatus, reviewWalletRequest };

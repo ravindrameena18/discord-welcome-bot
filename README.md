@@ -14,6 +14,7 @@ The bot hosts the download page at `/gyro/`, the installable app at `/gyro/app.h
 - Players can enter a referral code while creating a Gyro account. The referrer and new account each receive ₹5 immediately in the locked tournament bonus balance; referral codes are no longer collected with deposits.
 - Both account types send wallet requests to the existing staff review channel. Closing the roster and running `/tournament-send-room` makes room credentials available to approved Gyro players for the same five-minute window.
 - Set the web service health check to `/health`. If the service sits behind exactly one trusted reverse proxy that overwrites forwarded headers, set `GYRO_TRUST_PROXY=1`.
+- Background player notifications use FCM for the Android APK and Web Push for installed browser apps. In Render, set `GYRO_FCM_SERVICE_ACCOUNT_JSON` to a Firebase service-account JSON, and set `GYRO_WEB_PUSH_PUBLIC_KEY`, `GYRO_WEB_PUSH_PRIVATE_KEY`, and `GYRO_WEB_PUSH_SUBJECT` (a `mailto:` or HTTPS contact URL). Keep private values in Render secrets only. Players must sign in and tap **Enable notifications** in the profile; Android/browser permission must be granted.
 
 ### Secure admin dashboard
 
@@ -28,6 +29,8 @@ The bot hosts the download page at `/gyro/`, the installable app at `/gyro/app.h
 The Android APK and Windows x64 EXE display the hosted Gyro app inside their own windows. Android checks on launch and schedules background checks when connected. It downloads a newer signed APK and uses Android's permission and installation prompts. Windows checks on launch and every 30 minutes while running. It downloads updates automatically, notifies players, and installs on quit or when they choose to restart and install. Android and Windows show notifications according to the device's notification settings. The web app remains available from the hosted download page.
 
 After deploying the Node service, set the repository Actions variable `GYRO_PUBLIC_ORIGIN` to the same public origin. Add the Android signing secrets `GYRO_ANDROID_KEYSTORE_BASE64`, `GYRO_ANDROID_STORE_PASSWORD`, `GYRO_ANDROID_KEY_ALIAS` and `GYRO_ANDROID_KEY_PASSWORD`. Keep that key for future updates. For Windows, configure `GYRO_WINDOWS_CSC_LINK` and `GYRO_WINDOWS_CSC_KEY_PASSWORD` with a trusted Authenticode signing certificate in password-protected PFX format and its password. Push an increasing tag such as `gyro-v1.3.0` to publish both apps. Publication requires a valid Windows signature and a publisher configured in the packaged updater. Existing unsigned clients gain publisher verification after installing the first signed release.
+
+For Android background push, also set GitHub Actions variables `GYRO_FIREBASE_API_KEY`, `GYRO_FIREBASE_APP_ID`, `GYRO_FIREBASE_PROJECT_ID`, and `GYRO_FIREBASE_SENDER_ID` from the Firebase Android app settings before creating a release tag. The Firebase Admin service-account JSON is a separate Render secret; never put it in GitHub variables or source files. When Gyro is open, payment and tournament events use the bundled sounds; closed Android apps use the matching Android notification-channel sound. Browser push uses the browser's system notification sound while closed.
 
 ---
 

@@ -1,0 +1,99 @@
+plugins {
+    id "com.android.application" version "8.7.3"
+}
+
+def buildConfigString = { String name ->
+    String value = (System.getenv(name) ?: "").replace("\\", "\\\\").replace("\"", "\\\"")
+    return "\"" + value + "\""
+}
+def origin = System.getenv("GYRO_PUBLIC_ORIGIN") ?: ""
+def parsedOrigin = new URI(origin)
+if (parsedOrigin.scheme != "https" || !parsedOrigin.host || parsedOrigin.userInfo ||
+    (parsedOrigin.path && parsedOrigin.path != "/") || parsedOrigin.query || parsedOrigin.fragment) {
+    throw new GradleException("GYRO_PUBLIC_ORIGIN must be an HTTPS origin without a path.")
+}
+def appUrl = parsedOrigin.toString().replaceAll("/+$", "") + "/gyro/app.html"
+def versionCodeValue = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger()
+def versionNameValue = System.getenv("GITHUB_REF_NAME") ?: "gyro-local"
+
+def generatedAssets = layout.buildDirectory.dir("generated/gyroAssets")
+tasks.register("copyOfflinePage", Copy) {
+    from "../desktop/offline.html"
+    into generatedAssets
+}
+
+def generatedResources = layout.buildDirectory.dir("generated/gyroResources")
+tasks.register("copyGyroResources", Copy) {
+    into generatedResources
+    from("launcher-icon.png") {
+        into "drawable-nodpi"
+        rename { "gyro_icon.png" }
+    }
+    from("../public/audio") {
+        include "payment.mp3", "notification.mp3"
+        into "raw"
+    }
+}
+
+android {
+    namespace "com.gyro.esports"
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "com.gyro.esports"
+        minSdk 23
+        targetSdk 35
+        versionCode versionCodeValue
+        versionName versionNameValue
+        resValue "string", "gyro_url", appUrl
+        buildConfigField "String", "FIREBASE_API_KEY", buildConfigString("GYRO_FIREBASE_API_KEY")
+        buildConfigField "String", "FIREBASE_APP_ID", buildConfigString("GYRO_FIREBASE_APP_ID")
+        buildConfigField "String", "FIREBASE_PROJECT_ID", buildConfigString("GYRO_FIREBASE_PROJECT_ID")
+        buildConfigField "String", "FIREBASE_SENDER_ID", buildConfigString("GYRO_FIREBASE_SENDER_ID")
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    sourceSets {
+        main {
+            manifest.srcFile "AndroidManifest.xml"
+            java.srcDirs = ["src/main/java"]
+            res.srcDir generatedResources
+            assets.srcDir generatedAssets
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    signingConfigs {
+        release {
+            def keystorePath = System.getenv("GYRO_ANDROID_KEYSTORE_PATH")
+            if (keystorePath) {
+                storeFile file(keystorePath)
+                storePassword System.getenv("GYRO_ANDROID_STORE_PASSWORD")
+                keyAlias System.getenv("GYRO_ANDROID_KEY_ALIAS")
+                keyPassword System.getenv("GYRO_ANDROID_KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+}
+
+tasks.named("preBuild") {
+    dependsOn "copyOfflinePage", "copyGyroResources"
+}
+
+dependencies {
+    implementation "com.google.firebase:firebase-messaging:25.1.0"
+}

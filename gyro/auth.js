@@ -1,6 +1,7 @@
 const { createHash, createHmac, randomBytes, randomInt, scrypt, timingSafeEqual } = require("node:crypto");
 const { promisify } = require("node:util");
 const { Account, Session } = require("../models/GyroAccount");
+const GyroPushSubscription = require("../models/GyroPushSubscription");
 const EmailVerification = require("../models/GyroEmailVerification");
 const { buildGyroHandle, HANDLE_VERSION } = require("../services/gyroHandle");
 const { withWalletTransaction } = require("../services/wallet");
@@ -66,7 +67,10 @@ async function startSession(req, res, userId, discordName, authMethod, authIdent
         expiresAt: new Date(now.getTime() + sessionAge)
     });
     const previous = sessionId(req);
-    if (previous) await Session.deleteOne({ _id: previous });
+    if (previous) {
+        await Session.deleteOne({ _id: previous });
+        await GyroPushSubscription.deleteMany({ sessionId: previous });
+    }
     res.cookie(cookieName, accountSession, { ...expires, maxAge: sessionAge, secure: secureCookies(req) });
 }
 
@@ -75,6 +79,7 @@ function mountAuth(api, guildId) {
         const id = sessionId(req);
         if (id) {
             const session = await Session.findOne({ _id: id, expiresAt: { $gt: new Date() } }).lean();
+            if (session) req.gyroSession = session;
             if (session && (!session.lastSeenAt || Date.now() - new Date(session.lastSeenAt).getTime() > 5 * 60 * 1000)) {
                 await Session.updateOne({ _id: id, expiresAt: { $gt: new Date() } }, { $set: { lastSeenAt: new Date() } });
             }
@@ -313,7 +318,10 @@ function mountAuth(api, guildId) {
 
     api.post("/logout", async (req, res) => {
         const id = sessionId(req);
-        if (id) await Session.deleteOne({ _id: id });
+        if (id) {
+            await Session.deleteOne({ _id: id });
+            await GyroPushSubscription.deleteMany({ sessionId: id });
+        }
         res.clearCookie(cookieName, { ...expires, secure: secureCookies(req) }).sendStatus(204);
     });
 }

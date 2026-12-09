@@ -5,6 +5,7 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.webkit.JavascriptInterface;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
@@ -18,6 +19,7 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.LinearLayout;
 import android.widget.Toast;
+import com.google.firebase.messaging.FirebaseMessaging;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -25,8 +27,11 @@ import java.nio.charset.StandardCharsets;
 
 public final class LauncherActivity extends Activity {
     private static final int GYRO_BACKGROUND = 0xff10121a;
+    private static final int REQUEST_PUSH_PERMISSION = 13;
+    private static volatile LauncherActivity foreground;
     private WebView web;
     private boolean installAfterSettings;
+    private String pendingPushRequest;
     private final android.os.Handler roomHandler = new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable roomPoll = new Runnable() {
         @Override public void run() {
@@ -78,6 +83,7 @@ public final class LauncherActivity extends Activity {
         web.getSettings().setUserAgentString(web.getSettings().getUserAgentString() + " GyroAndroid GyroExternalOAuth");
         web.getSettings().setAllowFileAccess(false);
         web.getSettings().setAllowContentAccess(false);
+        web.addJavascriptInterface(new GyroPushBridge(), "GyroAndroidPush");
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
         web.setWebChromeClient(new android.webkit.WebChromeClient() {
             @Override
@@ -108,7 +114,7 @@ public final class LauncherActivity extends Activity {
                 String host = url.getHost();
                 boolean mobileLogin = app.getHost().equals(host) &&
                     url.getPath() != null && url.getPath().startsWith("/gyro/api/auth/discord/mobile/open/");
-                if (!mobileLogin && app.getHost().equals(host)) return false;
+                if (!mobileLogin && app.getHost().equals(host) && app.getPort() == url.getPort()) return false;
                 try {
                     startActivity(new Intent(Intent.ACTION_VIEW, url));
                 } catch (android.content.ActivityNotFoundException ignored) {
@@ -120,16 +126,12 @@ public final class LauncherActivity extends Activity {
         layout.addView(web, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
         setContentView(layout);
         if (!hasValidatedInternet()) showOfflineScreen(web, app);
+        else if (getIntent().hasExtra("pushTarget")) navigateFromNotification(getIntent());
         else if (getIntent().getBooleanExtra("showRooms", false)) web.loadUrl(app + "#rooms");
         else if (savedInstanceState == null || web.restoreState(savedInstanceState) == null) web.loadUrl(app.toString());
         Updates.schedule(this);
         if (getIntent().getBooleanExtra("showUpdate", false)) checkForUpdate(true);
         else checkForUpdate(false);
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
-            !getPreferences(MODE_PRIVATE).getBoolean("notificationPrompt", false)) {
-            getPreferences(MODE_PRIVATE).edit().putBoolean("notificationPrompt", true).apply();
-            requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, 5);
-        }
     }
 
     private android.webkit.ValueCallback<Uri[]> fileCallback;
@@ -163,18 +165,123 @@ public final class LauncherActivity extends Activity {
         super.onNewIntent(intent);
         setIntent(intent);
         if (web == null) return;
+        if (intent.hasExtra("pushTarget")) navigateFromNotification(intent);
         if (intent.getBooleanExtra("showRooms", false)) web.loadUrl(getString(R.string.gyro_url) + "#rooms");
         if (intent.getBooleanExtra("showUpdate", false)) checkForUpdate(true);
     }
 
     @Override protected void onResume() {
         super.onResume();
+        foreground = this;
         roomHandler.post(roomPoll);
     }
 
     @Override protected void onPause() {
         roomHandler.removeCallbacks(roomPoll);
+        if (foreground == this) foreground = null;
         super.onPause();
+    }
+
+    static LauncherActivity foregroundActivity() {
+        return foreground;
+    }
+
+    static void onFcmTokenAvailable(String token) {
+        LauncherActivity activity = foreground;
+        if (activity != null) activity.runOnUiThread(() -> activity.deliverFcmToken(token));
+    }
+
+    private void deliverFcmToken(String token) {
+        String requestId = pendingPushRequest;
+        pendingPushRequest = null;
+        if (requestId == null || !isPlayerPage()) return;
+        web.evaluateJavascript("window.gyroPush&&window.gyroPush.nativeTokenResult(" +
+            org.json.JSONObject.quote(requestId) + "," + org.json.JSONObject.quote(token) + ",null)", null);
+    }
+
+    private boolean isPlayerPage() {
+        if (web == null || web.getUrl() == null) return false;
+        Uri expected = Uri.parse(getString(R.string.gyro_url));
+        Uri actual = Uri.parse(web.getUrl());
+        return "https".equals(actual.getScheme()) && expected.getHost().equals(actual.getHost()) &&
+            expected.getPort() == actual.getPort() && expected.getPath().equals(actual.getPath());
+    }
+
+    void deliverForegroundPush(String type, String title, String body, String id, Runnable fallback) {
+        if (foreground != this || isDestroyed() || !isPlayerPage()) {
+            fallback.run();
+            return;
+        }
+        org.json.JSONObject payload = new org.json.JSONObject();
+        try {
+            payload.put("id", id);
+            payload.put("type", type);
+            payload.put("title", title);
+            payload.put("body", body);
+        } catch (org.json.JSONException ignored) {
+            fallback.run();
+            return;
+        }
+        web.evaluateJavascript("window.gyroPush&&window.gyroPush.handleNativePush(" + payload + ")", result -> {
+            if (!"true".equals(result) || foreground != this) fallback.run();
+        });
+    }
+
+    private void navigateFromNotification(Intent intent) {
+        String target = intent.getStringExtra("pushTarget");
+        if (!"wallet".equals(target) && !"tournaments".equals(target)) target = "tournaments";
+        web.loadUrl(getString(R.string.gyro_url) + "#" + target);
+        intent.removeExtra("pushTarget");
+    }
+
+    private final class GyroPushBridge {
+        @JavascriptInterface
+        public void requestToken(String requestId, boolean promptPermission) {
+            runOnUiThread(() -> requestFcmRegistration(requestId, promptPermission));
+        }
+    }
+
+    private void requestFcmRegistration(String requestId, boolean promptPermission) {
+        if (requestId == null || !requestId.matches("[A-Za-z0-9_-]{1,40}") || !isPlayerPage()) return;
+        pendingPushRequest = requestId;
+        if (!GyroApplication.isConfigured()) {
+            resolvePushRequest("Android push is not configured in this Gyro app version.");
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            if (promptPermission) requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, REQUEST_PUSH_PERMISSION);
+            else resolvePushRequest("Tap Enable notifications and allow Android notifications.");
+            return;
+        }
+        try {
+            GyroApplication.ensureInitialized(this);
+            FirebaseMessaging.getInstance().register().addOnCompleteListener(this, task -> {
+                if (!task.isSuccessful() && requestId.equals(pendingPushRequest)) {
+                    resolvePushRequest("Android could not register notifications. Try again when online.");
+                }
+            });
+        } catch (RuntimeException error) {
+            resolvePushRequest("Android could not register notifications. Try again later.");
+        }
+    }
+
+    private void resolvePushRequest(String error) {
+        String requestId = pendingPushRequest;
+        pendingPushRequest = null;
+        if (requestId == null || !isPlayerPage()) return;
+        web.evaluateJavascript("window.gyroPush&&window.gyroPush.nativeTokenResult(" +
+            org.json.JSONObject.quote(requestId) + ",null," + org.json.JSONObject.quote(error) + ")", null);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int request, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(request, permissions, grantResults);
+        if (request != REQUEST_PUSH_PERMISSION) return;
+        if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED && pendingPushRequest != null) {
+            requestFcmRegistration(pendingPushRequest, false);
+        } else {
+            resolvePushRequest("Allow notifications in Android settings to receive Gyro updates.");
+        }
     }
 
     @Override

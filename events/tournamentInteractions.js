@@ -13,6 +13,7 @@ const {
 const { randomUUID } = require("node:crypto");
 const config = require("../config/config.json");
 const Tournament = require("../models/Tournament");
+const { notifyAllPlayers } = require("../services/gyroPushNotifications");
 const Wallet = require("../models/Wallet");
 const WalletTransaction = require("../models/WalletTransaction");
 const { Account } = require("../models/GyroAccount");
@@ -223,6 +224,7 @@ async function createTournamentAnnouncement(interaction, details, entryType, ent
         });
         tournament.messageId = announcement.id;
         await tournament.save();
+        void notifyAllPlayers("tournament_created", { id: tournament._id, name: tournament.name });
         return { tournamentId: tournament._id };
     } catch (error) {
         if (announcement) await announcement.delete().catch(() => null);

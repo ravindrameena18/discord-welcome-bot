@@ -2,18 +2,70 @@ const shell = [
     "/gyro/", "/gyro/app.html", "/gyro/app.js", "/gyro/install.js",
     "/gyro/gyro.css", "/gyro/icon-192.png?v=silver-gr-clear", "/gyro/icon-512.png?v=silver-gr-clear", "/gyro/icon-maskable-512.png?v=silver-gr-clear"
 ];
-const cacheName = "gyro-shell-v7";
+const cacheName = "gyro-shell-v8";
+
+function safeNotification(data) {
+    const allowed = new Set(["deposit_approved", "withdrawal_paid", "deposit_rejected", "withdrawal_rejected", "tournament_created"]);
+    if (!data || !allowed.has(data.type)) return null;
+    const target = data.type === "tournament_created" ? "/gyro/app.html#tournaments" : "/gyro/app.html#wallet";
+    return {
+        id: String(data.id || data.type).slice(0, 100),
+        type: data.type,
+        title: String(data.title || "Gyro Esports").replace(/[\u0000-\u001f\u007f]/g, " ").slice(0, 100),
+        body: String(data.body || "Open Gyro to see the update.").replace(/[\u0000-\u001f\u007f]/g, " ").slice(0, 180),
+        target
+    };
+}
 
 self.addEventListener("install", event => {
-    event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(shell)));
+    event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(shell)).then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", event => {
     event.waitUntil(caches.keys().then(keys => Promise.all(
         keys.filter(key => key.startsWith("gyro-shell-") && key !== cacheName).map(key => caches.delete(key))
-    )));
+    )).then(() => self.clients.claim()));
 });
 self.addEventListener("fetch", event => {
     const url = new URL(event.request.url);
     if (event.request.method !== "GET" || url.origin !== self.location.origin || !shell.includes(url.pathname)) return;
     event.respondWith(fetch(event.request).catch(() => caches.match(url.pathname, { cacheName })));
+});
+self.addEventListener("push", event => {
+    event.waitUntil((async () => {
+        let incoming;
+        try { incoming = event.data?.json(); } catch { return; }
+        const notification = safeNotification(incoming);
+        if (!notification) return;
+        const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+        const visible = windows.find(client => client.visibilityState === "visible" &&
+            new URL(client.url).pathname === "/gyro/app.html");
+        if (visible) {
+            visible.postMessage({ kind: "gyro-push", notification });
+            return;
+        }
+        await self.registration.showNotification(notification.title, {
+            body: notification.body,
+            icon: "/gyro/icon-192.png",
+            badge: "/gyro/icon-192.png",
+            tag: notification.id,
+            renotify: false,
+            data: { target: notification.target }
+        });
+    })());
+});
+self.addEventListener("notificationclick", event => {
+    event.notification.close();
+    const target = event.notification.data?.target === "/gyro/app.html#wallet"
+        ? "/gyro/app.html#wallet"
+        : "/gyro/app.html#tournaments";
+    event.waitUntil((async () => {
+        const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+        const existing = windows.find(client => new URL(client.url).origin === self.location.origin &&
+            new URL(client.url).pathname === "/gyro/app.html");
+        if (existing) {
+            await existing.navigate(target);
+            return existing.focus();
+        }
+        return self.clients.openWindow(target);
+    })());
 });

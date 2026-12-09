@@ -1,0 +1,83 @@
+const { createHash, createECDH } = require("node:crypto");
+const GyroPushSubscription = require("../models/GyroPushSubscription");
+const { pushConfiguration } = require("../services/gyroPushNotifications");
+const { requireAccount, limitRequests } = require("./auth");
+
+const sha256 = value => createHash("sha256").update(value).digest("hex");
+const safeKey = value => typeof value === "string" && value.length > 0 && value.length <= 4096;
+
+function validWebPushSubscription(subscription) {
+    if (!subscription || typeof subscription !== "object") return false;
+    if (!safeKey(subscription.endpoint) || !subscription.keys ||
+        typeof subscription.keys.p256dh !== "string" || typeof subscription.keys.auth !== "string" ||
+        !/^[A-Za-z0-9_-]{87}$/.test(subscription.keys.p256dh) ||
+        !/^[A-Za-z0-9_-]{22}$/.test(subscription.keys.auth)) return false;
+    try {
+        const endpoint = new URL(subscription.endpoint);
+        const allowedHost = endpoint.hostname === "fcm.googleapis.com" ||
+            endpoint.hostname === "updates.push.services.mozilla.com" ||
+            endpoint.hostname === "web.push.apple.com" ||
+            endpoint.hostname.endsWith(".notify.windows.com");
+        if (endpoint.protocol !== "https:" || endpoint.username || endpoint.password ||
+            endpoint.port || endpoint.hash || !allowedHost) return false;
+        const curve = createECDH("prime256v1");
+        curve.generateKeys();
+        curve.computeSecret(Buffer.from(subscription.keys.p256dh, "base64url"));
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+function mountGyroPushApi(api) {
+    api.get("/push/config", (req, res) => {
+        res.json(pushConfiguration());
+    });
+
+    api.post("/push/register", requireAccount, limitRequests(20, 10 * 60 * 1000), async (req, res) => {
+        const transport = req.body?.transport;
+        if (!req.gyroSession) return res.status(401).json({ error: "Sign in to continue." });
+        const config = pushConfiguration();
+        if ((transport === "fcm" && !config.androidPushAvailable) ||
+            (transport === "webpush" && !config.webPushPublicKey)) {
+            return res.status(503).json({ error: "Notifications are not set up for this device yet." });
+        }
+        let key;
+        let values;
+        if (transport === "fcm") {
+            const token = req.body?.token;
+            if (typeof token !== "string" || !/^[c-f][A-Za-z0-9_-]{21}$/.test(token)) {
+                return res.status(400).json({ error: "Invalid device registration." });
+            }
+            key = token;
+            values = { token };
+        } else if (transport === "webpush") {
+            const subscription = req.body?.subscription;
+            if (!validWebPushSubscription(subscription)) return res.status(400).json({ error: "Invalid browser registration." });
+            key = subscription.endpoint;
+            values = {
+                endpoint: subscription.endpoint,
+                p256dh: subscription.keys.p256dh,
+                auth: subscription.keys.auth
+            };
+        } else {
+            return res.status(400).json({ error: "Unsupported notification device." });
+        }
+        const keyHash = sha256(transport + "\0" + key);
+        await GyroPushSubscription.findOneAndUpdate(
+            { keyHash },
+            { $set: {
+                userId: req.gyroUser._id,
+                sessionId: req.gyroSession._id,
+                expiresAt: req.gyroSession.expiresAt,
+                transport,
+                ...values
+            } },
+            { upsert: true, returnDocument: "after", runValidators: true, setDefaultsOnInsert: true }
+        );
+        res.status(204).end();
+    });
+
+}
+
+module.exports = { mountGyroPushApi };

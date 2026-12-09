@@ -1,14 +1,13 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.gyro.esports">
-    <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="35" />
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-    <application android:label="Gyro Esports" android:icon="@drawable/gyro_icon"
+    <application android:name=".GyroApplication" android:label="Gyro Esports" android:icon="@drawable/gyro_icon"
         android:allowBackup="false" android:usesCleartextTraffic="false"
         android:theme="@android:style/Theme.Material.NoActionBar">
+        <meta-data android:name="firebase_messaging_installation_id_enabled" android:value="true" />
         <activity android:name=".LauncherActivity" android:exported="true" android:launchMode="singleTask">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -21,6 +20,11 @@
                 <data android:scheme="gyro-esports" android:host="discord-return" />
             </intent-filter>
         </activity>
+        <service android:name=".GyroFirebaseMessagingService" android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
         <service android:name=".UpdateJob" android:exported="true"
             android:permission="android.permission.BIND_JOB_SERVICE" />
     </application>

@@ -7,8 +7,9 @@
     <title>Gyro | Player app</title>
     <link rel="icon" href="/gyro/icon-192.png?v=silver-gr-clear">
     <link rel="apple-touch-icon" href="/gyro/icon-192.png?v=silver-gr-clear">
-    <link rel="stylesheet" href="/gyro/gyro.css?v=20261208-account-note">
-    <script src="/gyro/app.js?v=20261208-audio-pack" defer></script>
+    <link rel="manifest" href="/gyro/manifest.webmanifest">
+    <link rel="stylesheet" href="/gyro/gyro.css?v=20261209-push-alerts">
+    <script src="/gyro/app.js?v=20261209-push-alerts" defer></script>
 </head>
 <body class="player-page is-booting">
     <div class="startup-skeleton" id="startup-skeleton" role="status" aria-label="Loading Gyro" aria-busy="true">
@@ -55,6 +56,11 @@
                     <strong id="profile-identity"></strong>
                 </div>
                 <nav class="profile-tools" aria-label="Player profile tools">
+                    <button type="button" class="button secondary profile-tool" id="push-enable">
+                        <span class="profile-tool-mark" aria-hidden="true">ALERT</span>
+                        <span class="profile-tool-copy"><strong>Enable notifications</strong><small id="push-status">Get payment and tournament updates</small></span>
+                        <span class="profile-tool-arrow" aria-hidden="true">›</span>
+                    </button>
                     <button type="button" class="button secondary profile-tool" id="match-history">
                         <span class="profile-tool-mark" aria-hidden="true">MH</span>
                         <span class="profile-tool-copy"><strong>Match history</strong><small>Your tournament entries</small></span>
@@ -90,6 +96,12 @@
             <button class="button secondary" type="button" id="refresh">Refresh</button>
         </div>
         <p role="status" class="feedback" id="feedback" hidden></p>
+        <aside class="gyro-push-toast" id="gyro-push-toast" role="status" aria-live="polite" aria-atomic="true" hidden>
+            <span class="gyro-push-toast-mark" aria-hidden="true">GR</span>
+            <span class="gyro-push-toast-copy"><strong id="gyro-push-title"></strong><span id="gyro-push-body"></span></span>
+            <a class="button secondary" id="gyro-push-open" href="#tournaments">Open</a>
+            <button class="button secondary gyro-push-dismiss" id="gyro-push-dismiss" type="button" aria-label="Dismiss notification">×</button>
+        </aside>
         <div class="dashboard-views">
             <section id="tournaments">
                 <div class="lobby-intro">

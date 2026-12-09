@@ -16,8 +16,10 @@
     "discord.js": "^14.27.0",
     "dotenv": "^17.4.2",
     "express": "^5.2.1",
+    "firebase-admin": "^14.0.0",
     "mongoose": "^9.9.1",
     "multer": "^2.2.0",
-    "nodemailer": "^10.6.4"
+    "nodemailer": "^10.6.4",
+    "web-push": "^3.6.7"
   }
 }

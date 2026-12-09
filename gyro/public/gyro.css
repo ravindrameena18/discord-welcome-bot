@@ -473,3 +473,46 @@ input::-webkit-inner-spin-button, input::-webkit-outer-spin-button { -webkit-app
     .deposit-method:has(.payment-qr) { grid-template-columns: minmax(0, 1fr) clamp(5.75rem, 25vw, 8rem); align-items: center; }
     .deposit-dialog { max-height: calc(100dvh - 1rem); }
 }
+
+.gyro-push-toast {
+    position: fixed;
+    z-index: 60;
+    inset: max(1rem, env(safe-area-inset-top)) 1rem auto auto;
+    display: grid;
+    grid-template-columns: 2.75rem minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: .75rem;
+    width: min(36rem, calc(100vw - 2rem));
+    padding: .85rem;
+    border: 1px solid var(--accent-line);
+    border-radius: .9rem;
+    background: linear-gradient(145deg, #242839, #151722 78%);
+    box-shadow: 0 1rem 2.8rem #000b, inset 0 1px #ffffff18;
+    animation: gyro-push-toast-in 180ms ease-out;
+}
+.gyro-push-toast-mark {
+    display: grid;
+    place-items: center;
+    width: 2.65rem;
+    height: 2.65rem;
+    border: 1px solid var(--accent-line);
+    border-radius: .8rem;
+    color: var(--accent);
+    background: var(--accent-surface);
+    font-size: .8rem;
+    font-weight: 900;
+}
+.gyro-push-toast-copy { display: grid; gap: .15rem; min-width: 0; }
+.gyro-push-toast-copy strong { color: var(--text); font-size: .9rem; }
+.gyro-push-toast-copy > span { color: var(--muted); font-size: .8rem; line-height: 1.4; overflow-wrap: anywhere; }
+.gyro-push-toast .button { min-height: 2.75rem; }
+.gyro-push-dismiss { width: 2.75rem; padding: 0; font-size: 1.1rem; }
+@keyframes gyro-push-toast-in { from { opacity: 0; transform: translateY(-.4rem); } to { opacity: 1; transform: translateY(0); } }
+@media (max-width: 560px) {
+    .gyro-push-toast { inset: max(.6rem, env(safe-area-inset-top)) .6rem auto; width: auto; grid-template-columns: 2.4rem minmax(0, 1fr) auto; gap: .55rem; padding: .7rem; }
+    .gyro-push-toast-mark { width: 2.35rem; height: 2.35rem; }
+    .gyro-push-toast .button { min-height: 2.75rem; padding-inline: .55rem; }
+    .gyro-push-dismiss { grid-column: 3; grid-row: 1; width: 2.75rem; }
+    #gyro-push-open { grid-column: 2; grid-row: 2; justify-self: start; }
+}
+@media (prefers-reduced-motion: reduce) { .gyro-push-toast { animation: none; } }

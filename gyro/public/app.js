@@ -103,28 +103,30 @@ function inspectDashboardSounds(next) {
         return;
     }
 
-    let paymentEvent = false;
+    let referralReward = false;
     let notificationEvent = false;
     for (const item of activity) {
         if (!item.id) continue;
         const previousStatus = observedActivity.get(item.id);
-        if ((item.kind === "deposit" && item.status === "approved" && previousStatus !== "approved") ||
-            (item.kind === "withdrawal" && item.status === "paid" && previousStatus !== "paid") ||
-            (item.kind === "referral_reward" && item.status === "paid" && previousStatus !== "paid")) {
-            paymentEvent = true;
+        if (previousStatus !== item.status) {
+            const type = item.kind + "_" + item.status;
+            if (Object.hasOwn(pushMessages, type)) showGyroPush({ type, id: type + ":" + item.id });
+            if (type === "referral_reward_paid") referralReward = true;
         }
         observedActivity.set(item.id, item.status);
         if (observedActivity.size > 500) observedActivity.delete(observedActivity.keys().next().value);
     }
     for (const tournament of tournaments) {
         if (!tournament.id) continue;
-        if (rememberSoundEvent(observedTournaments, tournament.id)) notificationEvent = true;
+        if (rememberSoundEvent(observedTournaments, tournament.id) && tournament.status === "open") {
+            showGyroPush({ type: "tournament_created", id: "tournament_created:" + tournament.id, title: tournament.name });
+        }
         if (tournament.room) {
             const roomKey = `${tournament.id}:${tournament.room.id}:${tournament.room.expiresAt}`;
             if (rememberSoundEvent(observedRooms, roomKey)) notificationEvent = true;
         }
     }
-    if (paymentEvent) playDashboardSound("payment");
+    if (referralReward) playDashboardSound("payment");
     else if (notificationEvent) playDashboardSound("notification");
 }
 
@@ -176,6 +178,142 @@ async function api(endpoint, options = {}) {
     }
     return data;
 }
+
+const pushMessages = {
+    deposit_approved: ["Deposit approved", "Your deposit was added to your Gyro wallet."],
+    deposit_rejected: ["Deposit declined", "Open Gyro to see the reason your deposit was declined."],
+    withdrawal_paid: ["Withdrawal sent", "Your withdrawal was marked as paid."],
+    withdrawal_rejected: ["Withdrawal declined", "Open Gyro to see the reason your withdrawal was declined."],
+    tournament_created: ["New Gyro tournament", "A new tournament is open to join."]
+};
+const seenPushEvents = new Set();
+const nativePushRequests = new Map();
+let nativePushRequestId = 0;
+let pushToastTimer;
+let pushSyncIdentity = null;
+let pushRegistration;
+
+function showGyroPush(notification) {
+    if (!notification || !Object.hasOwn(pushMessages, notification.type)) return false;
+    if (!dashboard?.username && notification.type !== "tournament_created") return false;
+    const id = String(notification.id || "");
+    if (id && !rememberSoundEvent(seenPushEvents, id, 100)) return true;
+    const [title, body] = pushMessages[notification.type];
+    const tournament = notification.type === "tournament_created";
+    select("gyro-push-title").textContent = String(notification.title || title).slice(0, 100);
+    select("gyro-push-body").textContent = String(notification.body || body).slice(0, 180);
+    select("gyro-push-open").href = tournament ? "#tournaments" : "#wallet";
+    const toast = select("gyro-push-toast");
+    toast.hidden = false;
+    clearTimeout(pushToastTimer);
+    pushToastTimer = setTimeout(() => { toast.hidden = true; }, 9000);
+    playDashboardSound(tournament ? "notification" : "payment");
+    return true;
+}
+
+function requestNativePushToken(promptPermission) {
+    return new Promise((resolve, reject) => {
+        const id = String(++nativePushRequestId);
+        const timer = setTimeout(() => {
+            nativePushRequests.delete(id);
+            reject(new Error("Android notifications did not respond. Try again."));
+        }, 45000);
+        nativePushRequests.set(id, { resolve, reject, timer });
+        window.GyroAndroidPush.requestToken(id, promptPermission);
+    });
+}
+
+window.gyroPush = {
+    nativeTokenResult(id, token, error) {
+        const pending = nativePushRequests.get(String(id));
+        if (!pending) return;
+        clearTimeout(pending.timer);
+        nativePushRequests.delete(String(id));
+        if (error) pending.reject(new Error(String(error)));
+        else if (token) pending.resolve(String(token));
+        else pending.reject(new Error("Android notification registration is unavailable."));
+    },
+    handleNativePush: showGyroPush
+};
+
+if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.addEventListener("message", event => {
+        if (event.data?.kind === "gyro-push") showGyroPush(event.data.notification);
+    });
+}
+
+function pushStatus(text) {
+    select("push-status").textContent = text;
+}
+
+async function getPushWorker() {
+    const registration = await navigator.serviceWorker.register("/gyro/sw.js");
+    return registration.active ? registration : navigator.serviceWorker.ready;
+}
+
+async function registerPush(promptPermission) {
+    if (window.GyroAndroidPush?.requestToken) {
+        const config = await api("/push/config");
+        if (!config.androidPushAvailable) throw new Error("Android notifications are not set up on Gyro yet.");
+        const token = await requestNativePushToken(promptPermission);
+        await api("/push/register", { method: "POST", body: { transport: "fcm", token } });
+        pushStatus("Notifications are enabled on this Android device.");
+        return;
+    }
+    if (!("serviceWorker" in navigator && "Notification" in window && "PushManager" in window)) {
+        throw new Error("Background notifications are unavailable in this browser.");
+    }
+    if (Notification.permission === "default" && promptPermission) await Notification.requestPermission();
+    if (Notification.permission !== "granted") {
+        throw new Error(Notification.permission === "denied"
+            ? "Allow notifications for Gyro in your browser settings."
+            : "Tap to allow browser notifications.");
+    }
+    const config = await api("/push/config");
+    if (!config.webPushPublicKey) throw new Error("Browser notifications are not set up on Gyro yet.");
+    const registration = await getPushWorker();
+    const key = config.webPushPublicKey.replace(/-/g, "+").replace(/_/g, "/");
+    const options = {
+        userVisibleOnly: true,
+        applicationServerKey: Uint8Array.from(atob(key), char => char.charCodeAt(0))
+    };
+    let subscription = await registration.pushManager.getSubscription();
+    if (!subscription) {
+        if (!promptPermission) return;
+        subscription = await registration.pushManager.subscribe(options);
+    }
+    await api("/push/register", { method: "POST", body: { transport: "webpush", subscription: subscription.toJSON() } });
+    pushStatus("Notifications are enabled in this browser.");
+}
+
+function updatePushRegistration(promptPermission) {
+    if (pushRegistration) {
+        if (!promptPermission) return pushRegistration;
+        return pushRegistration.then(() => updatePushRegistration(true));
+    }
+    const button = select("push-enable");
+    if (promptPermission) {
+        button.disabled = true;
+        pushStatus("Setting up notifications…");
+    }
+    pushRegistration = registerPush(promptPermission)
+        .catch(error => pushStatus(error.message || "Notifications could not be enabled on this device."))
+        .finally(() => {
+            pushRegistration = null;
+            button.disabled = false;
+        });
+    return pushRegistration;
+}
+
+select("push-enable").addEventListener("click", () => updatePushRegistration(true));
+select("gyro-push-dismiss").addEventListener("click", () => {
+    select("gyro-push-toast").hidden = true;
+    clearTimeout(pushToastTimer);
+});
+select("gyro-push-open").addEventListener("click", () => {
+    select("gyro-push-toast").hidden = true;
+    clearTimeout(pushToastTimer);
+});
 
 let dialogScroll = 0;
 
@@ -717,6 +855,19 @@ function renderDashboard(next) {
         ? (next.provider === "discord" ? "Discord · " : "Gyro · ") + (next.profile?.displayName || next.username)
         : "";
     select("player-account").textContent = accountName;
+    const pushIdentity = next.username ? (next.provider || "account") + ":" + next.username : null;
+    if (!pushIdentity) {
+        pushSyncIdentity = null;
+        seenPushEvents.clear();
+        select("gyro-push-toast").hidden = true;
+        pushStatus("Get payment and tournament updates");
+    } else if (pushIdentity !== pushSyncIdentity) {
+        pushSyncIdentity = pushIdentity;
+        if (window.GyroAndroidPush?.requestToken ||
+            ("Notification" in window && Notification.permission === "granted")) {
+            void updatePushRegistration(false);
+        }
+    }
     const profile = next.profile || {};
     select("profile-trigger-name").textContent = profile.displayName || profile.username || next.username || "GYRO";
     select("profile-display-name").textContent = profile.displayName || "—";
