@@ -243,6 +243,7 @@ function updatePlayerNotificationBadge() {
 
 function renderPlayerNotifications() {
     const list = select("notification-list");
+    list.setAttribute("aria-busy", "false");
     const visible = notificationInbox.filter === "unread"
         ? notificationInbox.items.filter(item => !item.isRead)
         : notificationInbox.items;
@@ -282,6 +283,20 @@ function renderPlayerNotifications() {
     });
 }
 
+function renderPlayerNotificationSkeleton() {
+    const list = select("notification-list");
+    list.setAttribute("aria-busy", "true");
+    list.replaceChildren(...Array.from({ length: 3 }, () => {
+        const row = element("div", undefined, "notification-skeleton");
+        row.setAttribute("aria-hidden", "true");
+        const mark = element("span", undefined, "notification-skeleton-mark");
+        const copy = element("span", undefined, "notification-skeleton-copy");
+        copy.append(element("i"), element("i"), element("i"));
+        row.append(mark, copy);
+        return row;
+    }));
+}
+
 async function refreshPlayerNotifications({ page = 1, append = false, countOnly = false } = {}) {
     if (!dashboard?.username) return;
     if (notificationInbox.loading) {
@@ -289,6 +304,7 @@ async function refreshPlayerNotifications({ page = 1, append = false, countOnly 
         return;
     }
     notificationInbox.loading = true;
+    if (!countOnly && !append && notificationInbox.items.length === 0) renderPlayerNotificationSkeleton();
     try {
         const unread = !countOnly && notificationInbox.filter === "unread" ? "&unread=1" : "";
         const result = await api(`/notifications?limit=30&page=${countOnly ? 1 : page}${unread}`);
@@ -302,7 +318,11 @@ async function refreshPlayerNotifications({ page = 1, append = false, countOnly 
         }
         updatePlayerNotificationBadge();
     } catch (error) {
-        if (!countOnly) select("notification-list").replaceChildren(element("p", error.message || "Notifications could not be loaded.", "notification-empty"));
+        if (!countOnly) {
+            const list = select("notification-list");
+            list.setAttribute("aria-busy", "false");
+            list.replaceChildren(element("p", error.message || "Notifications could not be loaded.", "notification-empty"));
+        }
     } finally {
         notificationInbox.loading = false;
         const pending = notificationInbox.pendingRefresh;
@@ -858,6 +878,11 @@ function campaignCodeDialog() {
             autocapitalize: "characters", autocomplete: "off", placeholder: ""
         })], "Redeem code", async data => {
             const result = await api("/campaigns/redeem", { method: "POST", body: { code: data.get("code") } });
+            const reward = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 }).format(result.rewardAmount || 0);
+            showGyroPush({
+                id: result.notificationId, type: "campaign_reward_paid", title: "Reward code redeemed",
+                body: `${reward} in locked tournament bonus funds was added to your Gyro wallet.`
+            });
             dialog.close();
             await refreshDashboard();
             void refreshPlayerNotifications({ countOnly: true });

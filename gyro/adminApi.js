@@ -141,6 +141,25 @@ function mountAdminApi(api, guildId, client) {
         res.status(201).json({ message: "Notification sent to Gyro players.", id });
     });
 
+    router.get("/campaigns/notifications", ownerOnly, readLimit, async (req, res) => {
+        const notifications = await GyroNotification.find({
+            guildId, audience: "player", recipientId: "*", type: "campaign_announcement"
+        }).select("title body createdAt").sort({ createdAt: -1, _id: -1 }).limit(50).lean();
+        res.json({ notifications: notifications.map(item => ({
+            id: String(item._id), title: item.title, body: item.body, createdAt: item.createdAt
+        })) });
+    });
+
+    router.delete("/campaigns/notifications/:id", ownerOnly, writeLimit, async (req, res) => {
+        if (!/^[a-f0-9]{24}$/i.test(req.params.id)) return res.sendStatus(404);
+        const deleted = await GyroNotification.findOneAndDelete({
+            _id: req.params.id, guildId, audience: "player", recipientId: "*", type: "campaign_announcement"
+        }).select("title").lean();
+        if (!deleted) return res.status(404).json({ error: "This campaign notification was not found." });
+        await writeAdminAudit(req.gyroAdmin, "campaign.notification.delete", req.params.id, null, { title: deleted.title });
+        res.json({ message: "Notification removed from player inboxes. Device pop-ups already delivered cannot be recalled." });
+    });
+
     router.get("/campaigns/codes", ownerOnly, readLimit, async (req, res) => {
         const codes = await GyroCampaignCode.find({ guildId }).sort({ createdAt: -1 }).limit(100).lean();
         res.json({ codes: codes.map(code => ({

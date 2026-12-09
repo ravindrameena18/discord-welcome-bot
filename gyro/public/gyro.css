@@ -548,9 +548,11 @@ input::-webkit-inner-spin-button, input::-webkit-outer-spin-button { -webkit-app
 .notification-copy time{margin-top:2px;color:var(--muted);font-size:10px}
 .notification-unread-dot{width:7px;height:7px;margin-top:5px;border-radius:50%;background:var(--accent)}
 .notification-empty{padding:25px 12px;color:var(--muted);text-align:center;font-size:13px}
+.notification-skeleton{display:grid;grid-template-columns:40px minmax(0,1fr);gap:12px;align-items:center;padding:16px 12px;border-bottom:1px solid var(--line)}.notification-skeleton-mark,.notification-skeleton-copy i{display:block;background:linear-gradient(110deg,#293344 20%,#4a5669 40%,#293344 60%);background-size:220% 100%;animation:notification-shimmer 1.4s ease-in-out infinite}.notification-skeleton-mark{width:38px;height:38px;border-radius:12px}.notification-skeleton-copy{display:grid;gap:8px}.notification-skeleton-copy i{height:10px;border-radius:999px}.notification-skeleton-copy i:first-child{width:42%}.notification-skeleton-copy i:nth-child(2){width:78%}.notification-skeleton-copy i:last-child{width:27%;height:8px}@keyframes notification-shimmer{to{background-position-x:-220%}}
 .notification-more{min-height:42px;margin:0 14px 12px;border:1px solid var(--line);border-radius:11px;background:var(--accent-surface);color:var(--text);font:inherit;font-size:12px;font-weight:750;cursor:pointer}
 .notification-more[hidden]{display:none}
 @media(max-width:600px){.notification-panel{top:max(64px,calc(env(safe-area-inset-top) + 54px));right:12px;width:calc(100vw - 24px);max-height:min(72dvh,640px);border-radius:16px}.notification-panel-head{padding:16px 15px 11px}.notification-toolbar{padding-inline:15px}.notification-list{padding-inline:8px}.notification-item{grid-template-columns:38px minmax(0,1fr) 7px;gap:9px;padding:12px 9px}.notification-mark{width:36px;height:36px;border-radius:12px}}
+@media(prefers-reduced-motion:reduce){.notification-skeleton-mark,.notification-skeleton-copy i{animation:none}}
 @media(prefers-reduced-motion:reduce){.notification-panel,.notification-item{scroll-behavior:auto;transition:none}}
 
 .notification-bell:focus-visible,.notification-close:focus-visible,.notification-item:focus-visible,.notification-mark-all:focus-visible,.notification-more:focus-visible{outline:3px solid #f6ce71;outline-offset:2px}

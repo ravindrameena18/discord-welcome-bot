@@ -80,6 +80,7 @@
   }
   function renderNotifications() {
     const list = $("#admin-notification-list");
+    list.setAttribute("aria-busy", "false");
     const visible = notificationInbox.filter === "unread" ? notificationInbox.items.filter(item => !item.isRead) : notificationInbox.items;
     if (!visible.length) {
       list.replaceChildren(Object.assign(document.createElement("p"), { className: "notification-empty", textContent: notificationInbox.filter === "unread" ? "No unread notifications." : "No notifications yet." }));
@@ -110,6 +111,16 @@
     $("#admin-notification-more").hidden = !notificationInbox.hasMore;
     document.querySelectorAll("[data-admin-notification-filter]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.adminNotificationFilter === notificationInbox.filter)));
   }
+  function renderAdminNotificationSkeleton() {
+    const list = $("#admin-notification-list");
+    list.setAttribute("aria-busy", "true");
+    list.replaceChildren(...Array.from({ length: 3 }, () => {
+      const row = document.createElement("div"); row.className = "notification-skeleton"; row.setAttribute("aria-hidden", "true");
+      const mark = document.createElement("span"); mark.className = "notification-skeleton-mark";
+      const copy = document.createElement("span"); copy.className = "notification-skeleton-copy";
+      copy.append(document.createElement("i"), document.createElement("i"), document.createElement("i")); row.append(mark, copy); return row;
+    }));
+  }
   async function refreshNotifications({ page = 1, append = false, countOnly = false } = {}) {
     if (!state.adminRole) return;
     if (notificationInbox.loading) {
@@ -117,6 +128,7 @@
       return;
     }
     notificationInbox.loading = true;
+    if (!countOnly && !append && notificationInbox.items.length === 0) renderAdminNotificationSkeleton();
     try {
       const unread = !countOnly && notificationInbox.filter === "unread" ? "&unread=1" : "";
       const result = await api(`/notifications?limit=30&page=${countOnly ? 1 : page}${unread}`);
@@ -130,7 +142,11 @@
       lastNotificationRefreshAt = Date.now();
       updateNotificationBadge();
     } catch (error) {
-      if (!countOnly) $("#admin-notification-list").replaceChildren(Object.assign(document.createElement("p"), { className: "notification-empty", textContent: error.message || "Notifications could not be loaded." }));
+      if (!countOnly) {
+        const list = $("#admin-notification-list");
+        list.setAttribute("aria-busy", "false");
+        list.replaceChildren(Object.assign(document.createElement("p"), { className: "notification-empty", textContent: error.message || "Notifications could not be loaded." }));
+      }
     } finally {
       notificationInbox.loading = false;
       const pending = notificationInbox.pendingRefresh;
@@ -216,6 +232,10 @@
           <label class="field">Message<textarea name="body" rows="4" maxlength="240" required placeholder="Write the update. Emojis are supported."></textarea><span class="field-hint">Up to 240 characters. Shown in the app inbox and push alert.</span></label>
           <button class="button primary" type="submit">Send to all players</button>
         </form>
+        <section class="panel campaign-history-panel">
+          <div class="panel-head"><div><div class="panel-title">Sent notification history</div><div class="panel-sub">Remove a campaign message from player inboxes. Device notifications already delivered cannot be recalled.</div></div><button class="button small" type="button" id="campaign-notifications-refresh">Refresh</button></div>
+          <div id="campaign-notifications-table" class="table-scroll"><div class="notification-history-skeleton" aria-hidden="true"><i></i><i></i><i></i></div></div>
+        </section>
       </section>
       <section class="campaign-panel" ${!notifyActive ? "" : "hidden"}>
         <section class="panel">
@@ -234,6 +254,17 @@
         </section>
       </section>`;
     if (!notifyActive) await loadCampaignCodes();
+    else await loadCampaignNotifications();
+  }
+
+  async function loadCampaignNotifications() {
+    const root = $("#campaign-notifications-table");
+    if (!root) return;
+    root.innerHTML = `<div class="notification-history-skeleton" aria-hidden="true"><i></i><i></i><i></i></div>`;
+    const data = await api("/campaigns/notifications");
+    const notifications = data.notifications || [];
+    if (!notifications.length) { root.innerHTML = `<div class="empty">No campaign notifications sent yet.</div>`; return; }
+    root.innerHTML = `<table><thead><tr><th>Sent</th><th>Title and message</th><th>Action</th></tr></thead><tbody>${notifications.map(item => `<tr><td>${escapeHtml(date(item.createdAt))}</td><td><strong>${escapeHtml(item.title)}</strong><div class="campaign-history-body">${escapeHtml(item.body)}</div></td><td><button class="button small danger" type="button" data-campaign-notification-delete="${escapeHtml(item.id)}">Delete</button></td></tr>`).join("")}</tbody></table>`;
   }
 
   async function loadCampaignCodes() {
@@ -259,6 +290,7 @@
       const result = await api("/campaigns/notify", { method: "POST", body: payload });
       form.reset();
       showMessage(result.message, "success");
+      await loadCampaignNotifications();
     } finally { submit.disabled = false; }
   }
 
@@ -462,6 +494,14 @@
     if (nav) return setView(nav.dataset.view);
     const campaignTab = event.target.closest("[data-campaign-tab]");
     if (campaignTab) { state.campaignTab = campaignTab.dataset.campaignTab; return safeLoad(renderCampaigns); }
+    if (event.target.closest("#campaign-notifications-refresh")) return safeLoad(loadCampaignNotifications);
+    const deleteCampaignNotification = event.target.closest("[data-campaign-notification-delete]");
+    if (deleteCampaignNotification) return safeLoad(async () => {
+      if (!window.confirm("Delete this notification from player inboxes? Already delivered device pop-ups cannot be recalled.")) return;
+      const result = await api(`/campaigns/notifications/${encodeURIComponent(deleteCampaignNotification.dataset.campaignNotificationDelete)}`, { method: "DELETE", body: {} });
+      showMessage(result.message, "success");
+      await loadCampaignNotifications();
+    });
     if (event.target.closest("#campaign-refresh")) return safeLoad(loadCampaignCodes);
     const disableCampaign = event.target.closest("[data-campaign-disable]");
     if (disableCampaign) return safeLoad(async () => {

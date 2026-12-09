@@ -44,14 +44,16 @@ function mountGyroPushApi(api, guildId) {
         const page = Number.isSafeInteger(rawPage) ? Math.max(1, Math.min(rawPage, 200)) : 1;
         const unreadOnly = req.query.unread === "1";
         const base = { guildId, ...playerFeedQuery(userId) };
-        const unreadCount = await GyroNotification.countDocuments({ ...base, readBy: { $ne: userId } });
         const query = unreadOnly ? { ...base, readBy: { $ne: userId } } : base;
-        const rows = await GyroNotification.find(query)
-            .select("type title body target createdAt readBy")
-            .sort({ createdAt: -1, _id: -1 })
-            .skip((page - 1) * limit)
-            .limit(limit + 1)
-            .lean();
+        const [unreadCount, rows] = await Promise.all([
+            GyroNotification.countDocuments({ ...base, readBy: { $ne: userId } }),
+            GyroNotification.find(query)
+                .select("type title body target createdAt readBy")
+                .sort({ createdAt: -1, _id: -1 })
+                .skip((page - 1) * limit)
+                .limit(limit + 1)
+                .lean()
+        ]);
         const hasMore = rows.length > limit;
         const items = rows.slice(0, limit).map(({ _id, type, title, body, target, createdAt, readBy }) => ({
             id: String(_id), type, title, body, target, createdAt, isRead: readBy.includes(userId)

@@ -225,10 +225,14 @@ function mountGyro(app, client) {
                 return { amount: campaign.bonusAmount, codeId: String(campaign._id) };
             });
             if (!redeemed) return res.status(400).json({ error: "This code is invalid, expired, paused, or has reached its use limit." });
+            const notificationId = `campaign_reward_paid:${redeemed.codeId}:${userId}`;
             void notifyUser(userId, "campaign_reward_paid", {
                 guildId, id: `${redeemed.codeId}:${userId}`, amount: redeemed.amount
             });
-            res.json({ message: `Code redeemed. ₹${redeemed.amount} locked tournament bonus was added to your wallet.` });
+            res.json({
+                message: `Code redeemed. ₹${redeemed.amount} locked tournament bonus was added to your wallet.`,
+                rewardAmount: redeemed.amount, notificationId
+            });
         } catch (error) {
             if (error?.code === 11000) return res.status(409).json({ error: "This code has already been redeemed by this account." });
             throw error;
