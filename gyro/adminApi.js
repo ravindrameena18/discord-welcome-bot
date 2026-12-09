@@ -6,6 +6,8 @@ const Wallet = require("../models/Wallet");
 const WalletTransaction = require("../models/WalletTransaction");
 const Tournament = require("../models/Tournament");
 const IpBlock = require("../models/GyroIpBlock");
+const PlayerBlock = require("../models/GyroPlayerBlock");
+const GyroPushSubscription = require("../models/GyroPushSubscription");
 const { clientIp } = require("../services/clientIp");
 const { requireAdmin, requireOwner, revokeAdminSession, writeAdminAudit } = require("./adminAuth");
 const { reviewStatus, reviewWalletRequest } = require("../services/walletAdminReview");
@@ -92,7 +94,7 @@ function mountAdminApi(api, guildId, client) {
         res.sendStatus(204);
     });
 
-    router.get("/overview", ownerOnly, readLimit, async (req, res) => {
+    router.get("/overview", authenticated, readLimit, async (req, res) => {
         const period = req.query.period || "today";
         const start = periodStart(period);
         if (!start) return res.status(400).json({ error: "Choose today, last7, last30 or last90." });
@@ -246,13 +248,14 @@ function mountAdminApi(api, guildId, client) {
     router.get("/players/:userId", ownerOnly, readLimit, async (req, res) => {
         const userId = req.params.userId;
         if (!/^[a-zA-Z0-9_-]{1,80}$/.test(userId)) return res.sendStatus(404);
-        const [account, wallet, transactions, session, ipSession, tournament] = await Promise.all([
+        const [account, wallet, transactions, session, ipSession, tournament, playerBlock] = await Promise.all([
             Account.findById(userId).select("_id displayName username handle email phone emailVerifiedAt createdAt").lean(),
             Wallet.findOne({ guildId, userId }).select("balance lockedBalance bonusBalance").lean(),
             WalletTransaction.find({ guildId, userId }).select("kind status amount paymentReference upiId createdAt reviewedAt").sort({ createdAt: -1 }).limit(20).lean(),
             Session.findOne({ userId, expiresAt: { $gt: new Date() } }).select("ip createdAt lastSeenAt").sort({ lastSeenAt: -1, createdAt: -1 }).lean(),
             Session.findOne({ userId, expiresAt: { $gt: new Date() }, ip: { $type: "string" } }).select("ip").sort({ lastSeenAt: -1, createdAt: -1 }).lean(),
-            Tournament.findOne({ guildId, "participants.userId": userId }).select("participants.joinedAt").sort({ "participants.joinedAt": 1 }).lean()
+            Tournament.findOne({ guildId, "participants.userId": userId }).select("participants.joinedAt").sort({ "participants.joinedAt": 1 }).lean(),
+            PlayerBlock.findOne({ guildId, userId }).select("reason createdBy createdAt").lean()
         ]);
         if (!account && !wallet && !transactions.length && !tournament) return res.sendStatus(404);
         await writeAdminAudit(req.gyroAdmin, "player.details.view", userId);
@@ -269,6 +272,8 @@ function mountAdminApi(api, guildId, client) {
             joinedSource: account ? "Account created" : "First recorded activity",
             lastSeenAt: session?.lastSeenAt || session?.createdAt || null,
             lastIp: ipSession?.ip || null,
+            accountBlocked: Boolean(playerBlock),
+            accountBlockReason: playerBlock?.reason || null,
             macAddress: null,
             wallet: {
                 balance: safeNumber(wallet?.balance),
@@ -286,7 +291,48 @@ function mountAdminApi(api, guildId, client) {
         });
     });
 
-    router.get("/payments", authenticated, readLimit, async (req, res) => {
+    router.post("/players/:userId/block", ownerOnly, writeLimit, async (req, res) => {
+        const userId = req.params.userId;
+        const reason = typeof req.body?.reason === "string" ? req.body.reason.trim() : "";
+        if (!/^[a-zA-Z0-9_-]{1,80}$/.test(userId)) return res.sendStatus(404);
+        if (reason.length < 5 || reason.length > 300) return res.status(400).json({ error: "Enter a reason from 5 to 300 characters." });
+        const [account, wallet, transaction, tournament] = await Promise.all([
+            Account.exists({ _id: userId }), Wallet.exists({ guildId, userId }),
+            WalletTransaction.exists({ guildId, userId }), Tournament.exists({ guildId, "participants.userId": userId })
+        ]);
+        if (!account && !wallet && !transaction && !tournament) return res.sendStatus(404);
+        const existing = await PlayerBlock.exists({ guildId, userId });
+        if (existing) return res.status(409).json({ error: "This player is already blocked." });
+        const createdAt = new Date();
+        try {
+            await withWalletTransaction(async session => {
+                await PlayerBlock.create([{ guildId, userId, reason, createdBy: req.gyroAdmin.id, createdAt }], { session });
+                await Session.deleteMany({ userId }).session(session);
+                await GyroPushSubscription.deleteMany({ userId }).session(session);
+                await writeAdminAudit(req.gyroAdmin, "player.block", userId, reason, null, session);
+            });
+        } catch (error) {
+            if (error?.code === 11000) return res.status(409).json({ error: "This player is already blocked." });
+            throw error;
+        }
+        res.status(201).json({ message: "Player account blocked and active sessions revoked." });
+    });
+
+    router.delete("/players/:userId/block", ownerOnly, writeLimit, async (req, res) => {
+        const userId = req.params.userId;
+        const reason = typeof req.body?.reason === "string" ? req.body.reason.trim() : "";
+        if (!/^[a-zA-Z0-9_-]{1,80}$/.test(userId)) return res.sendStatus(404);
+        if (reason.length < 5 || reason.length > 300) return res.status(400).json({ error: "Enter a reason from 5 to 300 characters." });
+        const removed = await withWalletTransaction(async session => {
+            const block = await PlayerBlock.findOneAndDelete({ guildId, userId }).session(session);
+            if (block) await writeAdminAudit(req.gyroAdmin, "player.unblock", userId, reason, null, session);
+            return block;
+        });
+        if (!removed) return res.status(404).json({ error: "This player is not blocked." });
+        res.json({ message: "Player account unblocked. They can sign in again." });
+    });
+
+    router.get("/payments", ownerOnly, readLimit, async (req, res) => {
         const kind = req.query.kind || "all";
         const period = req.query.period || "last90";
         const page = pageNumber(req.query.page);

@@ -62,7 +62,7 @@
   }
   function setView(name) {
     if (!views[name]) return;
-    if (state.adminRole === "web_admin" && name !== "payments") return;
+    if (state.adminRole === "web_admin" && name !== "overview") return;
     state.view = name;
     document.querySelectorAll(".nav-item").forEach(button => button.classList.toggle("active", button.dataset.view === name));
     $("#crumb").textContent = viewTitles[name];
@@ -155,9 +155,14 @@
     ];
     $("#player-details").innerHTML = `<div class="details-grid">${fields.map(([label,value]) => `<div class="detail"><span class="detail-label">${escapeHtml(label)}</span><span class="detail-value">${escapeHtml(value)}</span></div>`).join("")}</div>
       <div class="panel"><div class="panel-head"><div><div class="panel-title">Recent wallet activity</div><div class="panel-sub">UTR for deposits · UPI ID for withdrawals</div></div></div><div class="table-scroll">${data.activity.length ? `<table><thead><tr><th>Type</th><th>Amount</th><th>Reference</th><th>Status</th><th>Date</th></tr></thead><tbody>${data.activity.map(item => `<tr><td>${escapeHtml(item.kind)}</td><td>${escapeHtml(currency(item.amount))}</td><td class="mono">${escapeHtml(item.reference || "—")}</td><td>${statusPill(item.status)}</td><td>${escapeHtml(date(item.createdAt))}</td></tr>`).join("")}</tbody></table>` : `<div class="empty">No wallet activity recorded.</div>`}</div></div>
-      ${data.lastIp ? `<button class="button danger" data-block-ip="${escapeHtml(data.lastIp)}">Block this IP temporarily</button>` : ""}
+      <div class="controls player-block-controls"><span class="pill ${data.accountBlocked ? "red" : "green"}">${data.accountBlocked ? "Account blocked" : "Account active"}</span>
+      ${data.accountBlocked
+        ? `<button class="button success" data-unblock-player="${escapeHtml(data.id)}">Unblock player</button>`
+        : `<button class="button danger" data-block-player="${escapeHtml(data.id)}">Block player</button>`}
+      ${data.lastIp ? `<button class="button subtle" data-block-ip="${escapeHtml(data.lastIp)}">Block this IP temporarily</button>` : ""}</div>
+      ${data.accountBlockReason ? `<p class="privacy-note">Block reason: ${escapeHtml(data.accountBlockReason)}</p>` : ""}
       <p class="privacy-note">Opening a player profile is recorded in the admin audit log. IP records are limited to active sign-in sessions; no historical IP is inferred.</p>`;
-    $("#player-dialog").showModal();
+    if (!$("#player-dialog").open) $("#player-dialog").showModal();
   }
 
   async function renderPayments() {
@@ -241,6 +246,16 @@
       ipField.hidden = false;
       $("#block-ip-input").value = action.ip || "";
       $("#action-submit").textContent = "Block IP";
+    } else if (action.type === "player-block") {
+      $("#dialog-title").textContent = "Block player account";
+      $("#dialog-copy").textContent = `Block ${action.userId}? This stops this account from using Gyro and revokes its active sessions. Other players on the same IP are not affected.`;
+      $("#confirm-copy").textContent = "I confirm this player's Gyro account should be blocked.";
+      $("#action-submit").textContent = "Block player";
+    } else if (action.type === "player-unblock") {
+      $("#dialog-title").textContent = "Unblock player account";
+      $("#dialog-copy").textContent = `Remove the account block for ${action.userId}? They will be able to sign in again.`;
+      $("#confirm-copy").textContent = "I confirm this player should be unblocked.";
+      $("#action-submit").textContent = "Unblock player";
     } else {
       $("#dialog-title").textContent = "Remove IP block";
       $("#dialog-copy").textContent = `Remove the active block for ${action.ip}? This will let requests from that address use Gyro again.`;
@@ -262,12 +277,17 @@
     } else if (action.type === "block") {
       const ip = $("#block-ip-input").value.trim();
       result = await api("/ip-blocks", { method: "POST", body: { ip, reason, duration: $("#block-duration").value } });
+    } else if (action.type === "player-block") {
+      result = await api("/players/" + encodeURIComponent(action.userId) + "/block", { method: "POST", body: { reason } });
+    } else if (action.type === "player-unblock") {
+      result = await api("/players/" + encodeURIComponent(action.userId) + "/block", { method: "DELETE", body: { reason } });
     } else {
       result = await api("/ip-blocks/" + encodeURIComponent(action.ip), { method: "DELETE", body: { reason } });
     }
     $("#action-dialog").close();
     showMessage(result?.warning ? `${result.message} ${result.warning}` : result?.message || "Action saved and recorded.", "success");
-    await views[state.view]();
+    if (action.type === "player-block" || action.type === "player-unblock") await openPlayer(action.userId);
+    else await views[state.view]();
   }
 
   document.addEventListener("click", event => {
@@ -290,6 +310,10 @@
     if (review) return openAction({ type: "payment", id: review.dataset.paymentId, kind: review.dataset.kind, decision: review.dataset.decision });
     const block = event.target.closest("[data-block-ip]");
     if (block) { $("#player-dialog").close(); return openAction({ type: "block", ip: block.dataset.blockIp }); }
+    const blockPlayer = event.target.closest("[data-block-player]");
+    if (blockPlayer) return openAction({ type: "player-block", userId: blockPlayer.dataset.blockPlayer });
+    const unblockPlayer = event.target.closest("[data-unblock-player]");
+    if (unblockPlayer) return openAction({ type: "player-unblock", userId: unblockPlayer.dataset.unblockPlayer });
     const unblock = event.target.closest("[data-unblock-ip]");
     if (unblock) return openAction({ type: "unblock", ip: unblock.dataset.unblockIp });
     if (event.target.closest("#add-block")) return openAction({ type: "block", ip: "" });
@@ -327,10 +351,10 @@
       $("#admin-name").textContent = session.admin.name;
       $("#admin-role-badge").textContent = webAdmin ? "Web Admin · read only" : "Owner";
       $("#admin-role-badge").hidden = false;
-      document.querySelectorAll(".nav-item").forEach(button => { button.hidden = webAdmin && button.dataset.view !== "payments"; });
+      document.querySelectorAll(".nav-item").forEach(button => { button.hidden = webAdmin && button.dataset.view !== "overview"; });
       $("#login-panel").hidden = true;
       $("#admin-app").hidden = false;
-      setView(webAdmin ? "payments" : "overview");
+      setView("overview");
     } catch {
       const query = new URLSearchParams(window.location.search);
       const status = query.get("login") || "";

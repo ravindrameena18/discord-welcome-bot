@@ -625,7 +625,9 @@ async function finishMobileDiscord() {
         } else {
             message(dialog.open ? "dialog-error" : "feedback", status === "membership"
                 ? "Join the Gyro Discord server with that account first."
-                : "Discord sign-in could not be completed. Try again.");
+                : status === "blocked"
+                    ? "This Gyro account is blocked. Contact the server owner for help."
+                    : "Discord sign-in could not be completed. Try again.");
         }
     } catch {
         mobileDiscordTimer = setTimeout(finishMobileDiscord, 8000);
@@ -1220,6 +1222,7 @@ if (discordResult) {
     const resultMessages = {
         success: "Signed in with Discord.",
         membership: "Join the Gyro Discord server with that account first, then try again.",
+        blocked: "This Gyro account is blocked. Contact the server owner for help.",
         expired: "Your Discord sign-in expired. Please try again.",
         cancelled: "Discord sign-in cancelled.",
         failed: "Discord sign-in could not be completed. Please try again."

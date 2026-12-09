@@ -3,6 +3,7 @@ const { limitRequests, startSession } = require("./auth");
 const MobileLogin = require("../models/GyroDiscordLogin");
 const { createAdminSession, resolveAdminRole, writeAdminAudit } = require("./adminAuth");
 const AdminSession = require("../models/GyroAdminSession");
+const GyroPlayerBlock = require("../models/GyroPlayerBlock");
 const { clientIp } = require("../services/clientIp");
 
 const base = "https://discord.com/api/v10";
@@ -107,6 +108,7 @@ function mountDiscordAuth(api, guildId, client) {
             ? await MobileLogin.findOne({ state, expiresAt: { $gt: new Date() } }).select("_id").lean()
             : null;
         const complete = async (result, userId, discordName) => {
+            if (result === "success" && await GyroPlayerBlock.exists({ guildId, userId })) result = "blocked";
             if (result === "success") {
                 try {
                     await require("../services/referrals").markReferralOnboarding(guildId, userId);

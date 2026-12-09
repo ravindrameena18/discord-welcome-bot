@@ -2,6 +2,7 @@ const { createHash, createHmac, randomBytes, randomInt, scrypt, timingSafeEqual 
 const { promisify } = require("node:util");
 const { Account, Session } = require("../models/GyroAccount");
 const GyroPushSubscription = require("../models/GyroPushSubscription");
+const GyroPlayerBlock = require("../models/GyroPlayerBlock");
 const EmailVerification = require("../models/GyroEmailVerification");
 const { buildGyroHandle, HANDLE_VERSION } = require("../services/gyroHandle");
 const { withWalletTransaction } = require("../services/wallet");
@@ -79,6 +80,14 @@ function mountAuth(api, guildId) {
         const id = sessionId(req);
         if (id) {
             const session = await Session.findOne({ _id: id, expiresAt: { $gt: new Date() } }).lean();
+            if (session && await GyroPlayerBlock.exists({ guildId, userId: session.userId })) {
+                await Promise.all([
+                    Session.deleteOne({ _id: id }),
+                    GyroPushSubscription.deleteMany({ userId: session.userId })
+                ]);
+                res.clearCookie(cookieName, { ...expires, secure: secureCookies(req) });
+                return res.status(403).json({ code: "ACCOUNT_BLOCKED", error: "This Gyro account is blocked. Contact the server owner for help." });
+            }
             if (session) req.gyroSession = session;
             if (session && (!session.lastSeenAt || Date.now() - new Date(session.lastSeenAt).getTime() > 5 * 60 * 1000)) {
                 await Session.updateOne({ _id: id, expiresAt: { $gt: new Date() } }, { $set: { lastSeenAt: new Date() } });
@@ -310,6 +319,9 @@ function mountAuth(api, guildId) {
 
         const authMethod = "mobile";
         const authIdentifier = phone;
+        if (await GyroPlayerBlock.exists({ guildId, userId: account._id })) {
+            return res.status(403).json({ code: "ACCOUNT_BLOCKED", error: "This Gyro account is blocked. Contact the server owner for help." });
+        }
         await startSession(req, res, account._id, undefined, authMethod, authIdentifier);
         res.json({ username: account.handle || account.username, displayName: account.displayName, provider: authMethod });
     }

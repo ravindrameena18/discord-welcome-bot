@@ -35,6 +35,7 @@ html{scrollbar-color:#43536b #0b111a;scrollbar-width:thin}
 }
 [hidden]{display:none!important}
 .role-badge{padding:5px 9px;border:1px solid #3b4d66;border-radius:999px;background:#162231;color:#b9c9de;font-size:11px;font-weight:750;white-space:nowrap}
+.player-block-controls{margin-top:14px}
 .button:disabled{opacity:.42;cursor:not-allowed;filter:none}
 .button:disabled:hover{filter:none}
 .owner-only-note{color:var(--muted);font-size:10px;font-weight:700;white-space:nowrap}
