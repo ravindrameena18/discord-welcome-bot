@@ -326,7 +326,7 @@ h1 { font-size: clamp(2.7rem, 7vw, 6.2rem); line-height: .99; letter-spacing: -.
 .panel h3 { margin-top: 1.15rem; }
 .record { border-top: 1px solid var(--line); padding-top: .65rem; margin-top: .65rem; }
 .announcement-text { white-space: pre-wrap; }
-.feedback, .install-help, .room { background: #28273a; border-left: 3px solid #d9bcff; border-radius: .35rem; padding: .65rem .8rem; color: var(--text); }
+.feedback, .room { background: #28273a; border-left: 3px solid #d9bcff; border-radius: .35rem; padding: .65rem .8rem; color: var(--text); }
 .room { margin-top: .75rem; }
 .room p:last-child { margin-bottom: 0; }
 dialog { width: min(30rem, calc(100% - 2rem)); max-height: calc(100dvh - 2rem); background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: .9rem; padding: 1.15rem; }

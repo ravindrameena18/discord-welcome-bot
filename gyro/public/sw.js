@@ -1,9 +1,9 @@
 const shell = [
-    "/gyro/", "/gyro/app.html", "/gyro/app.js", "/gyro/install.js", "/gyro/manifest.webmanifest",
+    "/gyro/", "/gyro/app.html", "/gyro/app.js",
     "/gyro/gyro.css", "/gyro/audio/entry_approved.wav", "/gyro/audio/entry_cancelled.wav",
     "/gyro/icon-192.png?v=silver-gr-clear", "/gyro/icon-512.png?v=silver-gr-clear", "/gyro/icon-maskable-512.png?v=silver-gr-clear"
 ];
-const cacheName = "gyro-shell-v11";
+const cacheName = "gyro-shell-v12";
 
 function safeNotification(data) {
     const allowed = new Set(["deposit_approved", "withdrawal_paid", "deposit_rejected", "withdrawal_rejected", "tournament_created", "tournament_entry_approved", "tournament_entry_rejected"]);
