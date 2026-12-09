@@ -31,7 +31,6 @@ public final class LauncherActivity extends Activity {
     private static final long MAX_RETRY_MS = 15000;
     private static volatile LauncherActivity foreground;
     private WebView web;
-    private GyroUpdater gyroUpdater;
     private boolean notificationPermissionPending;
     private String pendingPushRequest;
     private Uri retryPage;
@@ -53,8 +52,6 @@ public final class LauncherActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        gyroUpdater = new GyroUpdater(this);
-        gyroUpdater.register();
         notificationPermissionPending = savedInstanceState != null &&
             savedInstanceState.getBoolean("notificationPermissionPending");
         Uri app = Uri.parse(getString(R.string.gyro_url));
@@ -138,7 +135,6 @@ public final class LauncherActivity extends Activity {
                 Uri page = Uri.parse(url);
                 if (retryPage == null && isPlayerPage(page)) {
                     retryDelayMillis = FIRST_RETRY_MS;
-                    if (gyroUpdater != null) gyroUpdater.checkForUpdate();
                 }
             }
 
@@ -225,10 +221,6 @@ public final class LauncherActivity extends Activity {
         foreground = this;
         roomHandler.post(roomPoll);
         schedulePlayerRetry();
-        if (gyroUpdater != null) {
-            gyroUpdater.resumePendingUpdate();
-            gyroUpdater.checkForUpdate();
-        }
     }
 
     @Override protected void onPause() {
@@ -361,9 +353,6 @@ public final class LauncherActivity extends Activity {
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
-        if (request == GyroUpdater.REQUEST_INSTALL_SOURCE && gyroUpdater != null) {
-            gyroUpdater.onInstallSourceResult();
-        }
         if (request == 11 && fileCallback != null) {
             fileCallback.onReceiveValue(android.webkit.WebChromeClient.FileChooserParams.parseResult(result, data));
             fileCallback = null;

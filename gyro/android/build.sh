@@ -22,12 +22,9 @@ test -s "$apk"
 cp "$apk" "${1:-Gyro-Android.apk}"
 "$tools/apksigner" verify "${1:-Gyro-Android.apk}"
 permissions="$("$tools/aapt" dump permissions "${1:-Gyro-Android.apk}")"
-if [[ "$permissions" != *"android.permission.REQUEST_INSTALL_PACKAGES"* ]]; then
-    echo "The signed APK must request Android's per-source install permission for the GitHub updater."
-    exit 1
-fi
-for permission in android.permission.INSTALL_PACKAGES android.permission.DELETE_PACKAGES \
-    android.permission.REQUEST_DELETE_PACKAGES android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION; do
+for permission in android.permission.REQUEST_INSTALL_PACKAGES android.permission.INSTALL_PACKAGES \
+    android.permission.DELETE_PACKAGES android.permission.REQUEST_DELETE_PACKAGES \
+    android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION; do
     if grep -Fq "$permission" <<< "$permissions"; then
         echo "The signed APK requests an unexpected package-management permission: $permission"
         exit 1
