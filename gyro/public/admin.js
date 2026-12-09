@@ -2,6 +2,8 @@
   "use strict";
   const $ = selector => document.querySelector(selector);
   const state = { view: "overview", period: "today", kind: "all", paymentPeriod: "last90", paymentPage: 1, query: "", action: null, adminRole: null };
+  const notificationInbox = { items: [], unreadCount: 0, filter: "all", page: 1, hasMore: false, open: false, loading: false };
+  let lastNotificationRefreshAt = 0;
   const viewTitles = { overview: "Overview", players: "Players", payments: "Payments", security: "Security & blocks", audit: "Audit log" };
   const views = { overview: renderOverview, players: renderPlayers, payments: renderPayments, security: renderSecurity, audit: renderAudit };
 
@@ -65,6 +67,69 @@
     if (response.status === 403 && data.code === "ADMIN_ACCESS_REQUIRED") showLogin("not-authorized");
     if (!response.ok) throw new Error(data.error || "The request could not be completed.");
     return data;
+  }
+  const notificationTime = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", hour12: true });
+  function updateNotificationBadge() {
+    const count = notificationInbox.unreadCount;
+    const badge = $("#admin-notification-count");
+    badge.textContent = count > 99 ? "99+" : String(count);
+    badge.hidden = count < 1;
+    $("#admin-notification-bell").setAttribute("aria-label", count ? `Notifications, ${count} unread` : "Notifications");
+    $("#admin-notification-summary").textContent = count ? `${count} unread update${count === 1 ? "" : "s"}` : "You’re all caught up";
+    $("#admin-notification-mark-all").disabled = count === 0;
+  }
+  function renderNotifications() {
+    const list = $("#admin-notification-list");
+    const visible = notificationInbox.filter === "unread" ? notificationInbox.items.filter(item => !item.isRead) : notificationInbox.items;
+    if (!visible.length) {
+      list.replaceChildren(Object.assign(document.createElement("p"), { className: "notification-empty", textContent: notificationInbox.filter === "unread" ? "No unread notifications." : "No notifications yet." }));
+    } else {
+      list.replaceChildren(...visible.map(item => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "notification-item" + (item.isRead ? "" : " is-unread");
+        button.dataset.adminNotificationId = item.id;
+        button.dataset.adminNotificationTarget = ["payments", "overview"].includes(item.target) ? item.target : "overview";
+        button.setAttribute("role", "listitem");
+        const icon = item.type.includes("payment") ? "₹" : item.type.includes("entry") ? "✓" : "★";
+        const iconClass = item.type.includes("reviewed") ? "notification-mark--success" : item.type.includes("entry") ? "notification-mark--event" : "";
+        const mark = Object.assign(document.createElement("span"), { className: `notification-mark ${iconClass}`, textContent: icon });
+        mark.setAttribute("aria-hidden", "true");
+        const copy = Object.assign(document.createElement("span"), { className: "notification-copy" });
+        copy.append(Object.assign(document.createElement("strong"), { textContent: item.title }), Object.assign(document.createElement("span"), { textContent: item.body }));
+        const time = Object.assign(document.createElement("time"), { textContent: notificationTime.format(new Date(item.createdAt)) });
+        time.dateTime = item.createdAt;
+        copy.append(time);
+        const dot = Object.assign(document.createElement("span"), { className: "notification-unread-dot" });
+        dot.setAttribute("aria-hidden", "true");
+        dot.hidden = item.isRead;
+        button.append(mark, copy, dot);
+        return button;
+      }));
+    }
+    $("#admin-notification-more").hidden = !notificationInbox.hasMore;
+    document.querySelectorAll("[data-admin-notification-filter]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.adminNotificationFilter === notificationInbox.filter)));
+  }
+  async function refreshNotifications({ page = 1, append = false, countOnly = false } = {}) {
+    if (!state.adminRole || notificationInbox.loading) return;
+    notificationInbox.loading = true;
+    try {
+      const unread = !countOnly && notificationInbox.filter === "unread" ? "&unread=1" : "";
+      const result = await api(`/notifications?limit=30&page=${countOnly ? 1 : page}${unread}`);
+      notificationInbox.unreadCount = result.unreadCount;
+      if (!countOnly) {
+        notificationInbox.items = append ? notificationInbox.items.concat(result.items) : result.items;
+        notificationInbox.page = page;
+        notificationInbox.hasMore = result.hasMore;
+        renderNotifications();
+      }
+      lastNotificationRefreshAt = Date.now();
+      updateNotificationBadge();
+    } catch (error) {
+      if (!countOnly) $("#admin-notification-list").replaceChildren(Object.assign(document.createElement("p"), { className: "notification-empty", textContent: error.message || "Notifications could not be loaded." }));
+    } finally {
+      notificationInbox.loading = false;
+    }
   }
   async function safeLoad(work) {
     try { await work(); }
@@ -350,7 +415,66 @@
       event.preventDefault();
       $("#player-search-button").click();
     }
+    if (event.key === "Escape" && notificationInbox.open) {
+      notificationInbox.open = false;
+      $("#admin-notification-panel").hidden = true;
+      $("#admin-notification-bell").setAttribute("aria-expanded", "false");
+    }
   });
+  $("#admin-notification-bell").addEventListener("click", () => {
+    notificationInbox.open = !notificationInbox.open;
+    $("#admin-notification-panel").hidden = !notificationInbox.open;
+    $("#admin-notification-bell").setAttribute("aria-expanded", String(notificationInbox.open));
+    if (notificationInbox.open) void refreshNotifications();
+  });
+  $("#admin-notification-close").addEventListener("click", () => {
+    notificationInbox.open = false;
+    $("#admin-notification-panel").hidden = true;
+    $("#admin-notification-bell").setAttribute("aria-expanded", "false");
+  });
+  document.querySelectorAll("[data-admin-notification-filter]").forEach(button => button.addEventListener("click", () => {
+    notificationInbox.filter = button.dataset.adminNotificationFilter;
+    notificationInbox.page = 1;
+    void refreshNotifications();
+  }));
+  $("#admin-notification-mark-all").addEventListener("click", () => safeLoad(async () => {
+    await api("/notifications/read-all", { method: "POST", body: {} });
+    notificationInbox.items = notificationInbox.items.map(item => ({ ...item, isRead: true }));
+    notificationInbox.unreadCount = 0;
+    renderNotifications();
+    updateNotificationBadge();
+  }));
+  $("#admin-notification-more").addEventListener("click", () => {
+    if (notificationInbox.hasMore) void refreshNotifications({ page: notificationInbox.page + 1, append: true });
+  });
+  $("#admin-notification-list").addEventListener("click", event => {
+    const button = event.target.closest("[data-admin-notification-id]");
+    if (!button) return;
+    void safeLoad(async () => {
+      const item = notificationInbox.items.find(entry => entry.id === button.dataset.adminNotificationId);
+      if (!item) return;
+      if (!item.isRead) await api(`/notifications/${encodeURIComponent(item.id)}/read`, { method: "POST", body: {} });
+      item.isRead = true;
+      notificationInbox.unreadCount = Math.max(0, notificationInbox.unreadCount - (button.classList.contains("is-unread") ? 1 : 0));
+      renderNotifications();
+      updateNotificationBadge();
+      notificationInbox.open = false;
+      $("#admin-notification-panel").hidden = true;
+      $("#admin-notification-bell").setAttribute("aria-expanded", "false");
+      setView(button.dataset.adminNotificationTarget);
+    });
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && state.adminRole) void refreshNotifications({ countOnly: !notificationInbox.open });
+  });
+  window.addEventListener("focus", () => {
+    if (state.adminRole) void refreshNotifications({ countOnly: !notificationInbox.open });
+  });
+  setInterval(() => {
+    if (!document.hidden && state.adminRole && Date.now() - lastNotificationRefreshAt >= 45000) {
+      void refreshNotifications({ countOnly: !notificationInbox.open });
+    }
+  }, 10000);
   $("#logout").addEventListener("click", () => safeLoad(async () => {
     await api("/logout", { method: "POST", body: {} });
     showLogin("");
@@ -369,6 +493,8 @@
       $("#login-panel").hidden = true;
       $("#admin-app").hidden = false;
       setView("overview");
+      updateNotificationBadge();
+      void refreshNotifications({ countOnly: true });
     } catch {
       const query = new URLSearchParams(window.location.search);
       const status = query.get("login") || "";

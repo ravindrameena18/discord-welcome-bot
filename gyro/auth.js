@@ -9,6 +9,7 @@ const { withWalletTransaction } = require("../services/wallet");
 const { resolveSignupReferrer, settleSignupReferral } = require("../services/referrals");
 const { isGyroEmailConfigured, sendGyroEmailVerificationCode } = require("../services/gyroEmail");
 const { validEmail, canReceiveMail } = require("../services/gyroEmailAddress");
+const { notifyUser } = require("../services/gyroPushNotifications");
 const { clientIp } = require("../services/clientIp");
 
 const hashPassword = promisify(scrypt);
@@ -300,6 +301,10 @@ function mountAuth(api, guildId) {
                     if (await Account.exists({ email })) return res.status(409).json({ error: "An account already uses this email address." });
                     if (attempt === 4) throw error;
                 }
+            }
+            if (referrerId && account) {
+                void notifyUser(account._id, "referral_reward_paid", { guildId, id: "welcome:" + guildId + ":" + account._id });
+                void notifyUser(referrerId, "referral_reward_paid", { guildId, id: "referral-bonus:" + guildId + ":" + account._id });
             }
             await EmailVerification.deleteOne({ _id: emailVerification._id }).catch(error => {
                 console.error("GYRO EMAIL OTP CLEANUP FAILED:", error.message || error);

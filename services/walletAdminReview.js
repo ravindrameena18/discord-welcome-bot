@@ -5,7 +5,7 @@ const {
     refundWithdrawalWallet
 } = require("./wallet");
 const { writeAdminAudit } = require("../gyro/adminAuth");
-const { notifyUser } = require("./gyroPushNotifications");
+const { notifyUser, notifyAdmins } = require("./gyroPushNotifications");
 
 function reviewStatus(kind, decision) {
     if (kind === "deposit" && decision === "approve") return "approved";
@@ -69,7 +69,8 @@ async function reviewWalletRequest({
         return WalletTransaction.findById(transactionId).session(session);
     });
     if (reviewed) {
-        void notifyUser(reviewed.userId, `${kind}_${nextStatus}`, { id: reviewed._id });
+        void notifyUser(reviewed.userId, `${kind}_${nextStatus}`, { id: reviewed._id, guildId });
+        void notifyAdmins(guildId, "payment_reviewed", { id: reviewed._id, kind, status: nextStatus });
     }
     return reviewed;
 }

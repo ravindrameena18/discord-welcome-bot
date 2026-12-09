@@ -7,8 +7,8 @@
     <title>Gyro | Player app</title>
     <link rel="icon" href="/gyro/icon-192.png?v=silver-gr-clear">
     <link rel="apple-touch-icon" href="/gyro/icon-192.png?v=silver-gr-clear">
-    <link rel="stylesheet" href="/gyro/gyro.css?v=20261209-push-alerts">
-    <script src="/gyro/app.js?v=20261209-profile-notifications-hidden" defer></script>
+    <link rel="stylesheet" href="/gyro/gyro.css?v=20261209-notification-center">
+    <script src="/gyro/app.js?v=20261209-notification-center" defer></script>
 </head>
 <body class="player-page is-booting">
     <div class="startup-skeleton" id="startup-skeleton" role="status" aria-label="Loading Gyro" aria-busy="true">
@@ -74,6 +74,10 @@
             </div>
         </details>
         <div class="actions">
+            <button type="button" class="notification-bell" id="notification-bell" aria-label="Notifications" aria-controls="notification-panel" aria-expanded="false" hidden>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
+                <span class="notification-count" id="notification-count" hidden>0</span>
+            </button>
             <div class="desktop-updates" id="desktop-updates" hidden>
                 <button type="button" class="button secondary desktop-update-action" id="desktop-update-action">
                     <span class="download-icon" aria-hidden="true"></span>
@@ -83,6 +87,21 @@
             <button type="button" class="button" id="account">Sign in</button>
         </div>
     </header>
+    <section class="notification-panel" id="notification-panel" aria-label="Notifications" aria-live="polite" hidden>
+        <header class="notification-panel-head">
+            <div><h2>Notifications</h2><span id="notification-summary" class="notification-summary">Your Gyro updates</span></div>
+            <button type="button" class="notification-close" id="notification-close" aria-label="Close notifications">×</button>
+        </header>
+        <div class="notification-toolbar">
+            <div class="notification-filters" role="group" aria-label="Filter notifications">
+                <button type="button" data-notification-filter="all" aria-pressed="true">All</button>
+                <button type="button" data-notification-filter="unread" aria-pressed="false">Unread</button>
+            </div>
+            <button type="button" class="notification-mark-all" id="notification-mark-all">Mark all read</button>
+        </div>
+        <div class="notification-list" id="notification-list" role="list"><p class="notification-empty">Sign in to view notifications.</p></div>
+        <button type="button" class="notification-more" id="notification-more" hidden>Load older notifications</button>
+    </section>
     <div class="wrap player-shell">
         <nav class="app-nav" aria-label="App sections">
             <a href="#tournaments" aria-current="page" aria-label="Tournaments"><span class="nav-wide">Tournaments</span><span class="nav-compact">Matches</span></a>

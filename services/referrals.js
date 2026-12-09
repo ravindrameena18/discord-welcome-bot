@@ -119,7 +119,7 @@ async function applySignupReferral(guildId, userId, input) {
             ], { session });
             await creditBonusWallet(session, guildId, userId, REFERRAL_REWARD);
             await creditBonusWallet(session, guildId, owner.userId, REFERRAL_REWARD);
-            return { reward: REFERRAL_REWARD };
+            return { reward: REFERRAL_REWARD, referrerId: owner.userId };
         });
     } catch (error) {
         if (error.code === 11000) return { error: "A referral reward was already recorded for this account." };

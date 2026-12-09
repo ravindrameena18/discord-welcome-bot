@@ -6,8 +6,8 @@
   <meta name="robots" content="noindex,nofollow">
   <title>Gyro Esports · Admin</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="admin.css">
-  <script src="admin.js" defer></script>
+    <link rel="stylesheet" href="admin.css?v=20261209-notification-center">
+    <script src="admin.js?v=20261209-notification-center" defer></script>
 </head>
 <body>
   <main id="login-panel" class="login-panel" hidden>
@@ -37,8 +37,14 @@
     <section class="workspace">
       <header class="topbar">
         <div><span class="muted">Gyro Esports</span><span class="slash">/</span><b id="crumb">Overview</b></div>
-        <div class="top-actions"><span id="admin-name" class="admin-name"></span><span id="admin-role-badge" class="role-badge" hidden></span><button id="logout" class="button subtle">Sign out</button></div>
+        <div class="top-actions"><span id="admin-name" class="admin-name"></span><span id="admin-role-badge" class="role-badge" hidden></span><button type="button" class="notification-bell" id="admin-notification-bell" aria-label="Notifications" aria-controls="admin-notification-panel" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span class="notification-count" id="admin-notification-count" hidden>0</span></button><button id="logout" class="button subtle">Sign out</button></div>
       </header>
+      <section class="notification-panel" id="admin-notification-panel" aria-label="Notifications" aria-live="polite" hidden>
+        <header class="notification-panel-head"><div><h2>Notifications</h2><span id="admin-notification-summary" class="notification-summary">Admin activity and review requests</span></div><button type="button" class="notification-close" id="admin-notification-close" aria-label="Close notifications">×</button></header>
+        <div class="notification-toolbar"><div class="notification-filters" role="group" aria-label="Filter notifications"><button type="button" data-admin-notification-filter="all" aria-pressed="true">All</button><button type="button" data-admin-notification-filter="unread" aria-pressed="false">Unread</button></div><button type="button" class="notification-mark-all" id="admin-notification-mark-all">Mark all read</button></div>
+        <div class="notification-list" id="admin-notification-list" role="list"><p class="notification-empty">Loading notifications…</p></div>
+        <button type="button" class="notification-more" id="admin-notification-more" hidden>Load older notifications</button>
+      </section>
       <div id="global-message" class="global-message" role="status" hidden></div>
       <main id="view-root" class="view-root" tabindex="-1"></main>
     </section>

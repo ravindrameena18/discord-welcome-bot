@@ -1,5 +1,6 @@
 const { createHash, createECDH } = require("node:crypto");
 const GyroPushSubscription = require("../models/GyroPushSubscription");
+const GyroNotification = require("../models/GyroNotification");
 const { pushConfiguration } = require("../services/gyroPushNotifications");
 const { requireAccount, limitRequests } = require("./auth");
 
@@ -29,7 +30,55 @@ function validWebPushSubscription(subscription) {
     }
 }
 
-function mountGyroPushApi(api) {
+function mountGyroPushApi(api, guildId) {
+    const playerFeedQuery = userId => ({
+        audience: "player",
+        $or: [{ recipientId: userId }, { recipientId: "*" }]
+    });
+
+    api.get("/notifications", requireAccount, limitRequests(90, 60 * 1000), async (req, res) => {
+        const userId = req.gyroUser._id;
+        const rawLimit = Number(req.query.limit);
+        const limit = Number.isSafeInteger(rawLimit) ? Math.max(1, Math.min(rawLimit, 50)) : 30;
+        const rawPage = Number(req.query.page);
+        const page = Number.isSafeInteger(rawPage) ? Math.max(1, Math.min(rawPage, 200)) : 1;
+        const unreadOnly = req.query.unread === "1";
+        const base = { guildId, ...playerFeedQuery(userId) };
+        const unreadCount = await GyroNotification.countDocuments({ ...base, readBy: { $ne: userId } });
+        const query = unreadOnly ? { ...base, readBy: { $ne: userId } } : base;
+        const rows = await GyroNotification.find(query)
+            .select("type title body target createdAt readBy")
+            .sort({ createdAt: -1, _id: -1 })
+            .skip((page - 1) * limit)
+            .limit(limit + 1)
+            .lean();
+        const hasMore = rows.length > limit;
+        const items = rows.slice(0, limit).map(({ _id, type, title, body, target, createdAt, readBy }) => ({
+            id: String(_id), type, title, body, target, createdAt, isRead: readBy.includes(userId)
+        }));
+        res.json({ items, unreadCount, page, hasMore });
+    });
+
+    api.post("/notifications/read-all", requireAccount, limitRequests(20, 60 * 1000), async (req, res) => {
+        const userId = req.gyroUser._id;
+        const result = await GyroNotification.updateMany(
+            { guildId, ...playerFeedQuery(userId), readBy: { $ne: userId } },
+            { $addToSet: { readBy: userId } }
+        );
+        res.json({ updated: result.modifiedCount });
+    });
+
+    api.post("/notifications/:id/read", requireAccount, limitRequests(60, 60 * 1000), async (req, res) => {
+        const userId = req.gyroUser._id;
+        if (!/^[a-f0-9]{24}$/i.test(req.params.id)) return res.sendStatus(404);
+        const result = await GyroNotification.updateOne(
+            { _id: req.params.id, guildId, ...playerFeedQuery(userId) },
+            { $addToSet: { readBy: userId } }
+        );
+        if (!result.matchedCount) return res.sendStatus(404);
+        res.sendStatus(204);
+    });
+
     api.get("/push/config", (req, res) => {
         res.json(pushConfiguration());
     });

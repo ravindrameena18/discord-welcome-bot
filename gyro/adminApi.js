@@ -8,6 +8,7 @@ const Tournament = require("../models/Tournament");
 const IpBlock = require("../models/GyroIpBlock");
 const PlayerBlock = require("../models/GyroPlayerBlock");
 const GyroPushSubscription = require("../models/GyroPushSubscription");
+const GyroNotification = require("../models/GyroNotification");
 const { clientIp } = require("../services/clientIp");
 const { requireAdmin, requireOwner, revokeAdminSession, writeAdminAudit } = require("./adminAuth");
 const { reviewStatus, reviewWalletRequest } = require("../services/walletAdminReview");
@@ -81,6 +82,46 @@ function mountAdminApi(api, guildId, client) {
 
     router.get("/session", authenticated, readLimit, (req, res) => {
         res.json({ authenticated: true, admin: { id: req.gyroAdmin.id, name: req.gyroAdmin.name, role: req.gyroAdmin.role } });
+    });
+
+    router.get("/notifications", authenticated, readLimit, async (req, res) => {
+        const rawLimit = Number(req.query.limit);
+        const limit = Number.isSafeInteger(rawLimit) ? Math.max(1, Math.min(rawLimit, 50)) : 30;
+        const rawPage = Number(req.query.page);
+        const page = Number.isSafeInteger(rawPage) ? Math.max(1, Math.min(rawPage, 200)) : 1;
+        const unreadOnly = req.query.unread === "1";
+        const base = { guildId, audience: "admin", recipientId: guildId };
+        const unreadCount = await GyroNotification.countDocuments({ ...base, readBy: { $ne: req.gyroAdmin.id } });
+        const query = unreadOnly ? { ...base, readBy: { $ne: req.gyroAdmin.id } } : base;
+        const rows = await GyroNotification.find(query)
+            .select("type title body target createdAt readBy")
+            .sort({ createdAt: -1, _id: -1 })
+            .skip((page - 1) * limit)
+            .limit(limit + 1)
+            .lean();
+        const hasMore = rows.length > limit;
+        const items = rows.slice(0, limit).map(({ _id, type, title, body, target, createdAt, readBy }) => ({
+            id: String(_id), type, title, body, target, createdAt, isRead: readBy.includes(req.gyroAdmin.id)
+        }));
+        res.json({ items, unreadCount, page, hasMore });
+    });
+
+    router.post("/notifications/read-all", authenticated, writeLimit, async (req, res) => {
+        const result = await GyroNotification.updateMany(
+            { guildId, audience: "admin", recipientId: guildId, readBy: { $ne: req.gyroAdmin.id } },
+            { $addToSet: { readBy: req.gyroAdmin.id } }
+        );
+        res.json({ updated: result.modifiedCount });
+    });
+
+    router.post("/notifications/:id/read", authenticated, writeLimit, async (req, res) => {
+        if (!/^[a-f0-9]{24}$/i.test(req.params.id)) return res.sendStatus(404);
+        const result = await GyroNotification.updateOne(
+            { _id: req.params.id, guildId, audience: "admin", recipientId: guildId },
+            { $addToSet: { readBy: req.gyroAdmin.id } }
+        );
+        if (!result.matchedCount) return res.sendStatus(404);
+        res.sendStatus(204);
     });
 
     router.post("/logout", authenticated, writeLimit, async (req, res) => {

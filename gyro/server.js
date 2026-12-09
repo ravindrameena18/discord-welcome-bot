@@ -14,6 +14,7 @@ const { mountAuth, requireAccount, limitRequests } = require("./auth");
 const { mountDiscordAuth } = require("./discordAuth");
 const { mountAdminApi, mountIpBlockEnforcement } = require("./adminApi");
 const { mountGyroPushApi } = require("./pushApi");
+const { notifyUser } = require("../services/gyroPushNotifications");
 const { normalizePaymentReference, isDuplicatePaymentReference } = require("../services/paymentReference");
 const { proofExtension } = require("../services/paymentProof");
 const { getReferralProfile, consumeReferralPrompt, canApplySignupReferral, applySignupReferral, REFERRAL_REWARD } = require("../services/referrals");
@@ -103,7 +104,7 @@ function mountGyro(app, client) {
     mountAdminApi(api, guildId, client);
     mountIpBlockEnforcement(api, guildId);
     mountAuth(api, guildId);
-    mountGyroPushApi(api);
+    mountGyroPushApi(api, guildId);
 
     api.get("/dashboard", async (req, res) => {
         const user = req.gyroUser;
@@ -189,6 +190,8 @@ function mountGyro(app, client) {
         }
         const result = await applySignupReferral(guildId, req.gyroUser._id, req.body?.code);
         if (result.error) return res.status(400).json({ error: result.error });
+        void notifyUser(req.gyroUser._id, "referral_reward_paid", { guildId, id: "welcome:" + guildId + ":" + req.gyroUser._id });
+        void notifyUser(result.referrerId, "referral_reward_paid", { guildId, id: "referral-bonus:" + guildId + ":" + req.gyroUser._id });
         res.json({ message: `Referral code applied. You and your inviter each received ₹${REFERRAL_REWARD} locked for tournament entry.` });
     });
 

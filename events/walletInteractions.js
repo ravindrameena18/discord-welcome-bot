@@ -20,6 +20,7 @@ const { withWalletTransaction, ensureWallet, debitWallet, creditWallet, creditLo
 const { reviewWalletRequest } = require("../services/walletAdminReview");
 const { normalizePaymentReference, isDuplicatePaymentReference } = require("../services/paymentReference");
 const { isSupportedProof } = require("../services/paymentProof");
+const { notifyAdmins } = require("../services/gyroPushNotifications");
 
 const MIN_DEPOSIT = 10;
 const MIN_WITHDRAWAL = 40;
@@ -427,6 +428,7 @@ async function submitWalletDeposit(client, guildId, userId, { transactionId, amo
         return false;
     }
 
+    void notifyAdmins(guildId, "payment_request", { id: transactionId, kind: "deposit" });
     return true;
 }
 
@@ -498,7 +500,8 @@ async function submitWalletWithdrawal(client, guildId, userId, { amount, account
         return { ok: false, status: 503, message: "Your withdrawal request could not be sent to staff. The held amount has been returned to your wallet." };
     }
 
-    return { ok: true, message: "Withdrawal request sent. " + amountText(amount) + " is held until staff sends the payout or rejects the request." };
+    void notifyAdmins(guildId, "payment_request", { id: transactionId, kind: "withdrawal" });
+    return { ok: true, transactionId, message: "Withdrawal request sent. " + amountText(amount) + " is held until staff sends the payout or rejects the request." };
 }
 
 async function handleWalletReview(interaction, parts) {

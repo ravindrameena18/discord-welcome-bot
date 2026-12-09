@@ -1,5 +1,6 @@
 const { randomUUID } = require("node:crypto");
 const GyroPushSubscription = require("../models/GyroPushSubscription");
+const GyroNotification = require("../models/GyroNotification");
 const { Session } = require("../models/GyroAccount");
 
 let firebaseMessaging;
@@ -80,6 +81,12 @@ function notificationEvent(type, details = {}) {
             target: "wallet",
             sound: "payment"
         },
+        referral_reward_paid: {
+            title: "Referral bonus received",
+            body: "₹5 in tournament bonus funds was added to your Gyro wallet.",
+            target: "wallet",
+            sound: "payment"
+        },
         tournament_created: {
             title: "New Gyro tournament",
             body: "A new tournament is open to join.",
@@ -126,6 +133,61 @@ function eventData(event) {
         target: event.target,
         sound: event.sound
     };
+}
+
+async function persistNotification({ guildId, audience, recipientId, event }) {
+    if (!guildId || !recipientId || !event?.id) return;
+    try {
+        await GyroNotification.updateOne(
+            { guildId, audience, recipientId, eventKey: String(event.id).slice(0, 160) },
+            { $setOnInsert: {
+                guildId,
+                audience,
+                recipientId,
+                eventKey: String(event.id).slice(0, 160),
+                type: event.type,
+                title: String(event.title || "Gyro Esports").slice(0, 100),
+                body: String(event.body || "Open Gyro to see the update.").slice(0, 240),
+                target: event.target
+            } },
+            { upsert: true, setDefaultsOnInsert: true }
+        );
+    } catch (error) {
+        console.warn("Gyro notification history could not be saved.", safeCode(error));
+    }
+}
+
+function adminNotificationEvent(type, details = {}) {
+    const id = typeof details.id === "string" || typeof details.id === "number" ? String(details.id) : randomUUID();
+    if (type === "payment_request") {
+        const kind = details.kind === "withdrawal" ? "withdrawal" : "deposit";
+        return { id: `${type}:${id}`, type, title: `New ${kind} request`, body: `A player submitted a ${kind} request for review.`, target: "payments" };
+    }
+    if (type === "tournament_entry_request") {
+        return { id: `${type}:${id}`, type, title: "Tournament entry request", body: "A player requested to join a tournament.", target: "overview" };
+    }
+    if (type === "payment_reviewed") {
+        const kind = details.kind === "withdrawal" ? "withdrawal" : "deposit";
+        const status = details.status === "approved" ? "approved" : details.status === "paid" ? "marked paid" : "rejected";
+        return { id: `${type}:${id}`, type, title: "Payment request reviewed", body: `A ${kind} request was ${status}.`, target: "payments" };
+    }
+    if (type === "entry_reviewed") {
+        const status = details.status === "approved" ? "approved" : "rejected";
+        return { id: `${type}:${id}`, type, title: "Tournament entry reviewed", body: `A player entry request was ${status}.`, target: "overview" };
+    }
+    if (type === "tournament_created") {
+        const name = typeof details.name === "string"
+            ? details.name.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 72)
+            : "";
+        return { id: `${type}:${id}`, type, title: "Tournament created", body: name ? `${name} is now open to players.` : "A new tournament is open to players.", target: "overview" };
+    }
+    return null;
+}
+
+async function notifyAdmins(guildId, type, details = {}) {
+    const event = adminNotificationEvent(type, details);
+    if (!guildId || !event) return;
+    await persistNotification({ guildId, audience: "admin", recipientId: guildId, event });
 }
 
 async function deliverWebPush(subscription, event) {
@@ -190,6 +252,7 @@ async function notifyUser(userId, type, details) {
     const event = notificationEvent(type, details);
     if (!userId || !event) return;
     try {
+        await persistNotification({ guildId: details?.guildId, audience: "player", recipientId: userId, event });
         const subscriptions = await GyroPushSubscription.find({ userId, expiresAt: { $gt: new Date() } })
             .select("+token +endpoint +p256dh +auth").lean();
         await dispatch(subscriptions, event);
@@ -202,6 +265,7 @@ async function notifyAllPlayers(type, details) {
     const event = notificationEvent(type, details);
     if (!event) return;
     try {
+        await persistNotification({ guildId: details?.guildId, audience: "player", recipientId: "*", event });
         const cursor = GyroPushSubscription.find({ expiresAt: { $gt: new Date() } })
             .select("+token +endpoint +p256dh +auth").lean().cursor();
         let batch = [];
@@ -218,4 +282,4 @@ async function notifyAllPlayers(type, details) {
     }
 }
 
-module.exports = { notifyUser, notifyAllPlayers, pushConfiguration };
+module.exports = { notifyUser, notifyAllPlayers, notifyAdmins, pushConfiguration };

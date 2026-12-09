@@ -13,7 +13,7 @@ const {
 const { randomUUID } = require("node:crypto");
 const config = require("../config/config.json");
 const Tournament = require("../models/Tournament");
-const { notifyAllPlayers, notifyUser } = require("../services/gyroPushNotifications");
+const { notifyAllPlayers, notifyUser, notifyAdmins } = require("../services/gyroPushNotifications");
 const Wallet = require("../models/Wallet");
 const WalletTransaction = require("../models/WalletTransaction");
 const { Account } = require("../models/GyroAccount");
@@ -224,7 +224,8 @@ async function createTournamentAnnouncement(interaction, details, entryType, ent
         });
         tournament.messageId = announcement.id;
         await tournament.save();
-        void notifyAllPlayers("tournament_created", { id: tournament._id, name: tournament.name });
+        void notifyAllPlayers("tournament_created", { id: tournament._id, name: tournament.name, guildId: interaction.guildId });
+        void notifyAdmins(interaction.guildId, "tournament_created", { id: tournament._id, name: tournament.name });
         return { tournamentId: tournament._id };
     } catch (error) {
         if (announcement) await announcement.delete().catch(() => null);
@@ -468,6 +469,7 @@ async function submitTournamentJoin(client, tournament, userId, gameName, gameUi
         client,
         await Tournament.findOne({ _id: tournamentId, guildId })
     );
+    void notifyAdmins(guildId, "tournament_entry_request", { id: `${tournamentId}:${userId}` });
     return success(tournament.entryType === "paid"
         ? "Your request for " + codeField(gameName) + " (UID " + codeField(gameUid) + ") was sent to staff. " + amountText(tournament.entryFee) + " is held from your wallet and will be refunded if your request is rejected."
         : "Your entry request for " + codeField(gameName) + " (UID " + codeField(gameUid) + ") was sent to staff for approval.");
@@ -572,7 +574,13 @@ async function handleTournamentReview(interaction, tournamentId, userId, decisio
     void notifyUser(userId, eventType, {
         id: `${tournamentId}:${reviewedAt}`,
         name: tournament.name,
-        slot: participant.slotNumber
+        slot: participant.slotNumber,
+        guildId: interaction.guildId
+    });
+    void notifyAdmins(interaction.guildId, "entry_reviewed", {
+        id: `${tournamentId}:${userId}:${reviewedAt}`,
+        status,
+        name: tournament.name
     });
     let dmDelivered = true;
     if (!userId.startsWith("gyro_")) try {

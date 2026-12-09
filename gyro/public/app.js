@@ -187,6 +187,7 @@ const pushMessages = {
     deposit_rejected: ["Deposit declined", "Open Gyro to see the reason your deposit was declined."],
     withdrawal_paid: ["Withdrawal sent", "Your withdrawal was marked as paid."],
     withdrawal_rejected: ["Withdrawal declined", "Open Gyro to see the reason your withdrawal was declined."],
+    referral_reward_paid: ["Referral bonus received", "₹5 in tournament bonus funds was added to your Gyro wallet."],
     tournament_created: ["New Gyro tournament", "A new tournament is open to join."],
     tournament_entry_approved: ["Entry approved", "Your tournament entry was approved."],
     tournament_entry_rejected: ["Entry declined", "Your tournament entry was not approved."]
@@ -197,6 +198,8 @@ let nativePushRequestId = 0;
 let pushToastTimer;
 let pushSyncIdentity = null;
 let pushRegistration;
+const notificationInbox = { items: [], unreadCount: 0, filter: "all", page: 1, hasMore: false, open: false, identity: null };
+let lastNotificationCountAt = 0;
 
 function showGyroPush(notification) {
     if (!notification || !Object.hasOwn(pushMessages, notification.type)) return false;
@@ -217,8 +220,144 @@ function showGyroPush(notification) {
         : notification.type === "tournament_entry_rejected" ? "entryCancelled"
             : tournament ? "notification" : "payment";
     playDashboardSound(sound);
+    void refreshPlayerNotifications({ countOnly: true });
     return true;
 }
+
+const notificationTime = new Intl.DateTimeFormat("en-IN", {
+    timeZone: "Asia/Kolkata", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", hour12: true
+});
+
+function updatePlayerNotificationBadge() {
+    const button = select("notification-bell");
+    const badge = select("notification-count");
+    const count = notificationInbox.unreadCount;
+    badge.textContent = count > 99 ? "99+" : String(count);
+    badge.hidden = count < 1;
+    button.setAttribute("aria-label", count ? `Notifications, ${count} unread` : "Notifications");
+    select("notification-summary").textContent = count ? `${count} unread update${count === 1 ? "" : "s"}` : "You’re all caught up";
+    select("notification-mark-all").disabled = count === 0;
+}
+
+function renderPlayerNotifications() {
+    const list = select("notification-list");
+    const visible = notificationInbox.filter === "unread"
+        ? notificationInbox.items.filter(item => !item.isRead)
+        : notificationInbox.items;
+    if (!visible.length) {
+        list.replaceChildren(element("p", notificationInbox.filter === "unread" ? "No unread notifications." : "No notifications yet.", "notification-empty"));
+    } else {
+        list.replaceChildren(...visible.map(item => {
+            const button = element("button", undefined, "notification-item" + (item.isRead ? "" : " is-unread"));
+            button.type = "button";
+            button.dataset.notificationId = item.id;
+            button.dataset.notificationTarget = ["wallet", "tournaments"].includes(item.target) ? item.target : "tournaments";
+            button.setAttribute("role", "listitem");
+            const icon = item.type.includes("deposit") || item.type.includes("referral_reward") ? "₹"
+                : item.type.includes("withdrawal") ? "↗"
+                    : item.type.includes("approved") ? "✓"
+                        : item.type.includes("rejected") ? "×" : "★";
+            const iconClass = item.type.includes("approved") || item.type.includes("paid") ? "notification-mark--success"
+                : item.type.includes("rejected") ? "notification-mark--warning"
+                    : item.type.includes("tournament") ? "notification-mark--event" : "";
+            const mark = element("span", icon, "notification-mark " + iconClass);
+            mark.setAttribute("aria-hidden", "true");
+            const copy = element("span", undefined, "notification-copy");
+            copy.append(element("strong", item.title), element("span", item.body));
+            const time = element("time", notificationTime.format(new Date(item.createdAt)));
+            time.dateTime = item.createdAt;
+            copy.append(time);
+            const dot = element("span", undefined, "notification-unread-dot");
+            dot.setAttribute("aria-hidden", "true");
+            if (item.isRead) dot.hidden = true;
+            button.append(mark, copy, dot);
+            return button;
+        }));
+    }
+    select("notification-more").hidden = !notificationInbox.hasMore;
+    document.querySelectorAll("[data-notification-filter]").forEach(button => {
+        button.setAttribute("aria-pressed", String(button.dataset.notificationFilter === notificationInbox.filter));
+    });
+}
+
+async function refreshPlayerNotifications({ page = 1, append = false, countOnly = false } = {}) {
+    if (!dashboard?.username || notificationInbox.loading) return;
+    notificationInbox.loading = true;
+    try {
+        const unread = !countOnly && notificationInbox.filter === "unread" ? "&unread=1" : "";
+        const result = await api(`/notifications?limit=30&page=${countOnly ? 1 : page}${unread}`);
+        lastNotificationCountAt = Date.now();
+        notificationInbox.unreadCount = result.unreadCount;
+        if (!countOnly) {
+            notificationInbox.items = append ? notificationInbox.items.concat(result.items) : result.items;
+            notificationInbox.page = page;
+            notificationInbox.hasMore = result.hasMore;
+            renderPlayerNotifications();
+        }
+        updatePlayerNotificationBadge();
+    } catch (error) {
+        if (!countOnly) select("notification-list").replaceChildren(element("p", error.message || "Notifications could not be loaded.", "notification-empty"));
+    } finally {
+        notificationInbox.loading = false;
+    }
+}
+
+select("notification-bell").addEventListener("click", () => {
+    notificationInbox.open = !notificationInbox.open;
+    select("notification-panel").hidden = !notificationInbox.open;
+    select("notification-bell").setAttribute("aria-expanded", String(notificationInbox.open));
+    if (notificationInbox.open) void refreshPlayerNotifications();
+});
+select("notification-close").addEventListener("click", () => {
+    notificationInbox.open = false;
+    select("notification-panel").hidden = true;
+    select("notification-bell").setAttribute("aria-expanded", "false");
+});
+document.querySelectorAll("[data-notification-filter]").forEach(button => button.addEventListener("click", () => {
+    notificationInbox.filter = button.dataset.notificationFilter;
+    notificationInbox.page = 1;
+    void refreshPlayerNotifications();
+}));
+select("notification-mark-all").addEventListener("click", async () => {
+    try {
+        await api("/notifications/read-all", { method: "POST", body: {} });
+        notificationInbox.items = notificationInbox.items.map(item => ({ ...item, isRead: true }));
+        notificationInbox.unreadCount = 0;
+        renderPlayerNotifications();
+        updatePlayerNotificationBadge();
+    } catch (error) {
+        message("feedback", error.message);
+    }
+});
+select("notification-more").addEventListener("click", () => {
+    if (notificationInbox.hasMore) void refreshPlayerNotifications({ page: notificationInbox.page + 1, append: true });
+});
+select("notification-list").addEventListener("click", async event => {
+    const button = event.target.closest("[data-notification-id]");
+    if (!button) return;
+    const item = notificationInbox.items.find(entry => entry.id === button.dataset.notificationId);
+    if (!item) return;
+    try {
+        if (!item.isRead) await api(`/notifications/${encodeURIComponent(item.id)}/read`, { method: "POST", body: {} });
+        item.isRead = true;
+        notificationInbox.unreadCount = Math.max(0, notificationInbox.unreadCount - (button.classList.contains("is-unread") ? 1 : 0));
+        renderPlayerNotifications();
+        updatePlayerNotificationBadge();
+        const target = button.dataset.notificationTarget;
+        notificationInbox.open = false;
+        select("notification-panel").hidden = true;
+        select("notification-bell").setAttribute("aria-expanded", "false");
+        location.hash = target === "wallet" ? "#wallet" : "#tournaments";
+    } catch (error) {
+        message("feedback", error.message);
+    }
+});
+document.addEventListener("keydown", event => {
+    if (event.key !== "Escape" || !notificationInbox.open) return;
+    notificationInbox.open = false;
+    select("notification-panel").hidden = true;
+    select("notification-bell").setAttribute("aria-expanded", "false");
+});
 
 function requestNativePushToken(promptPermission) {
     return new Promise((resolve, reject) => {
@@ -859,6 +998,21 @@ function matchCard(match) {
 function renderDashboard(next) {
     dashboard = next;
     dashboardSnapshot = JSON.stringify(next);
+    const nextNotificationIdentity = next.username ? `${next.provider || "account"}:${next.username}` : null;
+    if (notificationInbox.identity !== nextNotificationIdentity) {
+        notificationInbox.identity = nextNotificationIdentity;
+        notificationInbox.items = [];
+        notificationInbox.unreadCount = 0;
+        notificationInbox.page = 1;
+        notificationInbox.hasMore = false;
+        notificationInbox.open = false;
+        lastNotificationCountAt = 0;
+        select("notification-panel").hidden = true;
+        select("notification-bell").setAttribute("aria-expanded", "false");
+    }
+    select("notification-bell").hidden = !next.username;
+    updatePlayerNotificationBadge();
+    if (next.username && !lastNotificationCountAt) void refreshPlayerNotifications({ countOnly: true });
     if (!next.username) referralPromptHandled = false;
     clearTimeout(startupRetryTimer);
     startupRetryTimer = null;
@@ -1277,13 +1431,23 @@ if (navigator.userAgent.includes("GyroExternalOAuth")) finishMobileDiscord();
 window.addEventListener("hashchange", showSection);
 document.addEventListener("visibilitychange", () => {
     if (!document.hidden && navigator.userAgent.includes("GyroExternalOAuth")) finishMobileDiscord();
-    if (!document.hidden && !dialog.open) refreshDashboard({ reuse: true });
+    if (!document.hidden && !dialog.open) {
+        refreshDashboard({ reuse: true });
+        void refreshPlayerNotifications({ countOnly: !notificationInbox.open });
+    }
+});
+window.addEventListener("focus", () => {
+    if (!document.hidden && dashboard?.username) void refreshPlayerNotifications({ countOnly: !notificationInbox.open });
 });
 setInterval(() => {
     if (document.hidden || dialog.open) return;
     const now = Date.now();
     if (location.hash === "#rooms" || now - lastDashboardRefreshAt >= 30000) {
         refreshDashboard({ reuse: true });
+    }
+    if (dashboard?.username && now - lastNotificationCountAt >= 45000) {
+        lastNotificationCountAt = now;
+        void refreshPlayerNotifications({ countOnly: !notificationInbox.open });
     }
     if (location.hash === "#announcements" && communityView === "leaderboard" && now - lastLeaderboardRefreshAt >= 30000) {
         loadLeaderboard(leaderboardPeriod);

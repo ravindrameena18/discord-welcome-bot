@@ -35,6 +35,7 @@ public final class GyroFirebaseMessagingService extends FirebaseMessagingService
     private static boolean isKnownEvent(String type) {
         return "deposit_approved".equals(type) || "withdrawal_paid".equals(type)
             || "deposit_rejected".equals(type) || "withdrawal_rejected".equals(type)
+            || "referral_reward_paid".equals(type)
             || "tournament_created".equals(type) || "tournament_entry_approved".equals(type)
             || "tournament_entry_rejected".equals(type);
     }
