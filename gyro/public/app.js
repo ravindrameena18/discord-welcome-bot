@@ -25,7 +25,8 @@ if (window.gyroUpdate && select("desktop-updates")) {
     window.gyroUpdate.onState(renderUpdate);
     window.gyroUpdate.state().then(renderUpdate).catch(console.error);
 }
-document.documentElement.classList.toggle("gyro-windows", navigator.userAgent.includes("GyroWindows"));
+const isGyroWindows = navigator.userAgent.includes("GyroWindows");
+document.documentElement.classList.toggle("gyro-windows", isGyroWindows);
 const dialog = select("action-dialog");
 const money = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 });
 const date = new Intl.DateTimeFormat("en-IN", {
@@ -310,7 +311,7 @@ function updatePushRegistration(promptPermission) {
     }
     pushRegistration = registerPush(promptPermission)
         .catch(error => {
-            button.hidden = false;
+            button.hidden = isGyroWindows;
             pushStatus(error.message || "Notifications could not be enabled on this device.");
         })
         .finally(() => {
@@ -865,6 +866,7 @@ function renderDashboard(next) {
     select("account").hidden = Boolean(next.username);
     select("profile").hidden = !next.username;
     select("player-brand").hidden = Boolean(next.username);
+    select("push-enable").hidden = isGyroWindows;
     if (!next.username) select("profile").open = false;
     const accountName = next.username
         ? (next.provider === "discord" ? "Discord · " : "Gyro · ") + (next.profile?.displayName || next.username)
@@ -875,12 +877,12 @@ function renderDashboard(next) {
         pushSyncIdentity = null;
         seenPushEvents.clear();
         select("gyro-push-toast").hidden = true;
-        select("push-enable").hidden = false;
+        select("push-enable").hidden = isGyroWindows;
         pushStatus("Get payment and tournament updates");
     } else if (pushIdentity !== pushSyncIdentity) {
         pushSyncIdentity = pushIdentity;
         if (window.GyroAndroidPush?.requestToken ||
-            ("Notification" in window && Notification.permission === "granted")) {
+            (!isGyroWindows && "Notification" in window && Notification.permission === "granted")) {
             void updatePushRegistration(false);
         }
     }
