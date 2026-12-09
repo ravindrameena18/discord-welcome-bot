@@ -311,7 +311,7 @@ function updatePushRegistration(promptPermission) {
     }
     pushRegistration = registerPush(promptPermission)
         .catch(error => {
-            button.hidden = isGyroWindows;
+            button.hidden = true;
             pushStatus(error.message || "Notifications could not be enabled on this device.");
         })
         .finally(() => {
@@ -868,7 +868,7 @@ function renderDashboard(next) {
     select("account").hidden = Boolean(next.username);
     select("profile").hidden = !next.username;
     select("player-brand").hidden = Boolean(next.username);
-    select("push-enable").hidden = isGyroWindows;
+    select("push-enable").hidden = true;
     if (!next.username) select("profile").open = false;
     const accountName = next.username
         ? (next.provider === "discord" ? "Discord · " : "Gyro · ") + (next.profile?.displayName || next.username)
@@ -879,7 +879,7 @@ function renderDashboard(next) {
         pushSyncIdentity = null;
         seenPushEvents.clear();
         select("gyro-push-toast").hidden = true;
-        select("push-enable").hidden = isGyroWindows;
+        select("push-enable").hidden = true;
         pushStatus("Get payment and tournament updates");
     } else if (pushIdentity !== pushSyncIdentity) {
         pushSyncIdentity = pushIdentity;

@@ -39,6 +39,7 @@ html{scrollbar-color:#43536b #0b111a;scrollbar-width:thin}
 .button:disabled{opacity:.42;cursor:not-allowed;filter:none}
 .button:disabled:hover{filter:none}
 .owner-only-note{color:var(--muted);font-size:10px;font-weight:700;white-space:nowrap}
+.view-root:focus{outline:none}
 
 /* Admin-only loading placeholders keep page geometry stable while data loads. */
 .skeleton-kpi{position:relative;min-height:138px;overflow:hidden}
