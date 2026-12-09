@@ -6,8 +6,8 @@
   <meta name="robots" content="noindex,nofollow">
   <title>Gyro Esports · Admin</title>
   <link rel="icon" href="data:,">
-    <link rel="stylesheet" href="admin.css?v=20261209-player-row-actions-v1">
-    <script src="admin.js?v=20261209-player-row-actions-v1" defer></script>
+    <link rel="stylesheet" href="admin.css?v=20261209-ip-block-picker-v1">
+    <script src="admin.js?v=20261209-ip-block-picker-v1" defer></script>
 </head>
 <body>
   <main id="login-panel" class="login-panel" hidden>
@@ -56,7 +56,7 @@
       <div class="dialog-head"><div><p class="eyebrow">CONFIRM ADMIN ACTION</p><h2 id="dialog-title">Review request</h2></div><button type="button" class="icon-button" data-close-dialog aria-label="Close">×</button></div>
       <p id="dialog-copy" class="muted"></p>
       <label id="duration-wrap" class="field" hidden>Block duration
-        <select id="block-duration"><option value="1d">1 day</option><option value="7d">7 days</option><option value="30d">30 days</option></select>
+        <select id="block-duration" class="select"><option value="1d">1 day</option><option value="7d">7 days</option><option value="30d">30 days</option></select>
       </label>
       <label id="block-ip-wrap" class="field" hidden>IP address
         <input id="block-ip-input" type="text" inputmode="decimal" maxlength="45" autocomplete="off" placeholder="IPv4 or IPv6 address">
