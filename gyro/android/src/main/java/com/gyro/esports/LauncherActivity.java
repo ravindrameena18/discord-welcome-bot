@@ -5,16 +5,17 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.webkit.JavascriptInterface;
-import android.net.ConnectivityManager;
-import android.net.Network;
-import android.net.NetworkCapabilities;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.Settings;
 import android.webkit.CookieManager;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.LinearLayout;
@@ -28,11 +29,22 @@ import java.nio.charset.StandardCharsets;
 public final class LauncherActivity extends Activity {
     private static final int GYRO_BACKGROUND = 0xff10121a;
     private static final int REQUEST_PUSH_PERMISSION = 13;
+    private static final long FIRST_RETRY_MS = 2000;
+    private static final long MAX_RETRY_MS = 15000;
     private static volatile LauncherActivity foreground;
     private WebView web;
     private boolean installAfterSettings;
+    private boolean notificationPermissionPending;
     private String pendingPushRequest;
-    private final android.os.Handler roomHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private Uri retryPage;
+    private long retryDelayMillis = FIRST_RETRY_MS;
+    private final Handler roomHandler = new Handler(Looper.getMainLooper());
+    private final Runnable retryPlayerPage = () -> {
+        if (foreground != this || web == null || retryPage == null) return;
+        Uri page = retryPage;
+        retryPage = null;
+        web.loadUrl(page.toString());
+    };
     private final Runnable roomPoll = new Runnable() {
         @Override public void run() {
             RoomAlerts.check(LauncherActivity.this);
@@ -44,6 +56,8 @@ public final class LauncherActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         installAfterSettings = savedInstanceState != null && savedInstanceState.getBoolean("installAfterSettings");
+        notificationPermissionPending = savedInstanceState != null &&
+            savedInstanceState.getBoolean("notificationPermissionPending");
         Uri app = Uri.parse(getString(R.string.gyro_url));
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
@@ -102,9 +116,27 @@ public final class LauncherActivity extends Activity {
         });
         web.setWebViewClient(new WebViewClient() {
             @Override
-            public void onReceivedError(WebView view, WebResourceRequest request, android.webkit.WebResourceError error) {
-                if (!request.isForMainFrame()) return;
-                showOfflineScreen(view, app);
+            public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+                if (!request.isForMainFrame() || !isPlayerPage(request.getUrl())) return;
+                int code = error.getErrorCode();
+                boolean transientError = code == ERROR_HOST_LOOKUP || code == ERROR_CONNECT ||
+                    code == ERROR_TIMEOUT || code == ERROR_IO || code == ERROR_UNKNOWN;
+                android.util.Log.w("GyroWebView", "Player page connection error: " + code);
+                recoverPlayerPage(request.getUrl(), transientError);
+            }
+
+            @Override
+            public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse response) {
+                if (!request.isForMainFrame() || !isPlayerPage(request.getUrl())) return;
+                int status = response.getStatusCode();
+                if (status != 408 && status != 429 && (status < 500 || status >= 600)) return;
+                android.util.Log.w("GyroWebView", "Player page HTTP status: " + status);
+                recoverPlayerPage(request.getUrl(), status != 429);
+            }
+
+            @Override
+            public void onPageCommitVisible(WebView view, String url) {
+                if (retryPage == null && isPlayerPage(Uri.parse(url))) retryDelayMillis = FIRST_RETRY_MS;
             }
 
             @Override
@@ -114,7 +146,10 @@ public final class LauncherActivity extends Activity {
                 String host = url.getHost();
                 boolean mobileLogin = app.getHost().equals(host) &&
                     url.getPath() != null && url.getPath().startsWith("/gyro/api/auth/discord/mobile/open/");
-                if (!mobileLogin && app.getHost().equals(host) && app.getPort() == url.getPort()) return false;
+                if (!mobileLogin && app.getHost().equals(host) && app.getPort() == url.getPort()) {
+                    if (request.isForMainFrame() && isPlayerPage(url)) clearPlayerRetry();
+                    return false;
+                }
                 try {
                     startActivity(new Intent(Intent.ACTION_VIEW, url));
                 } catch (android.content.ActivityNotFoundException ignored) {
@@ -125,10 +160,10 @@ public final class LauncherActivity extends Activity {
         });
         layout.addView(web, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
         setContentView(layout);
-        if (!hasValidatedInternet()) showOfflineScreen(web, app);
-        else if (getIntent().hasExtra("pushTarget")) navigateFromNotification(getIntent());
-        else if (getIntent().getBooleanExtra("showRooms", false)) web.loadUrl(app + "#rooms");
-        else if (savedInstanceState == null || web.restoreState(savedInstanceState) == null) web.loadUrl(app.toString());
+        maybeRequestNotificationPermission();
+        if (getIntent().hasExtra("pushTarget")) navigateFromNotification(getIntent());
+        else if (getIntent().getBooleanExtra("showRooms", false)) loadPlayerPage(app + "#rooms");
+        else if (savedInstanceState == null || web.restoreState(savedInstanceState) == null) loadPlayerPage(app.toString());
         Updates.schedule(this);
         if (getIntent().getBooleanExtra("showUpdate", false)) checkForUpdate(true);
         else checkForUpdate(false);
@@ -136,13 +171,29 @@ public final class LauncherActivity extends Activity {
 
     private android.webkit.ValueCallback<Uri[]> fileCallback;
 
-    private boolean hasValidatedInternet() {
-        ConnectivityManager connectivity = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
-        if (connectivity == null) return false;
-        Network network = connectivity.getActiveNetwork();
-        NetworkCapabilities capabilities = network == null ? null : connectivity.getNetworkCapabilities(network);
-        return capabilities != null && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
-            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+    private void clearPlayerRetry() {
+        roomHandler.removeCallbacks(retryPlayerPage);
+        retryPage = null;
+        retryDelayMillis = FIRST_RETRY_MS;
+    }
+
+    private void loadPlayerPage(String url) {
+        clearPlayerRetry();
+        web.loadUrl(url);
+    }
+
+    private void recoverPlayerPage(Uri page, boolean retryAutomatically) {
+        roomHandler.removeCallbacks(retryPlayerPage);
+        retryPage = retryAutomatically ? page : null;
+        showOfflineScreen(web, page);
+        schedulePlayerRetry();
+    }
+
+    private void schedulePlayerRetry() {
+        if (retryPage == null || foreground != this) return;
+        roomHandler.removeCallbacks(retryPlayerPage);
+        roomHandler.postDelayed(retryPlayerPage, retryDelayMillis);
+        retryDelayMillis = Math.min(MAX_RETRY_MS, retryDelayMillis * 2);
     }
 
     private void showOfflineScreen(WebView view, Uri app) {
@@ -166,7 +217,7 @@ public final class LauncherActivity extends Activity {
         setIntent(intent);
         if (web == null) return;
         if (intent.hasExtra("pushTarget")) navigateFromNotification(intent);
-        if (intent.getBooleanExtra("showRooms", false)) web.loadUrl(getString(R.string.gyro_url) + "#rooms");
+        if (intent.getBooleanExtra("showRooms", false)) loadPlayerPage(getString(R.string.gyro_url) + "#rooms");
         if (intent.getBooleanExtra("showUpdate", false)) checkForUpdate(true);
     }
 
@@ -174,10 +225,12 @@ public final class LauncherActivity extends Activity {
         super.onResume();
         foreground = this;
         roomHandler.post(roomPoll);
+        schedulePlayerRetry();
     }
 
     @Override protected void onPause() {
         roomHandler.removeCallbacks(roomPoll);
+        roomHandler.removeCallbacks(retryPlayerPage);
         if (foreground == this) foreground = null;
         super.onPause();
     }
@@ -200,9 +253,11 @@ public final class LauncherActivity extends Activity {
     }
 
     private boolean isPlayerPage() {
-        if (web == null || web.getUrl() == null) return false;
+        return web != null && web.getUrl() != null && isPlayerPage(Uri.parse(web.getUrl()));
+    }
+
+    private boolean isPlayerPage(Uri actual) {
         Uri expected = Uri.parse(getString(R.string.gyro_url));
-        Uri actual = Uri.parse(web.getUrl());
         return "https".equals(actual.getScheme()) && expected.getHost().equals(actual.getHost()) &&
             expected.getPort() == actual.getPort() && expected.getPath().equals(actual.getPath());
     }
@@ -230,8 +285,21 @@ public final class LauncherActivity extends Activity {
     private void navigateFromNotification(Intent intent) {
         String target = intent.getStringExtra("pushTarget");
         if (!"wallet".equals(target) && !"tournaments".equals(target)) target = "tournaments";
-        web.loadUrl(getString(R.string.gyro_url) + "#" + target);
+        loadPlayerPage(getString(R.string.gyro_url) + "#" + target);
         intent.removeExtra("pushTarget");
+    }
+
+    private void maybeRequestNotificationPermission() {
+        if (Build.VERSION.SDK_INT < 33 || !GyroApplication.isConfigured() || notificationPermissionPending ||
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED ||
+            getPreferences(MODE_PRIVATE).getBoolean("firstPushPermissionAsked", false)) return;
+        getPreferences(MODE_PRIVATE).edit().putBoolean("firstPushPermissionAsked", true).apply();
+        requestNotificationPermission();
+    }
+
+    private void requestNotificationPermission() {
+        notificationPermissionPending = true;
+        requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, REQUEST_PUSH_PERMISSION);
     }
 
     private final class GyroPushBridge {
@@ -249,8 +317,9 @@ public final class LauncherActivity extends Activity {
             return;
         }
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            if (promptPermission) requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, REQUEST_PUSH_PERMISSION);
-            else resolvePushRequest("Tap Enable notifications and allow Android notifications.");
+            if (notificationPermissionPending) return;
+            if (promptPermission) requestNotificationPermission();
+            else resolvePushRequest("Allow notifications in Android settings to receive Gyro updates.");
             return;
         }
         try {
@@ -277,7 +346,9 @@ public final class LauncherActivity extends Activity {
     public void onRequestPermissionsResult(int request, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(request, permissions, grantResults);
         if (request != REQUEST_PUSH_PERMISSION) return;
-        if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED && pendingPushRequest != null) {
+        notificationPermissionPending = false;
+        if (pendingPushRequest == null) return;
+        if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
             requestFcmRegistration(pendingPushRequest, false);
         } else {
             resolvePushRequest("Allow notifications in Android settings to receive Gyro updates.");
@@ -300,8 +371,10 @@ public final class LauncherActivity extends Activity {
     @Override
     protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
-        if (web != null) web.saveState(state);
+        if (web != null && retryPage == null &&
+            (web.getUrl() == null || !web.getUrl().startsWith("https://gyro-offline.invalid/"))) web.saveState(state);
         state.putBoolean("installAfterSettings", installAfterSettings);
+        state.putBoolean("notificationPermissionPending", notificationPermissionPending);
     }
 
     @Override
