@@ -375,7 +375,6 @@ public final class LauncherActivity extends Activity {
 
     @Override
     protected void onDestroy() {
-        if (gyroUpdater != null) gyroUpdater.unregister();
         roomHandler.removeCallbacks(roomPoll);
         roomHandler.removeCallbacks(retryPlayerPage);
         super.onDestroy();
