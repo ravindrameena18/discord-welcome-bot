@@ -13,7 +13,7 @@ const {
 const { randomUUID } = require("node:crypto");
 const config = require("../config/config.json");
 const Tournament = require("../models/Tournament");
-const { notifyAllPlayers } = require("../services/gyroPushNotifications");
+const { notifyAllPlayers, notifyUser } = require("../services/gyroPushNotifications");
 const Wallet = require("../models/Wallet");
 const WalletTransaction = require("../models/WalletTransaction");
 const { Account } = require("../models/GyroAccount");
@@ -567,6 +567,13 @@ async function handleTournamentReview(interaction, tournamentId, userId, decisio
     }
 
     const participant = tournament.participants.find(entry => entry.userId === userId && entry.reviewMessageId === interaction.message.id);
+    const eventType = status === "approved" ? "tournament_entry_approved" : "tournament_entry_rejected";
+    const reviewedAt = participant.reviewedAt instanceof Date ? participant.reviewedAt.getTime() : Date.now();
+    void notifyUser(userId, eventType, {
+        id: `${tournamentId}:${reviewedAt}`,
+        name: tournament.name,
+        slot: participant.slotNumber
+    });
     let dmDelivered = true;
     if (!userId.startsWith("gyro_")) try {
         const user = await interaction.client.users.fetch(userId);

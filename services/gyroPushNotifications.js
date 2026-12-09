@@ -85,6 +85,18 @@ function notificationEvent(type, details = {}) {
             body: "A new tournament is open to join.",
             target: "tournaments",
             sound: "notification"
+        },
+        tournament_entry_approved: {
+            title: "Entry approved",
+            body: "Your tournament entry was approved.",
+            target: "tournaments",
+            sound: "entryApproved"
+        },
+        tournament_entry_rejected: {
+            title: "Entry declined",
+            body: "Your tournament entry was not approved.",
+            target: "tournaments",
+            sound: "entryCancelled"
         }
     };
     const base = events[type];
@@ -93,6 +105,14 @@ function notificationEvent(type, details = {}) {
     if (type === "tournament_created" && typeof details.name === "string") {
         const name = details.name.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 72);
         if (name) result.title = name;
+    }
+    if ((type === "tournament_entry_approved" || type === "tournament_entry_rejected") && typeof details.name === "string") {
+        const name = details.name.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 72);
+        if (name) {
+            result.body = type === "tournament_entry_approved"
+                ? `Your request to join ${name} was approved${Number.isInteger(details.slot) && details.slot > 0 ? ` · Slot #${details.slot}` : ""}.`
+                : `Your request to join ${name} was declined.`;
+        }
     }
     return { id: details.id ? `${type}:${details.id}` : randomUUID(), type, ...result };
 }

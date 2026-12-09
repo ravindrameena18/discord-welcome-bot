@@ -35,7 +35,8 @@ public final class GyroFirebaseMessagingService extends FirebaseMessagingService
     private static boolean isKnownEvent(String type) {
         return "deposit_approved".equals(type) || "withdrawal_paid".equals(type)
             || "deposit_rejected".equals(type) || "withdrawal_rejected".equals(type)
-            || "tournament_created".equals(type);
+            || "tournament_created".equals(type) || "tournament_entry_approved".equals(type)
+            || "tournament_entry_rejected".equals(type);
     }
 
     private static String clean(String value, int maxLength) {
@@ -49,14 +50,18 @@ public final class GyroFirebaseMessagingService extends FirebaseMessagingService
         if (manager == null) return;
         if (Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return;
-        boolean tournament = "tournament_created".equals(type);
+        boolean entryApproved = "tournament_entry_approved".equals(type);
+        boolean entryCancelled = "tournament_entry_rejected".equals(type);
+        boolean tournament = "tournament_created".equals(type) || entryApproved || entryCancelled;
         Intent intent = new Intent(this, LauncherActivity.class)
             .putExtra("pushTarget", tournament ? "tournaments" : "wallet")
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent pendingIntent = PendingIntent.getActivity(
             this, id.hashCode(), intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
-        String channel = tournament ? GyroApplication.TOURNAMENT_CHANNEL : GyroApplication.PAYMENT_CHANNEL;
+        String channel = entryApproved ? GyroApplication.ENTRY_APPROVED_CHANNEL
+            : entryCancelled ? GyroApplication.ENTRY_CANCELLED_CHANNEL
+                : tournament ? GyroApplication.TOURNAMENT_CHANNEL : GyroApplication.PAYMENT_CHANNEL;
         Notification.Builder builder = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
             ? new Notification.Builder(this, channel)
             : new Notification.Builder(this);
@@ -68,7 +73,12 @@ public final class GyroFirebaseMessagingService extends FirebaseMessagingService
             .setAutoCancel(true)
             .setCategory(tournament ? Notification.CATEGORY_EVENT : Notification.CATEGORY_STATUS)
             .setPriority(Notification.PRIORITY_HIGH);
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) builder.setSound(GyroApplication.soundUri(this, tournament));
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            android.net.Uri sound = entryApproved ? GyroApplication.entryApprovedSoundUri(this)
+                : entryCancelled ? GyroApplication.entryCancelledSoundUri(this)
+                    : GyroApplication.soundUri(this, tournament);
+            builder.setSound(sound);
+        }
         manager.notify(id.isEmpty() ? type.hashCode() : id.hashCode(), builder.build());
     }
 }

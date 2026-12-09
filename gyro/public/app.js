@@ -35,7 +35,9 @@ const prizeLabels = { perKill: "Per kill", first: "1st", second: "2nd", third: "
 let dashboard;
 const dashboardSounds = {
     notification: new Audio("/gyro/audio/notification.mp3"),
-    payment: new Audio("/gyro/audio/payment.mp3")
+    payment: new Audio("/gyro/audio/payment.mp3"),
+    entryApproved: new Audio("/gyro/audio/entry_approved.wav"),
+    entryCancelled: new Audio("/gyro/audio/entry_cancelled.wav")
 };
 for (const sound of Object.values(dashboardSounds)) sound.preload = "auto";
 let soundsUnlocked = false;
@@ -184,7 +186,9 @@ const pushMessages = {
     deposit_rejected: ["Deposit declined", "Open Gyro to see the reason your deposit was declined."],
     withdrawal_paid: ["Withdrawal sent", "Your withdrawal was marked as paid."],
     withdrawal_rejected: ["Withdrawal declined", "Open Gyro to see the reason your withdrawal was declined."],
-    tournament_created: ["New Gyro tournament", "A new tournament is open to join."]
+    tournament_created: ["New Gyro tournament", "A new tournament is open to join."],
+    tournament_entry_approved: ["Entry approved", "Your tournament entry was approved."],
+    tournament_entry_rejected: ["Entry declined", "Your tournament entry was not approved."]
 };
 const seenPushEvents = new Set();
 const nativePushRequests = new Map();
@@ -199,7 +203,8 @@ function showGyroPush(notification) {
     const id = String(notification.id || "");
     if (id && !rememberSoundEvent(seenPushEvents, id, 100)) return true;
     const [title, body] = pushMessages[notification.type];
-    const tournament = notification.type === "tournament_created";
+    const entryDecision = notification.type === "tournament_entry_approved" || notification.type === "tournament_entry_rejected";
+    const tournament = notification.type === "tournament_created" || entryDecision;
     select("gyro-push-title").textContent = String(notification.title || title).slice(0, 100);
     select("gyro-push-body").textContent = String(notification.body || body).slice(0, 180);
     select("gyro-push-open").href = tournament ? "#tournaments" : "#wallet";
@@ -207,7 +212,10 @@ function showGyroPush(notification) {
     toast.hidden = false;
     clearTimeout(pushToastTimer);
     pushToastTimer = setTimeout(() => { toast.hidden = true; }, 9000);
-    playDashboardSound(tournament ? "notification" : "payment");
+    const sound = notification.type === "tournament_entry_approved" ? "entryApproved"
+        : notification.type === "tournament_entry_rejected" ? "entryCancelled"
+            : tournament ? "notification" : "payment";
+    playDashboardSound(sound);
     return true;
 }
 

@@ -13,6 +13,8 @@ import com.google.firebase.FirebaseOptions;
 public final class GyroApplication extends Application {
     static final String PAYMENT_CHANNEL = "gyro_payments";
     static final String TOURNAMENT_CHANNEL = "gyro_tournaments";
+    static final String ENTRY_APPROVED_CHANNEL = "gyro_entry_approved";
+    static final String ENTRY_CANCELLED_CHANNEL = "gyro_entry_cancelled";
 
     @Override public void onCreate() {
         super.onCreate();
@@ -31,13 +33,33 @@ public final class GyroApplication extends Application {
             tournaments.setDescription("New tournament announcements from Gyro Esports.");
             tournaments.setSound(soundUri(this, true),
                 new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build());
-            if (manager != null) manager.createNotificationChannels(java.util.Arrays.asList(payments, tournaments));
+            NotificationChannel entryApproved = new NotificationChannel(
+                ENTRY_APPROVED_CHANNEL, "Tournament entry approved", NotificationManager.IMPORTANCE_HIGH
+            );
+            entryApproved.setDescription("A tournament entry request was approved.");
+            entryApproved.setSound(entryApprovedSoundUri(this),
+                new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build());
+            NotificationChannel entryCancelled = new NotificationChannel(
+                ENTRY_CANCELLED_CHANNEL, "Tournament entry declined", NotificationManager.IMPORTANCE_HIGH
+            );
+            entryCancelled.setDescription("A tournament entry request was declined.");
+            entryCancelled.setSound(entryCancelledSoundUri(this),
+                new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build());
+            if (manager != null) manager.createNotificationChannels(java.util.Arrays.asList(payments, tournaments, entryApproved, entryCancelled));
         }
     }
 
     static Uri soundUri(Context context, boolean tournament) {
         return Uri.parse("android.resource://" + context.getPackageName() + "/raw/" +
             (tournament ? "notification" : "payment"));
+    }
+
+    static Uri entryApprovedSoundUri(Context context) {
+        return Uri.parse("android.resource://" + context.getPackageName() + "/raw/entry_approved");
+    }
+
+    static Uri entryCancelledSoundUri(Context context) {
+        return Uri.parse("android.resource://" + context.getPackageName() + "/raw/entry_cancelled");
     }
 
     static boolean isConfigured() {

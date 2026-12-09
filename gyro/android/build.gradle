@@ -30,7 +30,7 @@ tasks.register("copyGyroResources", Copy) {
         rename { "gyro_icon.png" }
     }
     from("../public/audio") {
-        include "payment.mp3", "notification.mp3"
+        include "payment.mp3", "notification.mp3", "entry_approved.wav", "entry_cancelled.wav"
         into "raw"
     }
 }
