@@ -257,7 +257,9 @@ async function registerPush(promptPermission) {
         if (!config.androidPushAvailable) throw new Error("Android notifications are not set up on Gyro yet.");
         const token = await requestNativePushToken(promptPermission);
         await api("/push/register", { method: "POST", body: { transport: "fcm", token } });
-        pushStatus("Notifications are enabled on this Android device.");
+        const button = select("push-enable");
+        if (document.activeElement === button) select("match-history").focus();
+        button.hidden = true;
         return;
     }
     if (!("serviceWorker" in navigator && "Notification" in window && "PushManager" in window)) {
@@ -295,9 +297,14 @@ function updatePushRegistration(promptPermission) {
     if (promptPermission) {
         button.disabled = true;
         pushStatus("Setting up notifications…");
+    } else if (window.GyroAndroidPush?.requestToken) {
+        button.hidden = true;
     }
     pushRegistration = registerPush(promptPermission)
-        .catch(error => pushStatus(error.message || "Notifications could not be enabled on this device."))
+        .catch(error => {
+            button.hidden = false;
+            pushStatus(error.message || "Notifications could not be enabled on this device.");
+        })
         .finally(() => {
             pushRegistration = null;
             button.disabled = false;
@@ -860,6 +867,7 @@ function renderDashboard(next) {
         pushSyncIdentity = null;
         seenPushEvents.clear();
         select("gyro-push-toast").hidden = true;
+        select("push-enable").hidden = false;
         pushStatus("Get payment and tournament updates");
     } else if (pushIdentity !== pushSyncIdentity) {
         pushSyncIdentity = pushIdentity;
