@@ -190,7 +190,7 @@ function mountGyro(app, client) {
         if (!await canApplySignupReferral(guildId, req.gyroUser._id)) {
             return res.status(409).json({ error: "A referral code has already been applied to this account." });
         }
-        const result = await applySignupReferral(guildId, req.gyroUser._id, req.body?.code);
+        const result = await applySignupReferral(guildId, req.gyroUser._id, req.body?.code, req.gyroUser.displayName);
         if (result.error) return res.status(400).json({ error: result.error });
         void notifyUser(req.gyroUser._id, "referral_reward_paid", { guildId, id: "welcome:" + guildId + ":" + req.gyroUser._id });
         void notifyUser(result.referrerId, "referral_reward_paid", { guildId, id: "referral-bonus:" + guildId + ":" + req.gyroUser._id });

@@ -392,11 +392,12 @@ function mountAdminApi(api, guildId, client) {
     router.get("/players/:userId", ownerOnly, readLimit, async (req, res) => {
         const userId = req.params.userId;
         if (!/^[a-zA-Z0-9_-]{1,80}$/.test(userId)) return res.sendStatus(404);
-        const referralCodeUsed = await require("../services/referrals").getReferralCodeUsed(guildId, userId);
+        const { getReferralCodeUsed, getReferralCounterpartId } = require("../services/referrals");
+        const referralCodeUsed = await getReferralCodeUsed(guildId, userId);
         const [account, wallet, transactions, session, ipSession, latestIp, tournament, playerBlock] = await Promise.all([
             Account.findById(userId).select("_id displayName username handle email phone emailVerifiedAt createdAt").lean(),
             Wallet.findOne({ guildId, userId }).select("balance lockedBalance bonusBalance").lean(),
-            WalletTransaction.find({ guildId, userId }).select("kind status amount paymentReference upiId createdAt reviewedAt").sort({ createdAt: -1 }).limit(20).lean(),
+            WalletTransaction.find({ guildId, userId }).select("kind status amount paymentReference upiId referralPlayerName createdAt reviewedAt").sort({ createdAt: -1 }).limit(20).lean(),
             Session.findOne({ userId, expiresAt: { $gt: new Date() } }).select("ip createdAt lastSeenAt").sort({ lastSeenAt: -1, createdAt: -1 }).lean(),
             Session.findOne({ userId, expiresAt: { $gt: new Date() }, ip: { $type: "string" } }).select("ip").sort({ lastSeenAt: -1, createdAt: -1 }).lean(),
             GyroPlayerIp.findOne({ guildId, userId }).select("ip").lean(),
@@ -404,6 +405,18 @@ function mountAdminApi(api, guildId, client) {
             PlayerBlock.findOne({ guildId, userId }).select("reason createdBy createdAt").lean()
         ]);
         if (!account && !wallet && !transactions.length && !tournament) return res.sendStatus(404);
+        const referralCounterpartIds = new Map();
+        for (const item of transactions.filter(row => row.kind === "referral_reward")) {
+            referralCounterpartIds.set(item._id, await getReferralCounterpartId(guildId, userId, item._id));
+        }
+        const counterpartIds = [...new Set([...referralCounterpartIds.values()].filter(Boolean))];
+        const [counterpartAccounts, counterpartSessions] = counterpartIds.length ? await Promise.all([
+            Account.find({ _id: { $in: counterpartIds } }).select("_id displayName username handle").lean(),
+            Session.find({ userId: { $in: counterpartIds } }).select("userId discordName").sort({ lastSeenAt: -1, createdAt: -1 }).lean()
+        ]) : [[], []];
+        const counterpartNames = new Map();
+        for (const player of counterpartAccounts) counterpartNames.set(player._id, player.displayName || player.handle || player.username || null);
+        for (const player of counterpartSessions) if (!counterpartNames.has(player.userId) && player.discordName) counterpartNames.set(player.userId, player.discordName);
         await writeAdminAudit(req.gyroAdmin, "player.details.view", userId);
         const joinedAt = account?.createdAt || tournament?.participants?.find(participant => participant.userId === userId)?.joinedAt || transactions.at(-1)?.createdAt || null;
         res.json({
@@ -431,7 +444,14 @@ function mountAdminApi(api, guildId, client) {
                 kind: transaction.kind,
                 status: transaction.status,
                 amount: transaction.amount,
-                reference: transaction.kind === "deposit" ? transaction.paymentReference : transaction.kind === "withdrawal" ? transaction.upiId : null,
+                reference: transaction.kind === "deposit" ? transaction.paymentReference
+                    : transaction.kind === "withdrawal" ? transaction.upiId
+                    : transaction.kind === "referral_reward" ? transaction.referralPlayerName || counterpartNames.get(referralCounterpartIds.get(transaction._id)) || null
+                    : null,
+                referenceType: transaction.kind === "deposit" ? "UTR"
+                    : transaction.kind === "withdrawal" ? "UPI ID"
+                    : transaction.kind === "referral_reward" ? "Player"
+                    : null,
                 createdAt: transaction.createdAt,
                 reviewedAt: transaction.reviewedAt
             }))

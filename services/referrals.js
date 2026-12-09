@@ -91,7 +91,7 @@ async function consumeReferralPrompt(guildId, userId) {
     return { canApply, showPrompt: Boolean(pending && canApply) };
 }
 
-async function applySignupReferral(guildId, userId, input) {
+async function applySignupReferral(guildId, userId, input, inviteeName) {
     if (typeof input !== "string") return { error: "Enter a valid referral code." };
     const code = input.trim().toUpperCase();
     if (!customCode.test(code)) return { error: "Use a 3–16 character referral code." };
@@ -115,7 +115,7 @@ async function applySignupReferral(guildId, userId, input) {
             await Profile.updateOne({ _id: owner._id }, { $inc: { qualified: 1 } }, { session });
             await Ledger.create([
                 { _id: welcomeId, guildId, userId, kind: "referral_reward", amount: REFERRAL_REWARD, status: "paid" },
-                { _id: "referral-bonus:" + guildId + ":" + userId, guildId, userId: owner.userId, kind: "referral_reward", amount: REFERRAL_REWARD, status: "paid" }
+                { _id: "referral-bonus:" + guildId + ":" + userId, guildId, userId: owner.userId, kind: "referral_reward", amount: REFERRAL_REWARD, status: "paid", referralPlayerName: typeof inviteeName === "string" ? inviteeName.trim().slice(0, 80) : null }
             ], { session });
             await creditBonusWallet(session, guildId, userId, REFERRAL_REWARD);
             await creditBonusWallet(session, guildId, owner.userId, REFERRAL_REWARD);
@@ -172,7 +172,19 @@ async function getReferralCodeUsed(guildId, userId) {
     return profile?.referredCode || null;
 }
 
-async function settleSignupReferral(session, guildId, inviteeId, referrerId, referralCode) {
+async function getReferralCounterpartId(guildId, userId, transactionId) {
+    const referralPrefix = "referral-bonus:" + guildId + ":";
+    const welcomePrefix = "welcome:" + guildId + ":";
+    if (typeof transactionId !== "string") return null;
+    if (transactionId.startsWith(referralPrefix)) return transactionId.slice(referralPrefix.length) || null;
+    if (transactionId.startsWith(welcomePrefix) && transactionId.slice(welcomePrefix.length) === userId) {
+        const profile = await Profile.findById(guildId + ":" + userId).select("referredBy").lean();
+        return profile?.referredBy || null;
+    }
+    return null;
+}
+
+async function settleSignupReferral(session, guildId, inviteeId, referrerId, referralCode, inviteeName) {
     if (!referrerId) return;
     const profile = await Profile.findOneAndUpdate({_id:guildId+":"+referrerId},{$inc:{qualified:1}},{new:true,session});
     if (!profile) throw Error("Referral profile missing");
@@ -183,12 +195,15 @@ async function settleSignupReferral(session, guildId, inviteeId, referrerId, ref
         { session }
     );
     if (linked.modifiedCount !== 1) throw Error("Referral has already been applied to this account");
-    async function reward(recipient, key) {
-        await Ledger.create([{_id:key,guildId,userId:recipient,kind:"referral_reward",amount:REFERRAL_REWARD,status:"paid"}],{session});
+    async function reward(recipient, key, referralPlayerName) {
+        await Ledger.create([{
+            _id: key, guildId, userId: recipient, kind: "referral_reward", amount: REFERRAL_REWARD, status: "paid",
+            ...(typeof referralPlayerName === "string" ? { referralPlayerName: referralPlayerName.trim().slice(0, 80) } : {})
+        }], { session });
         await creditBonusWallet(session,guildId,recipient,REFERRAL_REWARD);
     }
     await reward(inviteeId,"welcome:"+guildId+":"+inviteeId);
-    await reward(referrerId,"referral-bonus:"+guildId+":"+inviteeId);
+    await reward(referrerId,"referral-bonus:"+guildId+":"+inviteeId,inviteeName);
     return referrerId;
 }
-module.exports = { ensureReferralPanel, showReferral, getReferralProfile, getReferralCodeUsed, setCustomReferralCode, markReferralOnboarding, canApplySignupReferral, consumeReferralPrompt, applySignupReferral, resolveSignupReferrer, settleSignupReferral, REFERRAL_REWARD };
+module.exports = { ensureReferralPanel, showReferral, getReferralProfile, getReferralCodeUsed, getReferralCounterpartId, setCustomReferralCode, markReferralOnboarding, canApplySignupReferral, consumeReferralPrompt, applySignupReferral, resolveSignupReferrer, settleSignupReferral, REFERRAL_REWARD };
