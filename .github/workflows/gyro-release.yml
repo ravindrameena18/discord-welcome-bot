@@ -165,9 +165,12 @@ jobs:
           fi
           test -s release/Gyro-Android.apk
           test -s release/latest.yml
-          notes="Download Gyro-Android.apk for Android or Gyro-Windows.exe for Windows x64. Windows downloads updates automatically over HTTPS and offers an install action. Web app: ${GYRO_PUBLIC_ORIGIN%/}/gyro/"
+          notes="Download Gyro-Android.apk for Android or Gyro-Windows.exe for Windows x64. Android checks GitHub for updates while Gyro is open, downloads a newer signed APK, and asks Android to confirm installation. The first update requires allowing Gyro to install apps in Android settings. Windows downloads updates automatically over HTTPS and offers an install action. Web app: ${GYRO_PUBLIC_ORIGIN%/}/gyro/"
           if [[ "$GITHUB_REF_NAME" == gyro-v1.2.15 ]]; then
             notes+=" Existing Windows installs need one manual install of this version to enable future auto-updates."
+          fi
+          if [[ "$GITHUB_REF_NAME" == gyro-v1.2.29 ]]; then
+            notes+=" Existing Android installs need one manual install of this version to enable future APK updates."
           fi
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
             release/Gyro-Android.apk release/Gyro-Windows.exe release/latest.yml \
