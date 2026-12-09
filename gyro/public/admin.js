@@ -366,7 +366,8 @@
       ["Last seen", date(data.lastSeenAt)], ["Email", data.email || "Unavailable"], ["Email status", data.email ? (data.emailVerified ? "Verified" : "Pending") : "Not linked"],
       ["Mobile", data.phone || "Unavailable"], ["Latest sign-in IP", data.lastIp || "—"],
       ["Device MAC", "Unavailable to websites"], ["Available wallet", currency(data.wallet.balance)],
-      ["Locked wallet", currency(data.wallet.lockedBalance)], ["Bonus wallet", currency(data.wallet.bonusBalance)]
+      ["Locked wallet", currency(data.wallet.lockedBalance)], ["Bonus wallet", currency(data.wallet.bonusBalance)],
+      ["Referral code used", data.referralCodeUsed || "—"]
     ];
     $("#player-details").innerHTML = `<div class="details-grid">${fields.map(([label,value]) => `<div class="detail"><span class="detail-label">${escapeHtml(label)}</span><span class="detail-value">${escapeHtml(value)}</span></div>`).join("")}</div>
       <div class="panel"><div class="panel-head"><div><div class="panel-title">Recent wallet activity</div><div class="panel-sub">UTR for deposits · UPI ID for withdrawals</div></div></div><div class="table-scroll">${data.activity.length ? `<table><thead><tr><th>Type</th><th>Amount</th><th>Reference</th><th>Status</th><th>Date</th></tr></thead><tbody>${data.activity.map(item => `<tr><td>${escapeHtml(item.kind)}</td><td>${escapeHtml(currency(item.amount))}</td><td class="mono">${escapeHtml(item.reference || "—")}</td><td>${statusPill(item.status)}</td><td>${escapeHtml(date(item.createdAt))}</td></tr>`).join("")}</tbody></table>` : `<div class="empty">No wallet activity recorded.</div>`}</div></div>

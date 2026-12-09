@@ -392,6 +392,7 @@ function mountAdminApi(api, guildId, client) {
     router.get("/players/:userId", ownerOnly, readLimit, async (req, res) => {
         const userId = req.params.userId;
         if (!/^[a-zA-Z0-9_-]{1,80}$/.test(userId)) return res.sendStatus(404);
+        const referralCodeUsed = await require("../services/referrals").getReferralCodeUsed(guildId, userId);
         const [account, wallet, transactions, session, ipSession, latestIp, tournament, playerBlock] = await Promise.all([
             Account.findById(userId).select("_id displayName username handle email phone emailVerifiedAt createdAt").lean(),
             Wallet.findOne({ guildId, userId }).select("balance lockedBalance bonusBalance").lean(),
@@ -417,6 +418,7 @@ function mountAdminApi(api, guildId, client) {
             joinedSource: account ? "Account created" : "First recorded activity",
             lastSeenAt: session?.lastSeenAt || session?.createdAt || null,
             lastIp: latestIp?.ip || ipSession?.ip || null,
+            referralCodeUsed,
             accountBlocked: Boolean(playerBlock),
             accountBlockReason: playerBlock?.reason || null,
             macAddress: null,

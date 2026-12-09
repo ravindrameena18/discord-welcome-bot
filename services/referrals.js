@@ -8,7 +8,7 @@ const { withWalletTransaction, creditBonusWallet } = require("./wallet");
 const schema = new mongoose.Schema({
     _id: String, guildId: String, userId: String, code: { type: String, unique: true },
     qualified: { type: Number, default: 0 }, referredBy: String, referredAt: Date,
-    appOnboarded: Boolean, promptPending: Boolean
+    appOnboarded: Boolean, promptPending: Boolean, referredCode: String
 });
 const Profile = mongoose.models.ReferralProfile || mongoose.model("ReferralProfile", schema);
 const marker = "GYRO_REFERRALS_V1";
@@ -108,7 +108,7 @@ async function applySignupReferral(guildId, userId, input) {
             }
             const updated = await Profile.updateOne(
                 { _id: invitee._id, referredBy: { $exists: false } },
-                { $set: { referredBy: owner.userId, referredAt: new Date(), promptPending: false, appOnboarded: true } },
+                { $set: { referredBy: owner.userId, referredCode: code, referredAt: new Date(), promptPending: false, appOnboarded: true } },
                 { session }
             );
             if (updated.modifiedCount !== 1) return { error: "A referral code has already been applied to this account." };
@@ -167,10 +167,22 @@ async function resolveSignupReferrer(guildId, inviteeId, input) {
     return owner.userId;
 }
 
-async function settleSignupReferral(session, guildId, inviteeId, referrerId) {
+async function getReferralCodeUsed(guildId, userId) {
+    const profile = await Profile.findById(guildId + ":" + userId).select("referredCode").lean();
+    return profile?.referredCode || null;
+}
+
+async function settleSignupReferral(session, guildId, inviteeId, referrerId, referralCode) {
     if (!referrerId) return;
     const profile = await Profile.findOneAndUpdate({_id:guildId+":"+referrerId},{$inc:{qualified:1}},{new:true,session});
     if (!profile) throw Error("Referral profile missing");
+    const inviteeProfile = await getReferralProfile(guildId, inviteeId);
+    const linked = await Profile.updateOne(
+        { _id: inviteeProfile._id, referredBy: { $exists: false } },
+        { $set: { referredBy: referrerId, referredCode: typeof referralCode === "string" ? referralCode.trim().toUpperCase() : "", referredAt: new Date() } },
+        { session }
+    );
+    if (linked.modifiedCount !== 1) throw Error("Referral has already been applied to this account");
     async function reward(recipient, key) {
         await Ledger.create([{_id:key,guildId,userId:recipient,kind:"referral_reward",amount:REFERRAL_REWARD,status:"paid"}],{session});
         await creditBonusWallet(session,guildId,recipient,REFERRAL_REWARD);
@@ -179,4 +191,4 @@ async function settleSignupReferral(session, guildId, inviteeId, referrerId) {
     await reward(referrerId,"referral-bonus:"+guildId+":"+inviteeId);
     return referrerId;
 }
-module.exports = { ensureReferralPanel, showReferral, getReferralProfile, setCustomReferralCode, markReferralOnboarding, canApplySignupReferral, consumeReferralPrompt, applySignupReferral, resolveSignupReferrer, settleSignupReferral, REFERRAL_REWARD };
+module.exports = { ensureReferralPanel, showReferral, getReferralProfile, getReferralCodeUsed, setCustomReferralCode, markReferralOnboarding, canApplySignupReferral, consumeReferralPrompt, applySignupReferral, resolveSignupReferrer, settleSignupReferral, REFERRAL_REWARD };

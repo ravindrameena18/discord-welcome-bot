@@ -296,7 +296,7 @@ function mountAuth(api, guildId) {
                     if (referrerId) {
                         account = await withWalletTransaction(async session => {
                             const [created] = await Account.create([accountRecord], { session });
-                            await settleSignupReferral(session, guildId, id, referrerId);
+                            await settleSignupReferral(session, guildId, id, referrerId, referralCode);
                             return created;
                         });
                     } else {
