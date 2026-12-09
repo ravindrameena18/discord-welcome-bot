@@ -370,12 +370,17 @@ function mountAdminApi(api, guildId, client) {
         ].join(" ")));
         rows.sort((a, b) => new Date(b.joinedAt || b.lastActivityAt || 0) - new Date(a.joinedAt || a.lastActivityAt || 0));
         const total = rows.length;
-        const pageRows = rows.slice((page - 1) * playerPageSize, page * playerPageSize).map(player => ({
+        const pageRows = rows.slice((page - 1) * playerPageSize, page * playerPageSize);
+        const blockedPlayers = await PlayerBlock.find({ guildId, userId: { $in: pageRows.map(player => player.id) } })
+            .select("userId").lean();
+        const blockedPlayerIds = new Set(blockedPlayers.map(block => block.userId));
+        const playersWithBlockState = pageRows.map(player => ({
             ...player,
+            accountBlocked: blockedPlayerIds.has(player.id),
             email: maskEmail(player.email),
             phone: maskPhone(player.phone)
         }));
-        res.json({ page, limit: playerPageSize, total, players: pageRows });
+        res.json({ page, limit: playerPageSize, total, players: playersWithBlockState });
     });
 
     router.get("/players/:userId", ownerOnly, readLimit, async (req, res) => {

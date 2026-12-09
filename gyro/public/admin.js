@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const $ = selector => document.querySelector(selector);
-  const state = { view: "overview", period: "today", kind: "all", paymentPeriod: "last90", paymentPage: 1, query: "", action: null, adminRole: null, campaignTab: "notify" };
+  const state = { view: "overview", period: "today", kind: "all", paymentPeriod: "last90", paymentPage: 1, playersPage: 1, query: "", action: null, adminRole: null, campaignTab: "notify" };
   const notificationInbox = { items: [], unreadCount: 0, filter: "all", page: 1, hasMore: false, open: false, loading: false, pendingRefresh: null };
   let lastNotificationRefreshAt = 0;
   const viewTitles = { overview: "Overview", players: "Players", payments: "Payments", security: "Security & blocks", audit: "Audit log", campaigns: "Campaigns" };
@@ -332,7 +332,7 @@
     const root = $("#view-root");
     root.innerHTML = pageHead("Players", "Search Gyro accounts and wallet-linked Discord members.", `<input id="player-search" class="search-input" type="search" maxlength="80" value="${escapeHtml(state.query)}" placeholder="Name, email, phone or ID"><button id="player-search-button" class="button primary">Search</button>`) + `<section class="panel"><div class="panel-head"><div><div class="panel-title">Player records</div><div class="panel-sub">Email and mobile are masked in this list. Open a profile to reveal them; that access is logged.</div></div><div id="player-count" class="muted"></div></div><div id="player-table" class="table-scroll">${tableSkeleton(6, 5)}</div><div id="player-pagination" class="panel-head"></div></section>
       <div class="small-note"><strong>IP history:</strong> the latest IP is available only for active sessions created after this feature goes live. MAC address is unavailable to websites.</div>`;
-    await loadPlayers();
+    await loadPlayers(state.playersPage);
   }
   async function loadPlayers(page = 1) {
     const query = new URLSearchParams({ page: String(page) });
@@ -340,12 +340,17 @@
     $("#player-table").innerHTML = tableSkeleton(6, 5);
     const data = await api("/players?" + query.toString());
     $("#player-count").textContent = `${data.total.toLocaleString("en-IN")} records`;
-    const table = data.players.length ? `<table><thead><tr><th>Player</th><th>Joined</th><th>Email / mobile</th><th>Latest IP</th><th>Wallet</th><th>Profile</th></tr></thead><tbody>${data.players.map(player => `
+    state.playersPage = data.page;
+    const table = data.players.length ? `<table class="players-table"><thead><tr><th>Player</th><th>Joined</th><th>Email / mobile</th><th>Latest IP</th><th>Wallet</th><th>Account actions</th><th>Profile</th></tr></thead><tbody>${data.players.map(player => `
       <tr><td><div class="player-cell"><span class="avatar">${escapeHtml(player.name.split(/\s+/).map(x => x[0]).slice(0,2).join("").toUpperCase())}</span><div><span class="player-name">${escapeHtml(player.name)}</span><span class="secondary">${escapeHtml(player.id)}${player.handle ? " · @" + escapeHtml(player.handle) : ""}</span></div></div></td>
       <td>${escapeHtml(date(player.joinedAt, false))}<span class="secondary">${escapeHtml(player.joinedSource)}</span></td>
       <td>${escapeHtml(player.email || "Unavailable")}<span class="secondary">${escapeHtml(player.phone || "Unavailable")}</span></td>
       <td class="mono">${escapeHtml(player.ip || "Not recorded")}</td>
       <td>${escapeHtml(currency((player.wallet?.balance || 0) + (player.wallet?.lockedBalance || 0) + (player.wallet?.bonusBalance || 0)))}</td>
+      <td><div class="player-row-actions"><span class="pill ${player.accountBlocked ? "red" : "green"}">${player.accountBlocked ? "Account blocked" : "Account active"}</span>${player.accountBlocked
+        ? `<button class="button small success" data-unblock-player="${escapeHtml(player.id)}" data-player-row-action>Unblock</button>`
+        : `<button class="button small danger" data-block-player="${escapeHtml(player.id)}" data-player-row-action>Block</button>`}
+        <button class="button small subtle" data-block-ip="${escapeHtml(player.ip || "")}" data-player-row-ip ${player.ip ? `title="Temporarily block ${escapeHtml(player.ip)}"` : "disabled title=\"No active-session IP recorded\""}>Block IP</button></div></td>
       <td><button class="button small" data-player-id="${escapeHtml(player.id)}">Details</button></td></tr>`).join("")}</tbody></table>` : `<div class="empty">No player records matched this search.</div>`;
     $("#player-table").innerHTML = table;
     const pages = Math.max(1, Math.ceil(data.total / data.limit));
@@ -365,11 +370,6 @@
     ];
     $("#player-details").innerHTML = `<div class="details-grid">${fields.map(([label,value]) => `<div class="detail"><span class="detail-label">${escapeHtml(label)}</span><span class="detail-value">${escapeHtml(value)}</span></div>`).join("")}</div>
       <div class="panel"><div class="panel-head"><div><div class="panel-title">Recent wallet activity</div><div class="panel-sub">UTR for deposits · UPI ID for withdrawals</div></div></div><div class="table-scroll">${data.activity.length ? `<table><thead><tr><th>Type</th><th>Amount</th><th>Reference</th><th>Status</th><th>Date</th></tr></thead><tbody>${data.activity.map(item => `<tr><td>${escapeHtml(item.kind)}</td><td>${escapeHtml(currency(item.amount))}</td><td class="mono">${escapeHtml(item.reference || "—")}</td><td>${statusPill(item.status)}</td><td>${escapeHtml(date(item.createdAt))}</td></tr>`).join("")}</tbody></table>` : `<div class="empty">No wallet activity recorded.</div>`}</div></div>
-      <div class="controls player-block-controls"><span class="pill ${data.accountBlocked ? "red" : "green"}">${data.accountBlocked ? "Account blocked" : "Account active"}</span>
-      ${data.accountBlocked
-        ? `<button class="button success" data-unblock-player="${escapeHtml(data.id)}">Unblock player</button>`
-        : `<button class="button danger" data-block-player="${escapeHtml(data.id)}">Block player</button>`}
-      ${data.lastIp ? `<button class="button subtle" data-block-ip="${escapeHtml(data.lastIp)}">Block this IP temporarily</button>` : ""}</div>
       ${data.accountBlockReason ? `<p class="privacy-note">Block reason: ${escapeHtml(data.accountBlockReason)}</p>` : ""}
       <p class="privacy-note">Opening a player profile is recorded in the admin audit log. IP records are limited to active sign-in sessions; no historical IP is inferred.</p>`;
     if (!$("#player-dialog").open) $("#player-dialog").showModal();
@@ -499,7 +499,10 @@
     }
     $("#action-dialog").close();
     showMessage(result?.warning ? `${result.message} ${result.warning}` : result?.message || "Action saved and recorded.", "success");
-    if (action.type === "player-block" || action.type === "player-unblock") await openPlayer(action.userId);
+    if (action.type === "player-block" || action.type === "player-unblock") {
+      if (action.fromRow) await loadPlayers(state.playersPage);
+      else await openPlayer(action.userId);
+    }
     else await views[state.view]();
   }
 
@@ -509,6 +512,7 @@
       const input = $("#player-search");
       if (!input) return;
       state.query = input.value.trim();
+      state.playersPage = 1;
       return safeLoad(() => loadPlayers(1));
     }
     const nav = event.target.closest("[data-view]");
@@ -541,11 +545,14 @@
     const review = event.target.closest("[data-payment-id]");
     if (review) return openAction({ type: "payment", id: review.dataset.paymentId, kind: review.dataset.kind, decision: review.dataset.decision });
     const block = event.target.closest("[data-block-ip]");
-    if (block) { $("#player-dialog").close(); return openAction({ type: "block", ip: block.dataset.blockIp }); }
+    if (block) {
+      if ($("#player-dialog").open) $("#player-dialog").close();
+      return openAction({ type: "block", ip: block.dataset.blockIp });
+    }
     const blockPlayer = event.target.closest("[data-block-player]");
-    if (blockPlayer) return openAction({ type: "player-block", userId: blockPlayer.dataset.blockPlayer });
+    if (blockPlayer) return openAction({ type: "player-block", userId: blockPlayer.dataset.blockPlayer, fromRow: blockPlayer.hasAttribute("data-player-row-action") });
     const unblockPlayer = event.target.closest("[data-unblock-player]");
-    if (unblockPlayer) return openAction({ type: "player-unblock", userId: unblockPlayer.dataset.unblockPlayer });
+    if (unblockPlayer) return openAction({ type: "player-unblock", userId: unblockPlayer.dataset.unblockPlayer, fromRow: unblockPlayer.hasAttribute("data-player-row-action") });
     const unblock = event.target.closest("[data-unblock-ip]");
     if (unblock) return openAction({ type: "unblock", ip: unblock.dataset.unblockIp });
     if (event.target.closest("#add-block")) return openAction({ type: "block", ip: "" });

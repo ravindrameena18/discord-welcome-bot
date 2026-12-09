@@ -36,6 +36,7 @@ html{scrollbar-color:#43536b #0b111a;scrollbar-width:thin}
 [hidden]{display:none!important}
 .role-badge{padding:5px 9px;border:1px solid #3b4d66;border-radius:999px;background:#162231;color:#b9c9de;font-size:11px;font-weight:750;white-space:nowrap}
 .player-block-controls{margin-top:14px}
+.players-table{min-width:1040px}.players-table th:nth-child(1){width:20%}.players-table th:nth-child(2){width:11%}.players-table th:nth-child(3){width:15%}.players-table th:nth-child(4){width:11%}.players-table th:nth-child(5){width:8%}.players-table th:nth-child(6){width:27%}.players-table th:nth-child(7){width:8%}.player-row-actions{display:flex;align-items:center;gap:5px;flex-wrap:wrap;min-width:245px}.player-row-actions .pill{white-space:nowrap}.player-row-actions .button{min-height:28px;padding:5px 8px;white-space:nowrap}
 .button:disabled{opacity:.42;cursor:not-allowed;filter:none}
 .button:disabled:hover{filter:none}
 .owner-only-note{color:var(--muted);font-size:10px;font-weight:700;white-space:nowrap}
