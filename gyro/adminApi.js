@@ -16,7 +16,7 @@ const { requireAdmin, requireOwner, revokeAdminSession, writeAdminAudit } = requ
 const { reviewStatus, reviewWalletRequest } = require("../services/walletAdminReview");
 const { withWalletTransaction } = require("../services/wallet");
 const { limitRequests } = require("./auth");
-const { notifyAllPlayers } = require("../services/gyroPushNotifications");
+const { notifyAllPlayers, notifyUser } = require("../services/gyroPushNotifications");
 
 const IST_OFFSET_MS = 330 * 60 * 1000;
 const allowedPeriods = new Set(["today", "last7", "last30", "last90"]);
@@ -433,7 +433,7 @@ function mountAdminApi(api, guildId, client) {
         const userId = req.params.userId;
         const reason = typeof req.body?.reason === "string" ? req.body.reason.trim() : "";
         if (!/^[a-zA-Z0-9_-]{1,80}$/.test(userId)) return res.sendStatus(404);
-        if (reason.length < 5 || reason.length > 300) return res.status(400).json({ error: "Enter a reason from 5 to 300 characters." });
+        if (reason.length < 5 || reason.length > 180) return res.status(400).json({ error: "Enter a message from 5 to 180 characters so it fits in the player notification." });
         const [account, wallet, transaction, tournament] = await Promise.all([
             Account.exists({ _id: userId }), Wallet.exists({ guildId, userId }),
             WalletTransaction.exists({ guildId, userId }), Tournament.exists({ guildId, "participants.userId": userId })
@@ -441,6 +441,15 @@ function mountAdminApi(api, guildId, client) {
         if (!account && !wallet && !transaction && !tournament) return res.sendStatus(404);
         const existing = await PlayerBlock.exists({ guildId, userId });
         if (existing) return res.status(409).json({ error: "This player is already blocked." });
+        const notice = await notifyUser(userId, "campaign_announcement", {
+            guildId,
+            id: `account-block:${userId}:${randomBytes(8).toString("hex")}`,
+            title: "Account block notice",
+            body: `Your Gyro account is being blocked. Reason: ${reason}`
+        });
+        if (!notice.stored || notice.delivered < 1) {
+            return res.status(409).json({ error: "The notice could not be delivered to this player, so the account was not blocked. Ask them to enable app notifications and try again." });
+        }
         const createdAt = new Date();
         try {
             await withWalletTransaction(async session => {
@@ -453,7 +462,7 @@ function mountAdminApi(api, guildId, client) {
             if (error?.code === 11000) return res.status(409).json({ error: "This player is already blocked." });
             throw error;
         }
-        res.status(201).json({ message: "Player account blocked and active sessions revoked." });
+        res.status(201).json({ message: "Notice delivered first. Player account blocked and active sessions revoked." });
     });
 
     router.delete("/players/:userId/block", ownerOnly, writeLimit, async (req, res) => {
@@ -583,17 +592,31 @@ function mountAdminApi(api, guildId, client) {
         const reason = typeof req.body?.reason === "string" ? req.body.reason.trim() : "";
         const durationMs = { "1d": 86400000, "7d": 7 * 86400000, "30d": 30 * 86400000 }[req.body?.duration];
         if (isIP(ip) === 0) return res.status(400).json({ error: "Enter one valid IPv4 or IPv6 address." });
-        if (reason.length < 5 || reason.length > 300) return res.status(400).json({ error: "Enter a reason from 5 to 300 characters." });
+        if (reason.length < 5 || reason.length > 178) return res.status(400).json({ error: "Enter a message from 5 to 178 characters so it fits in the player notification." });
         if (!durationMs) return res.status(400).json({ error: "Choose a 1, 7 or 30 day block." });
         const createdAt = new Date();
         const expiresAt = new Date(createdAt.getTime() + durationMs);
+        const durationLabel = { "1d": "1 day", "7d": "7 days", "30d": "30 days" }[req.body?.duration];
+        const affectedPlayers = await Session.distinct("userId", { ip, expiresAt: { $gt: createdAt } });
+        if (!affectedPlayers.length) {
+            return res.status(409).json({ error: "No active Gyro player session uses this IP, so there is no player to notify. The IP was not blocked." });
+        }
+        const notices = await Promise.all(affectedPlayers.map(userId => notifyUser(userId, "campaign_announcement", {
+            guildId,
+            id: `ip-block:${ip}:${userId}:${createdAt.getTime()}`,
+            title: "Network access notice",
+            body: `Gyro will block access from your network for ${durationLabel}. Reason: ${reason}`
+        })));
+        if (notices.some(notice => !notice.stored || notice.delivered < 1)) {
+            return res.status(409).json({ error: "The notice could not be delivered to every active player on this IP, so the IP was not blocked. Ask affected players to enable app notifications and try again." });
+        }
         await withWalletTransaction(async session => {
             await IpBlock.findOneAndUpdate({ guildId, ip }, {
                 $set: { reason, createdBy: req.gyroAdmin.id, createdAt, expiresAt }
             }, { upsert: true, new: true, runValidators: true, session });
             await writeAdminAudit(req.gyroAdmin, "ip.block", ip, reason, { expiresAt }, session);
         });
-        res.status(201).json({ message: "IP blocked temporarily.", ip, expiresAt });
+        res.status(201).json({ message: `Notice delivered to ${affectedPlayers.length} active player${affectedPlayers.length === 1 ? "" : "s"} first. IP blocked temporarily.`, ip, expiresAt });
     });
 
     router.delete("/ip-blocks/:ip", ownerOnly, writeLimit, async (req, res) => {

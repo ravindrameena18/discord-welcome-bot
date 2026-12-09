@@ -6,8 +6,8 @@
   <meta name="robots" content="noindex,nofollow">
   <title>Gyro Esports · Admin</title>
   <link rel="icon" href="data:,">
-    <link rel="stylesheet" href="admin.css?v=20261209-ip-block-picker-v1">
-    <script src="admin.js?v=20261209-ip-block-picker-v1" defer></script>
+    <link rel="stylesheet" href="admin.css?v=20261209-block-notice-v1">
+    <script src="admin.js?v=20261209-block-notice-v1" defer></script>
 </head>
 <body>
   <main id="login-panel" class="login-panel" hidden>
@@ -61,8 +61,9 @@
       <label id="block-ip-wrap" class="field" hidden>IP address
         <input id="block-ip-input" type="text" inputmode="decimal" maxlength="45" autocomplete="off" placeholder="IPv4 or IPv6 address">
       </label>
-      <label class="field">Reason
+      <label class="field"><span id="action-reason-caption">Reason</span>
         <textarea id="action-reason" rows="3" minlength="5" maxlength="300" required placeholder="Write a short reason (5–300 characters)"></textarea>
+        <span id="action-reason-hint" class="field-hint" hidden></span>
       </label>
       <label class="confirm-row"><input id="action-confirm" type="checkbox" required><span id="confirm-copy">I have checked this action.</span></label>
       <div class="dialog-actions"><button type="button" class="button subtle" data-close-dialog>Cancel</button><button id="action-submit" class="button primary" type="submit">Confirm</button></div>

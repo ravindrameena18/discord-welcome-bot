@@ -440,6 +440,10 @@
     $("#action-submit").textContent = "Confirm";
     confirm.checked = false;
     reason.value = "";
+    $("#action-reason-caption").textContent = "Reason";
+    $("#action-reason-hint").hidden = true;
+    reason.maxLength = 300;
+    reason.placeholder = "Write a short reason (5–300 characters)";
     if (action.type === "payment") {
       $("#dialog-title").textContent = `${action.decision === "reject" ? "Reject" : action.decision === "approve" ? "Approve" : "Mark withdrawal paid"} request`;
       $("#dialog-copy").textContent = action.decision === "paid"
@@ -453,17 +457,27 @@
       $("#action-submit").textContent = action.decision === "reject" ? "Reject request" : action.decision === "paid" ? "Mark paid" : "Approve deposit";
     } else if (action.type === "block") {
       $("#dialog-title").textContent = "Block IP temporarily";
-      $("#dialog-copy").textContent = "This network address will be prevented from using Gyro APIs until the block expires or you remove it. Shared or mobile IPs may affect other people.";
-      $("#confirm-copy").textContent = "I understand this can affect anyone sharing the same network address.";
+      $("#dialog-copy").textContent = "A notice will be sent to every active Gyro player using this IP before the network block. If any notice cannot be delivered, the IP will not be blocked. Shared or mobile IPs may affect other people.";
+      $("#confirm-copy").textContent = "I understand this can affect anyone sharing the IP, and the notice is sent first.";
+      $("#action-reason-caption").textContent = "Message to affected players";
+      $("#action-reason-hint").textContent = "This message is sent before the IP block. Maximum 178 characters.";
+      $("#action-reason-hint").hidden = false;
+      reason.maxLength = 178;
+      reason.placeholder = "Explain why access from this IP is being blocked";
       duration.hidden = false;
       ipField.hidden = false;
       $("#block-ip-input").value = action.ip || "";
-      $("#action-submit").textContent = "Block IP";
+      $("#action-submit").textContent = "Send notice & block IP";
     } else if (action.type === "player-block") {
       $("#dialog-title").textContent = "Block player account";
-      $("#dialog-copy").textContent = `Block ${action.userId}? This stops this account from using Gyro and revokes its active sessions. Other players on the same IP are not affected.`;
-      $("#confirm-copy").textContent = "I confirm this player's Gyro account should be blocked.";
-      $("#action-submit").textContent = "Block player";
+      $("#dialog-copy").textContent = `A notice will be sent to ${action.userId} first. If no active push device accepts it, the account will not be blocked. Blocking stops this account from using Gyro and revokes its active sessions.`;
+      $("#confirm-copy").textContent = "I confirm this notice should be sent before blocking the account.";
+      $("#action-reason-caption").textContent = "Message to player";
+      $("#action-reason-hint").textContent = "This message is sent before the account block. Maximum 180 characters.";
+      $("#action-reason-hint").hidden = false;
+      reason.maxLength = 180;
+      reason.placeholder = "Explain why this account is being blocked";
+      $("#action-submit").textContent = "Send notice & block";
     } else if (action.type === "player-unblock") {
       $("#dialog-title").textContent = "Unblock player account";
       $("#dialog-copy").textContent = `Remove the account block for ${action.userId}? They will be able to sign in again.`;

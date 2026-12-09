@@ -156,9 +156,9 @@ function eventData(event) {
 }
 
 async function persistNotification({ guildId, audience, recipientId, event }) {
-    if (!guildId || !recipientId || !event?.id) return;
+    if (!guildId || !recipientId || !event?.id) return false;
     try {
-        await GyroNotification.updateOne(
+        const result = await GyroNotification.updateOne(
             { guildId, audience, recipientId, eventKey: String(event.id).slice(0, 160) },
             { $setOnInsert: {
                 guildId,
@@ -172,8 +172,10 @@ async function persistNotification({ guildId, audience, recipientId, event }) {
             } },
             { upsert: true, setDefaultsOnInsert: true }
         );
+        return Boolean(result.acknowledged);
     } catch (error) {
         console.warn("Gyro notification history could not be saved.", safeCode(error));
+        return false;
     }
 }
 
@@ -212,23 +214,26 @@ async function notifyAdmins(guildId, type, details = {}) {
 
 async function deliverWebPush(subscription, event) {
     const config = getWebPush();
-    if (!config) return;
+    if (!config) return false;
     try {
         await config.provider.sendNotification({
             endpoint: subscription.endpoint,
             keys: { p256dh: subscription.p256dh, auth: subscription.auth }
         }, JSON.stringify(eventData(event)), { TTL: 86400, timeout: 10000, vapidDetails: config.vapidDetails });
+        return true;
     } catch (error) {
         if ([404, 410].includes(Number(error?.statusCode))) {
             await GyroPushSubscription.deleteOne({ _id: subscription._id, keyHash: subscription.keyHash }).catch(() => {});
         }
         console.warn("Gyro Web Push delivery failed.", safeCode(error));
+        return false;
     }
 }
 
 async function deliverFcm(subscriptions, event) {
     const provider = getFirebaseMessaging();
-    if (!provider || !subscriptions.length) return;
+    if (!provider || !subscriptions.length) return 0;
+    let delivered = 0;
     for (let offset = 0; offset < subscriptions.length; offset += 500) {
         const batch = subscriptions.slice(offset, offset + 500);
         try {
@@ -243,14 +248,16 @@ async function deliverFcm(subscriptions, event) {
                     : []);
             if (staleHashes.length) await GyroPushSubscription.deleteMany({ keyHash: { $in: staleHashes } });
             if (response.failureCount) console.warn("Some Gyro FCM deliveries failed.", response.failureCount);
+            delivered += response.successCount || 0;
         } catch (error) {
             console.warn("Gyro FCM delivery failed.", safeCode(error));
         }
     }
+    return delivered;
 }
 
 async function dispatch(subscriptions, event) {
-    if (!subscriptions.length) return;
+    if (!subscriptions.length) return { eligible: 0, delivered: 0 };
     const sessions = await Session.find({
         _id: { $in: subscriptions.map(subscription => subscription.sessionId) },
         expiresAt: { $gt: new Date() }
@@ -262,22 +269,26 @@ async function dispatch(subscriptions, event) {
     if (browserSubscriptions.length && !getWebPush()) console.warn("Gyro browser push is disabled; Web Push keys are not configured.");
     if (appSubscriptions.length && !getFirebaseMessaging()) console.warn("Gyro Android push is disabled; Firebase server credentials are not configured.");
     const appDelivery = deliverFcm(appSubscriptions, event);
+    let browserDelivered = 0;
     for (let i = 0; i < browserSubscriptions.length; i += 8) {
-        await Promise.all(browserSubscriptions.slice(i, i + 8).map(subscription => deliverWebPush(subscription, event)));
+        const results = await Promise.all(browserSubscriptions.slice(i, i + 8).map(subscription => deliverWebPush(subscription, event)));
+        browserDelivered += results.filter(Boolean).length;
     }
-    await appDelivery;
+    return { eligible: eligible.length, delivered: browserDelivered + await appDelivery };
 }
 
 async function notifyUser(userId, type, details) {
     const event = notificationEvent(type, details);
-    if (!userId || !event) return;
+    if (!userId || !event) return { stored: false, eligible: 0, delivered: 0 };
     try {
-        await persistNotification({ guildId: details?.guildId, audience: "player", recipientId: userId, event });
+        const stored = await persistNotification({ guildId: details?.guildId, audience: "player", recipientId: userId, event });
         const subscriptions = await GyroPushSubscription.find({ userId, expiresAt: { $gt: new Date() } })
             .select("+token +endpoint +p256dh +auth").lean();
-        await dispatch(subscriptions, event);
+        const delivery = await dispatch(subscriptions, event);
+        return { stored, ...delivery };
     } catch (error) {
         console.warn("Gyro player notification could not be sent.", safeCode(error));
+        return { stored: false, eligible: 0, delivered: 0 };
     }
 }
 
