@@ -282,6 +282,27 @@
     }).join("")}</tbody></table>`;
   }
 
+  async function refreshCampaignCodes(button) {
+    if (button.disabled) return;
+    const label = button.textContent;
+    const root = $("#campaign-codes-table");
+    button.disabled = true;
+    button.textContent = "Refreshing…";
+    root.setAttribute("aria-busy", "true");
+    root.innerHTML = tableSkeleton(6, 3);
+    try {
+      await loadCampaignCodes();
+      showMessage("Redeem codes refreshed.", "success");
+    } catch (error) {
+      root.innerHTML = `<div class="empty">${escapeHtml(error.message || "Redeem codes could not be refreshed.")}</div>`;
+      throw error;
+    } finally {
+      root.setAttribute("aria-busy", "false");
+      button.disabled = false;
+      button.textContent = label;
+    }
+  }
+
   async function submitCampaignNotification(form) {
     const submit = form.querySelector('[type="submit"]');
     submit.disabled = true;
@@ -502,7 +523,8 @@
       showMessage(result.message, "success");
       await loadCampaignNotifications();
     });
-    if (event.target.closest("#campaign-refresh")) return safeLoad(loadCampaignCodes);
+    const campaignRefresh = event.target.closest("#campaign-refresh");
+    if (campaignRefresh) return safeLoad(() => refreshCampaignCodes(campaignRefresh));
     const disableCampaign = event.target.closest("[data-campaign-disable]");
     if (disableCampaign) return safeLoad(async () => {
       if (!window.confirm("Disable this redeem code? Players will no longer be able to use it.")) return;
