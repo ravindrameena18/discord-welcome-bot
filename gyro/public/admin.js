@@ -492,10 +492,10 @@
       $("#action-submit").textContent = "Send notice & block IP";
     } else if (action.type === "player-block") {
       $("#dialog-title").textContent = "Block player account";
-      $("#dialog-copy").textContent = `A notice will be sent to ${action.userId} first. If no active push device accepts it, the account will not be blocked. Blocking stops this account from using Gyro and revokes its active sessions.`;
-      $("#confirm-copy").textContent = "I confirm this notice should be sent before blocking the account.";
+      $("#dialog-copy").textContent = `Gyro will try to send a notice to ${action.userId} first. The account will be blocked even if no push device can receive it. Blocking stops this account from using Gyro and revokes its active sessions.`;
+      $("#confirm-copy").textContent = "I confirm this account should be blocked.";
       $("#action-reason-caption").textContent = "Message to player";
-      $("#action-reason-hint").textContent = "This message is sent before the account block. Maximum 180 characters.";
+      $("#action-reason-hint").textContent = "Gyro will try to send this notice before the block. Maximum 180 characters.";
       $("#action-reason-hint").hidden = false;
       reason.maxLength = 180;
       reason.placeholder = "Explain why this account is being blocked";

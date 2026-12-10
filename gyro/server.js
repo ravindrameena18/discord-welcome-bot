@@ -20,6 +20,7 @@ const { withWalletTransaction, creditBonusWallet } = require("../services/wallet
 const { normalizePaymentReference, isDuplicatePaymentReference } = require("../services/paymentReference");
 const { proofExtension } = require("../services/paymentProof");
 const { getReferralProfile, consumeReferralPrompt, canApplySignupReferral, applySignupReferral, REFERRAL_REWARD } = require("../services/referrals");
+const { androidUpgradeStatus } = require("../services/androidAppVersion");
 
 const publicDir = path.join(__dirname, "public");
 const upload = multer({ limits: { fileSize: MAX_PROOF_BYTES, files: 1, fields: 4, parts: 6, fieldSize: 1024 } }).single("proof");
@@ -91,12 +92,30 @@ function mountGyro(app, client) {
     app.get("/health", (req, res) => res.send("Discord Bot is running!"));
     app.get("/gyro/gyro-admin-dashboard-preview.html", (req, res) => res.redirect(302, "/gyro/admin.html"));
     app.use("/gyro/api", api);
+    app.get("/gyro/app.html", async (req, res, next) => {
+        const status = await androidUpgradeStatus(req.get("User-Agent"));
+        const page = status?.required ? "app-upgrade.html" : "app.html";
+        if (status?.required) res.set("Cache-Control", "no-store");
+        res.sendFile(path.join(publicDir, page), error => {
+            if (error) next(error);
+        });
+    });
     app.use("/gyro", express.static(publicDir));
 
     api.use((req, res, next) => {
         res.set("Cache-Control", "no-store");
         if (!["GET", "HEAD"].includes(req.method) && req.get("X-Gyro-Request") !== "1") {
             return res.status(403).json({ error: "Invalid request." });
+        }
+        next();
+    });
+    api.use(async (req, res, next) => {
+        const status = await androidUpgradeStatus(req.get("User-Agent"));
+        if (status?.required) {
+            return res.status(426).json({
+                code: "APP_UPDATE_REQUIRED",
+                error: "Delete this app and upgrade now to the latest version."
+            });
         }
         if (!guildId) return res.status(503).json({ error: "Gyro is waiting for its Discord server configuration." });
         next();

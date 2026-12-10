@@ -480,14 +480,15 @@ function mountAdminApi(api, guildId, client) {
         if (!account && !wallet && !transaction && !tournament) return res.sendStatus(404);
         const existing = await PlayerBlock.exists({ guildId, userId });
         if (existing) return res.status(409).json({ error: "This player is already blocked." });
-        const notice = await notifyUser(userId, "campaign_announcement", {
-            guildId,
-            id: `account-block:${userId}:${randomBytes(8).toString("hex")}`,
-            title: "Account block notice",
-            body: `Your Gyro account is being blocked. Reason: ${reason}`
-        });
-        if (!notice.stored || notice.delivered < 1) {
-            return res.status(409).json({ error: "The notice could not be delivered to this player, so the account was not blocked. Ask them to enable app notifications and try again." });
+        try {
+            await notifyUser(userId, "campaign_announcement", {
+                guildId,
+                id: `account-block:${userId}:${randomBytes(8).toString("hex")}`,
+                title: "Account block notice",
+                body: `Your Gyro account is being blocked. Reason: ${reason}`
+            });
+        } catch (error) {
+            console.warn("Could not send the player block notice; continuing with the block.", error?.message || "unknown error");
         }
         const createdAt = new Date();
         try {
@@ -501,7 +502,7 @@ function mountAdminApi(api, guildId, client) {
             if (error?.code === 11000) return res.status(409).json({ error: "This player is already blocked." });
             throw error;
         }
-        res.status(201).json({ message: "Notice delivered first. Player account blocked and active sessions revoked." });
+        res.status(201).json({ message: "Player account blocked and active sessions revoked. The notice was sent when delivery was available." });
     });
 
     router.delete("/players/:userId/block", ownerOnly, writeLimit, async (req, res) => {

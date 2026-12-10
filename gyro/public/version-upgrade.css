@@ -1,0 +1,91 @@
+:root {
+    --gyro-background: #10121a;
+    --gyro-surface: #191c27;
+    --gyro-border: #34394a;
+    --gyro-gold: #ffda83;
+    color-scheme: dark;
+    font-family: Inter, "Segoe UI", Roboto, Arial, sans-serif;
+    background: var(--gyro-background);
+    color: #f6f7fb;
+}
+
+* { box-sizing: border-box; }
+
+body {
+    min-height: 100vh;
+    min-height: 100dvh;
+    margin: 0;
+    display: grid;
+    place-items: center;
+    padding: max(24px, env(safe-area-inset-top, 0px)) max(24px, env(safe-area-inset-right, 0px))
+        max(24px, env(safe-area-inset-bottom, 0px)) max(24px, env(safe-area-inset-left, 0px));
+    background: radial-gradient(ellipse at 50% 0, #27231b 0, var(--gyro-background) 58%);
+}
+
+.upgrade-card {
+    width: min(100%, 520px);
+    padding: clamp(28px, 7vw, 48px);
+    border: 1px solid var(--gyro-border);
+    border-radius: 24px;
+    background: var(--gyro-surface);
+    box-shadow: 0 24px 80px #0007;
+    text-align: center;
+}
+
+.brand-mark {
+    width: 72px;
+    height: 72px;
+    margin: 0 auto 18px;
+    border-radius: 20px;
+    object-fit: cover;
+}
+
+.eyebrow {
+    margin: 0 0 12px;
+    color: var(--gyro-gold);
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: .18em;
+}
+
+h1 {
+    margin: 0;
+    font-size: clamp(26px, 6vw, 36px);
+    line-height: 1.12;
+}
+
+.description {
+    margin: 18px 0 26px;
+    color: #c3c7d4;
+    font-size: 17px;
+    line-height: 1.6;
+}
+
+.upgrade-button {
+    display: grid;
+    min-height: 52px;
+    place-items: center;
+    padding: 16px 20px;
+    border-radius: 14px;
+    background: var(--gyro-gold);
+    color: #19140a;
+    font-size: 17px;
+    font-weight: 800;
+    text-decoration: none;
+    touch-action: manipulation;
+    transition: filter 120ms ease;
+}
+
+.upgrade-button:active { filter: brightness(.92); }
+
+.upgrade-button:focus-visible {
+    outline: 3px solid #d8b6ff;
+    outline-offset: 4px;
+}
+
+.help-text {
+    margin: 18px 0 0;
+    color: #959bad;
+    font-size: 13px;
+    line-height: 1.5;
+}

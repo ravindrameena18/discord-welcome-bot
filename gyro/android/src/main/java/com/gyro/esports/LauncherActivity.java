@@ -90,7 +90,8 @@ public final class LauncherActivity extends Activity {
         web.setBackgroundColor(GYRO_BACKGROUND);
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
-        web.getSettings().setUserAgentString(web.getSettings().getUserAgentString() + " GyroAndroid GyroExternalOAuth");
+        web.getSettings().setUserAgentString(web.getSettings().getUserAgentString() +
+            " GyroAndroid/" + BuildConfig.VERSION_NAME + " GyroExternalOAuth");
         web.getSettings().setAllowFileAccess(false);
         web.getSettings().setAllowContentAccess(false);
         web.addJavascriptInterface(new GyroPushBridge(), "GyroAndroidPush");
