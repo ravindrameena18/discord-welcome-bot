@@ -536,6 +536,12 @@ input::-webkit-inner-spin-button, input::-webkit-outer-spin-button { -webkit-app
 .notification-mark-all{padding-inline:4px;color:var(--accent)}
 .notification-mark-all:disabled{opacity:.45;cursor:default}
 .notification-list{min-height:92px;overflow:auto;padding:10px 12px 6px;overscroll-behavior:contain}
+.gyro-windows .notification-list{scrollbar-width:thin;scrollbar-color:#555b70 transparent}
+.gyro-windows .notification-list::-webkit-scrollbar{width:8px}
+.gyro-windows .notification-list::-webkit-scrollbar-track{background:transparent}
+.gyro-windows .notification-list::-webkit-scrollbar-thumb{min-height:40px;border:2px solid transparent;border-radius:999px;background:#555b70;background-clip:padding-box}
+.gyro-windows .notification-list::-webkit-scrollbar-thumb:hover{background:var(--accent);background-clip:padding-box}
+.gyro-windows .notification-list::-webkit-scrollbar-button{display:none;width:0;height:0}
 .notification-item{position:relative;display:grid;width:100%;grid-template-columns:42px minmax(0,1fr) 8px;align-items:start;gap:11px;padding:13px 12px;margin:0 0 7px;border:1px solid transparent;border-radius:14px;background:transparent;color:inherit;text-align:left;cursor:pointer}
 .notification-item:hover,.notification-item:focus-visible{border-color:var(--line);background:var(--accent-surface)}
 .notification-item.is-unread{border-color:color-mix(in srgb,var(--accent) 25%,transparent);background:color-mix(in srgb,var(--accent) 6%,var(--panel))}
