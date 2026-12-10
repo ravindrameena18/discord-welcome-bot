@@ -7,8 +7,8 @@
     <title>Gyro | Player app</title>
     <link rel="icon" href="/gyro/icon-192.png?v=silver-gr-clear">
     <link rel="apple-touch-icon" href="/gyro/icon-192.png?v=silver-gr-clear">
-    <link rel="stylesheet" href="/gyro/gyro.css?v=20261209-notification-feedback-v1">
-    <script src="/gyro/app.js?v=20261209-notification-feedback-v1" defer></script>
+    <link rel="stylesheet" href="/gyro/gyro.css?v=20261210-room-history-tab-v1">
+    <script src="/gyro/app.js?v=20261210-room-history-tab-v1" defer></script>
 </head>
 <body class="player-page is-booting">
     <div class="startup-skeleton" id="startup-skeleton" role="status" aria-label="Loading Gyro" aria-busy="true">
@@ -58,11 +58,6 @@
                     <button type="button" class="button secondary profile-tool" id="push-enable" hidden>
                         <span class="profile-tool-mark" aria-hidden="true">ALERT</span>
                         <span class="profile-tool-copy"><strong>Enable notifications</strong><small id="push-status">Get payment and tournament updates</small></span>
-                        <span class="profile-tool-arrow" aria-hidden="true">›</span>
-                    </button>
-                    <button type="button" class="button secondary profile-tool" id="match-history">
-                        <span class="profile-tool-mark" aria-hidden="true">MH</span>
-                        <span class="profile-tool-copy"><strong>Match history</strong><small>Your tournament entries</small></span>
                         <span class="profile-tool-arrow" aria-hidden="true">›</span>
                     </button>
                 </nav>
@@ -203,6 +198,11 @@
             <section class="panel" id="rooms" hidden>
                 <h2>Room information</h2>
                 <div id="room-list" class="room-list"></div>
+                <button type="button" class="button secondary profile-tool room-history-tool" id="room-history" hidden>
+                    <span class="profile-tool-mark" aria-hidden="true">RH</span>
+                    <span class="profile-tool-copy"><strong>Room history</strong><small>Your tournament entries</small></span>
+                    <span class="profile-tool-arrow" aria-hidden="true">›</span>
+                </button>
                 <footer class="social-footer" aria-label="Join Gyro communities">
                     <h2>Join the Gyro community</h2>
                     <nav class="landing-social-links" aria-label="Gyro social links">

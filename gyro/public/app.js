@@ -449,7 +449,7 @@ async function registerPush(promptPermission) {
         const token = await requestNativePushToken(promptPermission);
         await api("/push/register", { method: "POST", body: { transport: "fcm", token } });
         const button = select("push-enable");
-        if (document.activeElement === button) select("match-history").focus();
+        if (document.activeElement === button) select("profile").querySelector("summary").focus();
         button.hidden = true;
         return;
     }
@@ -1088,6 +1088,7 @@ function renderDashboard(next) {
     document.body.classList.remove("is-booting");
     select("account").hidden = Boolean(next.username);
     select("profile").hidden = !next.username;
+    select("room-history").hidden = !next.username;
     select("player-brand").hidden = Boolean(next.username);
     select("push-enable").hidden = true;
     if (!next.username) select("profile").open = false;
@@ -1342,11 +1343,11 @@ select("edit-profile-name").addEventListener("click", () => {
     showDialog("Change profile name", content);
 });
 
-select("match-history").addEventListener("click", () => {
+select("room-history").addEventListener("click", () => {
     const history = dashboard?.matchHistory || [];
     const content = element("div", undefined, "match-history-list");
     if (!history.length) {
-        content.append(element("p", "You have not joined any tournaments yet."));
+        content.append(element("p", "You do not have any room entries yet."));
     } else {
         const statuses = { pending: "Awaiting approval", approved: "Approved · RSVP open", closed: "Approved · RSVP closed", rejected: "Not approved" };
         for (const match of history) {
@@ -1358,8 +1359,7 @@ select("match-history").addEventListener("click", () => {
             content.append(card);
         }
     }
-    profile.open = false;
-    showDialog("Match history", content, "match-history-dialog");
+    showDialog("Room history", content, "room-history-dialog");
 });
 
 function showCommunityView(view) {

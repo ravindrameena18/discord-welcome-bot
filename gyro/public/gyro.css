@@ -114,6 +114,7 @@ h1, h2, h3, p { margin: 0 0 .75rem; overflow-wrap: anywhere; }
 .match-history-item h3 { margin: 0; font-size: 1rem; }
 .match-history-item .tournament-id { margin-top: .3rem; }
 .match-history-meta { margin: .45rem 0 0; color: var(--muted); font-size: .875rem; }
+.room-history-tool { margin: 1rem 0; }
 .leaderboard-content { display: grid; gap: .8rem; }
 .leaderboard-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
 .leaderboard-tab { min-height: 2.75rem; padding-inline: .55rem; }
