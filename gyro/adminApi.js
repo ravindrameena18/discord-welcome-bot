@@ -370,6 +370,16 @@ function mountAdminApi(api, guildId, client) {
             if (player) player.ip = record.ip;
         }
 
+        const accountsPerIp = new Map();
+        for (const player of players.values()) {
+            const ip = typeof player.ip === "string" ? player.ip.trim().toLowerCase() : "";
+            if (ip) accountsPerIp.set(ip, (accountsPerIp.get(ip) || 0) + 1);
+        }
+        for (const player of players.values()) {
+            const ip = typeof player.ip === "string" ? player.ip.trim().toLowerCase() : "";
+            player.sharedIpAccounts = ip ? accountsPerIp.get(ip) || 0 : 0;
+        }
+
         let rows = [...players.values()];
         if (regex) rows = rows.filter(player => regex.test([
             player.id, player.name, player.handle || "", player.email || "", player.phone || "", player.ip || ""

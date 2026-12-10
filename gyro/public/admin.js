@@ -355,7 +355,7 @@
       <tr><td><div class="player-cell"><span class="avatar">${escapeHtml(player.name.split(/\s+/).map(x => x[0]).slice(0,2).join("").toUpperCase())}</span><div><span class="player-name">${escapeHtml(player.name)}</span><span class="secondary">${escapeHtml(player.id)}${player.handle ? " · @" + escapeHtml(player.handle) : ""}</span></div></div></td>
       <td>${escapeHtml(date(player.joinedAt, false))}<span class="secondary">${escapeHtml(player.joinedSource)}</span></td>
       <td>${escapeHtml(player.email || "Unavailable")}<span class="secondary">${escapeHtml(player.phone || "Unavailable")}</span></td>
-      <td class="mono">${escapeHtml(player.ip || "—")}</td>
+      <td><span class="mono">${escapeHtml(player.ip || "—")}</span>${player.sharedIpAccounts > 1 ? `<span class="pill red shared-ip-flag" title="${escapeHtml(player.sharedIpAccounts)} Gyro accounts currently share this latest sign-in IP">⚑ Shared IP · ${escapeHtml(player.sharedIpAccounts)} accounts</span>` : ""}</td>
       <td>${escapeHtml(currency((player.wallet?.balance || 0) + (player.wallet?.lockedBalance || 0) + (player.wallet?.bonusBalance || 0)))}</td>
       <td><div class="player-row-actions"><span class="pill ${player.accountBlocked ? "red" : "green"}">${player.accountBlocked ? "Account blocked" : "Account active"}</span>${player.accountBlocked
         ? `<button class="button small success" data-unblock-player="${escapeHtml(player.id)}" data-player-row-action>Unblock</button>`
