@@ -9,7 +9,7 @@ const notificationSchema = new mongoose.Schema({
     type: { type: String, required: true, maxlength: 48 },
     title: { type: String, required: true, maxlength: 100 },
     body: { type: String, required: true, maxlength: 240 },
-    target: { type: String, enum: ["wallet", "tournaments", "overview", "payments"], required: true },
+    target: { type: String, enum: ["wallet", "tournaments", "rooms", "overview", "payments"], required: true },
     readBy: { type: [String], default: [] }
 }, { timestamps: { createdAt: true, updatedAt: false } });
 

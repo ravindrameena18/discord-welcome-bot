@@ -5,6 +5,7 @@ const Ledger = require("../models/WalletTransaction");
 const config = require("../config/config.json");
 const { creditWallet, withWalletTransaction } = require("../services/wallet");
 const { Account } = require("../models/GyroAccount");
+const { notifyUser } = require("../services/gyroPushNotifications");
 
 async function publishProofs(guild, tournament) {
     const pending = { guildId: guild.id, tournamentId: tournament.id, kind: "tournament_win", status: "paid", proofBatch: { $exists: true }, proofPosted: false };
@@ -110,21 +111,27 @@ module.exports = {
             if(!/^[1-9]\d{0,8}$/.test(raw)) return page(i,t,Number(n),"Enter positive whole rupees. Nothing credited.");
             awards.push({userId:p.userId,amount:Number(raw)});
         }
-        const count=await withWalletTransaction(async session=>{
-            if(!awards.length) return 0;
+        const credited=await withWalletTransaction(async session=>{
+            if(!awards.length) return [];
             const locked=await Tournament.updateOne(filter,{$inc:{__v:1}},{session});
             if(!locked.matchedCount) throw Error("Tournament no longer available");
-            let credited=0;
+            const newlyCredited=[];
             for(const award of awards){
                 const key="win:"+id+":"+award.userId;
                 if(await Ledger.exists({_id:key}).session(session)) continue;
                 await Ledger.create([{_id:key,guildId:i.guildId,...award,kind:"tournament_win",status:"paid",proofBatch:i.id,proofPosted:false,tournamentId:id,tournamentName:t.name,reviewedBy:i.user.id,reviewedAt:new Date()}],{session});
                 await creditWallet(session,i.guildId,award.userId,award.amount);
-                credited++;
+                newlyCredited.push(award);
             }
-            return credited;
+            return newlyCredited;
         });
+        await Promise.all(credited.map(award => notifyUser(award.userId,"tournament_win",{
+            guildId:i.guildId,
+            id:"win:"+id+":"+award.userId,
+            amount:award.amount,
+            name:t.name
+        })));
         const notice = await proofNotice(i.guild,t);
-        return page(i,t,Number(n),"Players credited: "+count+". "+notice);
+        return page(i,t,Number(n),"Players credited: "+credited.length+". "+notice);
     }
 };

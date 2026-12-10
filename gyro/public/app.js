@@ -102,18 +102,26 @@ function inspectDashboardSounds(next) {
         observedSoundUser = userKey;
         observedActivity = new Map(activity.filter(item => item.id).map(item => [item.id, item.status]));
         observedTournaments = new Set(tournaments.filter(item => item.id).map(item => item.id));
-        observedRooms = new Set(tournaments.filter(item => item.id && item.room).map(item => `${item.id}:${item.room.id}:${item.room.expiresAt}`));
+        observedRooms = new Set(tournaments.filter(item => item.id && item.room).map(item => `${item.id}:${item.room.expiresAt}`));
         return;
     }
 
     let referralReward = false;
-    let notificationEvent = false;
     for (const item of activity) {
         if (!item.id) continue;
         const previousStatus = observedActivity.get(item.id);
         if (previousStatus !== item.status) {
             const type = item.kind + "_" + item.status;
-            if (Object.hasOwn(pushMessages, type)) showGyroPush({ type, id: type + ":" + item.id });
+            if (type === "tournament_win_paid") {
+                const source = item.tournamentName ? " from " + item.tournamentName : "";
+                showGyroPush({
+                    type: "tournament_win",
+                    id: "tournament_win:" + item.id,
+                    body: `${money.format(item.amount)} winnings${source} were added to your Gyro wallet.`
+                });
+            } else if (Object.hasOwn(pushMessages, type)) {
+                showGyroPush({ type, id: type + ":" + item.id });
+            }
             if (type === "referral_reward_paid") referralReward = true;
         }
         observedActivity.set(item.id, item.status);
@@ -125,12 +133,13 @@ function inspectDashboardSounds(next) {
             showGyroPush({ type: "tournament_created", id: "tournament_created:" + tournament.id, title: tournament.name });
         }
         if (tournament.room) {
-            const roomKey = `${tournament.id}:${tournament.room.id}:${tournament.room.expiresAt}`;
-            if (rememberSoundEvent(observedRooms, roomKey)) notificationEvent = true;
+            const roomKey = `${tournament.id}:${tournament.room.expiresAt}`;
+            if (rememberSoundEvent(observedRooms, roomKey) && !window.GyroAndroidPush && !isGyroWindows) {
+                showGyroPush({ type: "room_ready", id: "room_ready:" + roomKey });
+            }
         }
     }
     if (referralReward) playDashboardSound("payment");
-    else if (notificationEvent) playDashboardSound("notification");
 }
 
 function showSection() {
@@ -190,6 +199,8 @@ const pushMessages = {
     referral_reward_paid: ["Referral bonus received", "₹5 in tournament bonus funds was added to your Gyro wallet."],
     campaign_announcement: ["Gyro update", "Open Gyro to see the latest update."],
     campaign_reward_paid: ["Reward code redeemed", "A locked tournament bonus was added to your Gyro wallet."],
+    tournament_win: ["Tournament winnings credited", "Your tournament winnings were added to your Gyro wallet."],
+    room_ready: ["Gyro room is ready", "Tap to open your private room details."],
     tournament_created: ["New Gyro tournament", "A new tournament is open to join."],
     tournament_entry_approved: ["Entry approved", "Your tournament entry was approved."],
     tournament_entry_rejected: ["Entry declined", "Your tournament entry was not approved."]
@@ -204,23 +215,25 @@ const notificationInbox = { items: [], allItems: [], unreadCount: 0, filter: "al
 let lastNotificationCountAt = 0;
 
 function showGyroPush(notification) {
-    if (!notification || !Object.hasOwn(pushMessages, notification.type)) return false;
-    if (!dashboard?.username && notification.type !== "tournament_created") return false;
+    if (!notification) return false;
     const id = String(notification.id || "");
+    const type = notification.type === "tournament_created" && id.startsWith("room_ready:") ? "room_ready" : notification.type;
+    if (!Object.hasOwn(pushMessages, type)) return false;
+    if (!dashboard?.username && type !== "tournament_created") return false;
     if (id && !rememberSoundEvent(seenPushEvents, id, 100)) return true;
-    const [title, body] = pushMessages[notification.type];
-    const entryDecision = notification.type === "tournament_entry_approved" || notification.type === "tournament_entry_rejected";
-    const tournament = notification.type === "tournament_created" || notification.type === "campaign_announcement" || entryDecision;
+    const [title, body] = pushMessages[type];
+    const entryDecision = type === "tournament_entry_approved" || type === "tournament_entry_rejected";
+    const tournament = type === "tournament_created" || type === "campaign_announcement" || entryDecision;
     select("gyro-push-title").textContent = String(notification.title || title).slice(0, 100);
     select("gyro-push-body").textContent = String(notification.body || body).slice(0, 180);
-    select("gyro-push-open").href = tournament ? "#tournaments" : "#wallet";
+    select("gyro-push-open").href = type === "room_ready" ? "#rooms" : tournament ? "#tournaments" : "#wallet";
     const toast = select("gyro-push-toast");
     toast.hidden = false;
     clearTimeout(pushToastTimer);
     pushToastTimer = setTimeout(() => { toast.hidden = true; }, 9000);
-    const sound = notification.type === "tournament_entry_approved" ? "entryApproved"
-        : notification.type === "tournament_entry_rejected" ? "entryCancelled"
-            : notification.type === "campaign_announcement" || tournament ? "notification" : "payment";
+    const sound = type === "tournament_entry_approved" ? "entryApproved"
+        : type === "tournament_entry_rejected" ? "entryCancelled"
+            : tournament || type === "room_ready" ? "notification" : "payment";
     playDashboardSound(sound);
     void refreshPlayerNotifications({ countOnly: true });
     return true;
@@ -253,9 +266,9 @@ function renderPlayerNotifications() {
             const button = element("button", undefined, "notification-item" + (item.isRead ? "" : " is-unread"));
             button.type = "button";
             button.dataset.notificationId = item.id;
-            button.dataset.notificationTarget = ["wallet", "tournaments"].includes(item.target) ? item.target : "tournaments";
+            button.dataset.notificationTarget = ["wallet", "tournaments", "rooms"].includes(item.target) ? item.target : "tournaments";
             button.setAttribute("role", "listitem");
-            const icon = item.type.includes("deposit") || item.type.includes("referral_reward") || item.type.includes("campaign_reward") ? "₹"
+            const icon = item.type.includes("deposit") || item.type.includes("referral_reward") || item.type.includes("campaign_reward") || item.type.includes("tournament_win") ? "₹"
                 : item.type.includes("withdrawal") ? "↗"
                     : item.type.includes("approved") ? "✓"
                         : item.type.includes("rejected") ? "×" : "★";
@@ -409,7 +422,7 @@ select("notification-list").addEventListener("click", async event => {
         notificationInbox.open = false;
         select("notification-panel").hidden = true;
         select("notification-bell").setAttribute("aria-expanded", "false");
-        location.hash = target === "wallet" ? "#wallet" : "#tournaments";
+        location.hash = "#" + target;
     } catch (error) {
         message("feedback", error.message);
     }
@@ -1026,7 +1039,7 @@ function roomCredential(label, value, matchName) {
 
 function renderRooms(next) {
     const available = next.tournaments.filter(match => match.entry?.status === "approved" && match.room);
-    const rooms = available.map(match => {
+    const roomCard = match => {
         const card = element("article", undefined, "room-card");
         card.append(element("h3", match.name));
         const player = element("p", "In-game name · " + (match.entry.gameName || "—") + "  •  Gaming UID · " + (match.entry.gameUid || "—"), "room-player");
@@ -1036,8 +1049,13 @@ function renderRooms(next) {
         details.append(roomCredential("Password", match.room.password, match.name));
         card.append(details);
         return card;
-    });
-    select("room-list").replaceChildren(...rooms);
+    };
+    select("room-list").replaceChildren(...available.map(roomCard));
+    // The installed APK opens system tournament alerts on Matches.
+    const androidRooms = select("android-ready-rooms");
+    const showOnMatches = Boolean(window.GyroAndroidPush && available.length);
+    androidRooms.hidden = !showOnMatches;
+    androidRooms.replaceChildren(...(showOnMatches ? available.map(roomCard) : []));
 }
 
 function matchCard(match) {
@@ -1080,9 +1098,6 @@ function matchCard(match) {
             rejected: "Entry declined",
             approved: match.entry.slot ? "Entry approved · Slot " + match.entry.slot : "Entry approved"
         }[match.entry.status], "entry-status entry-" + match.entry.status));
-    }
-    if (match.room && new Date(match.room.expiresAt) > new Date()) {
-        article.append(roomDetails(match));
     }
     if (joinable(match) && (!match.entry || match.entry.status === "rejected")) {
         article.append(button(match.entry ? "Request again" : "Join tournament", () => joinDialog(match), "match-action"));

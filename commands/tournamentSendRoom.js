@@ -2,6 +2,8 @@ const { SlashCommandBuilder, PermissionsBitField, EmbedBuilder } = require("disc
 const config = require("../config/config.json");
 const Tournament = require("../models/Tournament");
 const { playerDetailsFields } = require("../services/tournamentPlayerDetails");
+const { notifyUser } = require("../services/gyroPushNotifications");
+const { ROOM_CREDENTIAL_TTL_MS, scheduleRoomCredentialExpiry } = require("../services/roomCredentialExpiry");
 
 module.exports = {
     data: new SlashCommandBuilder()
@@ -47,9 +49,9 @@ module.exports = {
             return interaction.editReply("Close RSVPs first with /tournament-close so the roster is locked.");
         }
 
-        const approvedIds = tournament.participants
+        const approvedIds = [...new Set(tournament.participants
             .filter(participant => participant.status === "approved")
-            .map(participant => participant.userId);
+            .map(participant => participant.userId))];
         if (!approvedIds.length) {
             return interaction.editReply("There are no approved players to receive the room details.");
         }
@@ -64,8 +66,14 @@ module.exports = {
         };
         tournament.roomCredentialsExpiredAt = null;
         await tournament.save();
-        const { scheduleRoomCredentialExpiry } = require("../services/roomCredentialExpiry");
         scheduleRoomCredentialExpiry(tournament);
+
+        const expiresAt = new Date(+tournament.roomCredentials.sentAt + ROOM_CREDENTIAL_TTL_MS);
+        const alerts = Promise.all(approvedIds.map(userId => notifyUser(userId, "room_ready", {
+            guildId: interaction.guildId,
+            id: tournamentId + ":" + expiresAt.toISOString(),
+            expiresAt: +expiresAt
+        })));
 
         let sent = 0;
         let failed = 0;
@@ -101,8 +109,10 @@ module.exports = {
             }
         }
 
+        const alertedPlayers = (await alerts).filter(alert => alert.delivered > 0).length;
         return interaction.editReply(
             "Room details delivered to " + sent + " Discord DM(s) and available to " + appPlayers + " Gyro player(s). " +
+            "Push providers accepted alerts for " + alertedPlayers + " approved player(s). " +
             (failed ? failed + " Discord player(s) can use /my-room with tournament ID " + tournament._id + "." : "")
         );
     }

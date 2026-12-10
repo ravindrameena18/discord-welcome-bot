@@ -99,6 +99,20 @@ function notificationEvent(type, details = {}) {
             target: "wallet",
             sound: "payment"
         },
+        tournament_win: {
+            title: "Tournament winnings credited",
+            body: "Your tournament winnings were added to your Gyro wallet.",
+            target: "wallet",
+            sound: "payment",
+            androidType: "campaign_reward_paid"
+        },
+        room_ready: {
+            title: "Gyro room is ready",
+            body: "Tap to open your private room details.",
+            target: "rooms",
+            sound: "notification",
+            androidType: "tournament_created"
+        },
         tournament_created: {
             title: "New Gyro tournament",
             body: "A new tournament is open to join.",
@@ -129,6 +143,13 @@ function notificationEvent(type, details = {}) {
     if (type === "campaign_reward_paid" && Number.isFinite(Number(details.amount))) {
         result.body = `${new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 }).format(Number(details.amount))} in locked tournament bonus funds was added to your Gyro wallet.`;
     }
+    if (type === "tournament_win" && Number.isFinite(Number(details.amount))) {
+        const amount = `₹${new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 }).format(Number(details.amount))}`;
+        const name = typeof details.name === "string"
+            ? details.name.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 72)
+            : "";
+        result.body = `${amount} winnings${name ? ` from ${name}` : ""} were added to your Gyro wallet.`.slice(0, 240);
+    }
     if (type === "tournament_created" && typeof details.name === "string") {
         const name = details.name.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 72);
         if (name) result.title = name;
@@ -141,18 +162,24 @@ function notificationEvent(type, details = {}) {
                 : `Your request to join ${name} was declined.`;
         }
     }
+    if (type === "room_ready") result.expiresAt = details.expiresAt;
     return { id: details.id ? `${type}:${details.id}` : randomUUID(), type, ...result };
 }
 
-function eventData(event) {
+function eventData(event, android = false) {
     return {
         id: event.id,
-        type: event.type,
+        // The current APK uses its existing tournament and payment channels.
+        type: android && event.androidType ? event.androidType : event.type,
         title: event.title,
         body: event.body,
         target: event.target,
         sound: event.sound
     };
+}
+
+function remainingPushTime(event) {
+    return event.expiresAt ? Math.max(0, event.expiresAt - Date.now()) : 86400000;
 }
 
 async function persistNotification({ guildId, audience, recipientId, event }) {
@@ -214,12 +241,13 @@ async function notifyAdmins(guildId, type, details = {}) {
 
 async function deliverWebPush(subscription, event) {
     const config = getWebPush();
-    if (!config) return false;
+    const ttl = Math.floor(remainingPushTime(event) / 1000);
+    if (!config || ttl <= 0) return false;
     try {
         await config.provider.sendNotification({
             endpoint: subscription.endpoint,
             keys: { p256dh: subscription.p256dh, auth: subscription.auth }
-        }, JSON.stringify(eventData(event)), { TTL: 86400, timeout: 10000, vapidDetails: config.vapidDetails });
+        }, JSON.stringify(eventData(event)), { TTL: ttl, timeout: 10000, vapidDetails: config.vapidDetails });
         return true;
     } catch (error) {
         if ([404, 410].includes(Number(error?.statusCode))) {
@@ -235,12 +263,14 @@ async function deliverFcm(subscriptions, event) {
     if (!provider || !subscriptions.length) return 0;
     let delivered = 0;
     for (let offset = 0; offset < subscriptions.length; offset += 500) {
+        const ttl = remainingPushTime(event);
+        if (ttl <= 0) break;
         const batch = subscriptions.slice(offset, offset + 500);
         try {
             const response = await provider.sendEachForMulticast({
                 fids: batch.map(subscription => subscription.token),
-                data: eventData(event),
-                android: { priority: "high", ttl: 24 * 60 * 60 * 1000 }
+                data: eventData(event, true),
+                android: { priority: "high", ttl }
             });
             const staleHashes = response.responses.flatMap((result, index) =>
                 !result.success && ["messaging/registration-token-not-registered", "messaging/invalid-registration-token"].includes(result.error?.code)
@@ -261,9 +291,9 @@ async function dispatch(subscriptions, event) {
     const sessions = await Session.find({
         _id: { $in: subscriptions.map(subscription => subscription.sessionId) },
         expiresAt: { $gt: new Date() }
-    }).select("_id").lean();
-    const active = new Set(sessions.map(session => session._id));
-    const eligible = subscriptions.filter(subscription => active.has(subscription.sessionId));
+    }).select("_id userId").lean();
+    const active = new Map(sessions.map(session => [session._id, session.userId]));
+    const eligible = subscriptions.filter(subscription => active.get(subscription.sessionId) === subscription.userId);
     const browserSubscriptions = eligible.filter(subscription => subscription.transport === "webpush");
     const appSubscriptions = eligible.filter(subscription => subscription.transport === "fcm");
     if (browserSubscriptions.length && !getWebPush()) console.warn("Gyro browser push is disabled; Web Push keys are not configured.");
