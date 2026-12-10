@@ -81,6 +81,82 @@ test("real admin page is sample-free and its data APIs deny anonymous requests",
     }
 });
 
+test("tournament roster only reveals registered players to its server owner", async t => {
+    const express = require("express");
+    const { mountAdminApi } = require("../gyro/adminApi");
+    const Tournament = require("../models/Tournament");
+    const { Account } = require("../models/GyroAccount");
+    const Audit = require("../models/GyroAdminAudit");
+    const guildId = "30000000000000001";
+    const ownerId = "10000000000000001";
+    const webAdminId = "10000000000000002";
+    const roleId = "20000000000000001";
+    const tournamentId = "12345678-1234-4123-8123-123456789abc";
+    const ownerToken = "1".repeat(64);
+    const webAdminToken = "2".repeat(64);
+    const { createHash } = require("node:crypto");
+    const digest = value => createHash("sha256").update(value).digest("hex");
+    const oldRole = process.env.GYRO_WEB_ADMIN_ROLE_ID;
+    process.env.GYRO_WEB_ADMIN_ROLE_ID = roleId;
+    t.after(() => {
+        if (oldRole === undefined) delete process.env.GYRO_WEB_ADMIN_ROLE_ID;
+        else process.env.GYRO_WEB_ADMIN_ROLE_ID = oldRole;
+    });
+    t.mock.method(AdminSession, "findOne", ({ _id }) => ({
+        lean: async () => ({
+            ownerId: _id === digest(ownerToken) ? ownerId : webAdminId,
+            ownerName: "Fixture"
+        })
+    }));
+    const findTournament = t.mock.method(Tournament, "findOne", query => {
+        assert.deepEqual(query, { _id: tournamentId, guildId });
+        return { select: fields => {
+            assert.doesNotMatch(fields, /roomCredentials/);
+            return { lean: async () => ({
+                name: "Fixture tournament",
+                status: "closed",
+                participants: [
+                    { userId: "player-a", status: "rejected", gameName: "Old name", gameUid: "111" },
+                    { userId: "player-a", status: "approved", gameName: "New name", gameUid: "222" },
+                    { userId: "discord-player", status: "pending", gameName: "Guest", gameUid: "333" }
+                ]
+            }) };
+        } };
+    });
+    t.mock.method(Account, "find", query => {
+        assert.deepEqual(query, { _id: { $in: ["player-a", "discord-player"] } });
+        return { select: fields => {
+            assert.equal(fields, "_id displayName phone");
+            return { lean: async () => [{ _id: "player-a", displayName: "Fixture Player", phone: "+910000000001" }] };
+        } };
+    });
+    const audit = t.mock.method(Audit, "create", async record => {
+        assert.equal(record.action, "tournament.roster.view");
+        assert.equal(record.targetId, tournamentId);
+        assert.deepEqual(record.details, { playerCount: 2 });
+    });
+    const app = express();
+    mountAdminApi(app, guildId, { isReady: () => true, rest: {
+        get: async path => path.endsWith("/members/" + webAdminId) ? { roles: [roleId] } : { owner_id: ownerId }
+    } });
+    const host = await serve(t, app);
+    const route = host + "/admin/tournaments/" + tournamentId.toUpperCase() + "/roster";
+    const headers = token => ({ Cookie: "gyro_admin_session=" + token });
+    assert.equal((await fetch(route)).status, 401);
+    assert.equal((await fetch(route, { headers: headers(webAdminToken) })).status, 403);
+    assert.equal(findTournament.mock.callCount(), 0);
+    const result = await fetch(route, { headers: headers(ownerToken) });
+    assert.equal(result.status, 200);
+    assert.equal(result.headers.get("cache-control"), "no-store");
+    const roster = await result.json();
+    assert.equal(roster.tournament.status, "closed");
+    assert.deepEqual(roster.players, [
+        { name: "Fixture Player", phone: "+910000000001", gameName: "New name", gameUid: "222", status: "approved" },
+        { name: null, phone: null, gameName: "Guest", gameUid: "333", status: "pending" }
+    ]);
+    assert.equal(audit.mock.callCount(), 1);
+});
+
 test("admin client boots before the player search controls are rendered", async () => {
     const { readFileSync } = require("node:fs");
     const { join } = require("node:path");

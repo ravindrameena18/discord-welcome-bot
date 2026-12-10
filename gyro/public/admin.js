@@ -4,8 +4,8 @@
   const state = { view: "overview", period: "today", kind: "all", paymentPeriod: "last90", paymentPage: 1, playersPage: 1, query: "", action: null, adminRole: null, campaignTab: "notify" };
   const notificationInbox = { items: [], unreadCount: 0, filter: "all", page: 1, hasMore: false, open: false, loading: false, pendingRefresh: null };
   let lastNotificationRefreshAt = 0;
-  const viewTitles = { overview: "Overview", players: "Players", payments: "Payments", security: "Security & blocks", audit: "Audit log", campaigns: "Campaigns" };
-  const views = { overview: renderOverview, players: renderPlayers, payments: renderPayments, security: renderSecurity, audit: renderAudit, campaigns: renderCampaigns };
+  const viewTitles = { overview: "Overview", players: "Players", roster: "Tournament Roster", payments: "Payments", security: "Security & blocks", audit: "Audit log", campaigns: "Campaigns" };
+  const views = { overview: renderOverview, players: renderPlayers, roster: renderRoster, payments: renderPayments, security: renderSecurity, audit: renderAudit, campaigns: renderCampaigns };
   let playerDialogScrollY = 0;
   const playerDialog = $("#player-dialog");
   playerDialog.addEventListener("close", () => {
@@ -336,6 +336,72 @@
       showMessage(`${result.message} Code: ${result.code.code}`, "success");
       await loadCampaignCodes();
     } finally { submit.disabled = false; }
+  }
+
+  function renderRoster() {
+    $("#view-root").innerHTML = pageHead("Tournament Roster", "Look up registrations by tournament ID.") + `
+      <section class="panel">
+        <form id="roster-search" class="roster-search">
+          <label for="roster-tournament-id">Tournament ID</label>
+          <div class="roster-search-controls">
+            <input id="roster-tournament-id" name="tournamentId" class="search-input" type="text" maxlength="64" required
+              autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search">
+            <button class="button primary" type="submit">Search</button>
+          </div>
+          <p id="roster-message" class="muted" role="status">Use the ID from the tournament announcement.</p>
+        </form>
+      </section>
+      <div id="roster-results"></div>`;
+
+    const form = $("#roster-search");
+    const input = $("#roster-tournament-id");
+    const result = $("#roster-results");
+    const status = $("#roster-message");
+    const submit = form.querySelector("button");
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      if (submit.disabled) return;
+      const tournamentId = input.value.trim();
+      if (!tournamentId) {
+        result.replaceChildren();
+        status.textContent = "Enter a tournament ID.";
+        input.focus();
+        return;
+      }
+      input.value = tournamentId;
+      submit.disabled = input.readOnly = true;
+      status.textContent = "Loading tournament roster…";
+      result.setAttribute("aria-busy", "true");
+      result.innerHTML = `<section class="panel">${tableSkeleton(5, 4)}</section>`;
+      try {
+        const { tournament, players } = await api("/tournaments/" + encodeURIComponent(tournamentId) + "/roster");
+        if (!result.isConnected) return;
+        const count = `${players.length} registered player${players.length === 1 ? "" : "s"}`;
+        const rows = players.map(player => `
+          <tr>
+            <td>${escapeHtml(player.name || "Not recorded")}</td>
+            <td class="mono">${escapeHtml(player.phone || "Not recorded")}</td>
+            <td>${escapeHtml(player.gameName || "Not recorded")}</td>
+            <td class="mono">${escapeHtml(player.gameUid || "Not recorded")}</td>
+            <td>${statusPill(player.status)}</td>
+          </tr>`).join("");
+        result.innerHTML = `<section class="panel">
+          <div class="panel-head"><div><h2 class="panel-title roster-title">${escapeHtml(tournament.name)}</h2>
+            <div class="panel-sub">${escapeHtml(date(tournament.startsAt))} · ${statusPill(tournament.status)}</div></div>
+            <div class="muted">${count}</div></div>
+          ${rows ? `<div class="table-scroll"><table class="roster-table" aria-label="Tournament registrations">
+            <thead><tr><th scope="col">Real name</th><th scope="col">Mobile number</th><th scope="col">Gaming name</th><th scope="col">Gaming UID</th><th scope="col">Registration</th></tr></thead>
+            <tbody>${rows}</tbody></table></div>` : `<div class="empty">No registrations for this tournament.</div>`}
+        </section>`;
+        status.textContent = count + " found.";
+      } catch (error) {
+        result.replaceChildren();
+        status.textContent = error.message || "The roster could not be loaded.";
+      } finally {
+        submit.disabled = input.readOnly = false;
+        result.setAttribute("aria-busy", "false");
+      }
+    });
   }
 
   async function renderPlayers() {

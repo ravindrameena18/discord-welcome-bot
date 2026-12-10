@@ -280,6 +280,41 @@ function mountAdminApi(api, guildId, client) {
         });
     });
 
+    router.get("/tournaments/:tournamentId/roster", ownerOnly, readLimit, async (req, res) => {
+        const tournamentId = req.params.tournamentId.trim().toLowerCase();
+        if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(tournamentId)) {
+            return res.status(400).json({ error: "Enter the tournament ID from the announcement." });
+        }
+
+        const tournament = await Tournament.findOne({ _id: tournamentId, guildId })
+            .select("name status startsAt participants.userId participants.gameName participants.gameUid participants.status")
+            .lean();
+        if (!tournament) return res.status(404).json({ error: "No tournament was found for that ID." });
+
+        // A player can apply again after a rejection. Show their latest registration.
+        const entries = new Map(tournament.participants.map(entry => [entry.userId, entry]));
+        const accounts = entries.size
+            ? await Account.find({ _id: { $in: [...entries.keys()] } }).select("_id displayName phone").lean()
+            : [];
+        const accountsById = new Map(accounts.map(account => [account._id, account]));
+        const players = [...entries.values()].map(entry => {
+            const account = accountsById.get(entry.userId);
+            return {
+                name: account?.displayName || null,
+                phone: account?.phone || null,
+                gameName: entry.gameName || null,
+                gameUid: entry.gameUid || null,
+                status: entry.status
+            };
+        });
+
+        await writeAdminAudit(req.gyroAdmin, "tournament.roster.view", tournamentId, null, { playerCount: players.length });
+        res.json({
+            tournament: { id: tournamentId, name: tournament.name, status: tournament.status, startsAt: tournament.startsAt },
+            players
+        });
+    });
+
     router.get("/players", ownerOnly, readLimit, async (req, res) => {
         const page = pageNumber(req.query.page);
         const query = typeof req.query.q === "string" ? req.query.q.trim().slice(0, 80) : "";

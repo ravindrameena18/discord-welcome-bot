@@ -6,18 +6,18 @@
   <meta name="robots" content="noindex,nofollow">
   <title>Gyro Esports · Admin</title>
   <link rel="icon" href="data:,">
-    <link rel="stylesheet" href="admin.css?v=20261210-unblock-player-v1">
-    <script src="admin.js?v=20261210-unblock-player-v1" defer></script>
+  <link rel="stylesheet" href="admin.css?v=20261210-tournament-roster-v1">
+  <script src="admin.js?v=20261210-tournament-roster-v1" defer></script>
 </head>
 <body>
   <main id="login-panel" class="login-panel" hidden>
     <div class="brand-mark">GR</div>
     <p class="eyebrow">GYRO ESPORTS · ADMIN</p>
     <h1>Admin dashboard</h1>
-    <p class="muted">Sign in with Discord. The server owner has full access; members with the Web Admin role can view Overview totals only.</p>
+    <p class="muted">Sign in with Discord. The Discord server owner has full access; members with the Web Admin role can view Overview totals only.</p>
     <a class="button primary wide" href="/gyro/api/admin/auth/discord">Continue with Discord</a>
     <p id="login-message" class="notice" role="status" hidden></p>
-    <p class="privacy-note">Admin activity is recorded. Contact details are masked in lists. Device MAC addresses are not available to websites.</p>
+    <p class="privacy-note">Admin activity is recorded, including access to player contact details. Device MAC addresses are not available to websites.</p>
   </main>
 
   <div id="admin-app" class="app" hidden>
@@ -27,6 +27,7 @@
       <nav id="navigation" class="navigation" aria-label="Admin sections">
         <button class="nav-item active" data-view="overview"><span>◫</span> Overview</button>
         <button class="nav-item" data-view="players"><span>♙</span> Players</button>
+        <button class="nav-item" data-view="roster"><span aria-hidden="true">☷</span> Tournament Roster</button>
         <button class="nav-item" data-view="payments"><span>₹</span> Payments</button>
         <button class="nav-item" data-view="security"><span>◇</span> Security &amp; blocks</button>
         <button class="nav-item" data-view="campaigns"><span>✦</span> Campaigns</button>
