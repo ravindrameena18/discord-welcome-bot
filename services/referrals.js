@@ -116,7 +116,7 @@ async function applySignupReferral(guildId, userId, input, inviteeName) {
             await Ledger.create([
                 { _id: welcomeId, guildId, userId, kind: "referral_reward", amount: REFERRAL_REWARD, status: "paid" },
                 { _id: "referral-bonus:" + guildId + ":" + userId, guildId, userId: owner.userId, kind: "referral_reward", amount: REFERRAL_REWARD, status: "paid", referralPlayerName: typeof inviteeName === "string" ? inviteeName.trim().slice(0, 80) : null }
-            ], { session });
+            ], { session, ordered: true });
             await creditBonusWallet(session, guildId, userId, REFERRAL_REWARD);
             await creditBonusWallet(session, guildId, owner.userId, REFERRAL_REWARD);
             return { reward: REFERRAL_REWARD, referrerId: owner.userId };
