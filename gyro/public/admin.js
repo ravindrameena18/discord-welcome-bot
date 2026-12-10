@@ -446,10 +446,16 @@
     const dialog = $("#action-dialog");
     const reason = $("#action-reason");
     const confirm = $("#action-confirm");
+    const reasonField = reason.closest(".field");
+    const confirmRow = confirm.closest(".confirm-row");
     const duration = $("#duration-wrap");
     const ipField = $("#block-ip-wrap");
     duration.hidden = true;
     ipField.hidden = true;
+    reasonField.hidden = false;
+    confirmRow.hidden = false;
+    reason.required = true;
+    confirm.required = true;
     $("#dialog-title").textContent = "Confirm action";
     $("#dialog-copy").textContent = "This action will be recorded in the audit log.";
     $("#confirm-copy").textContent = "I have checked and confirm this action.";
@@ -497,7 +503,10 @@
     } else if (action.type === "player-unblock") {
       $("#dialog-title").textContent = "Unblock player account";
       $("#dialog-copy").textContent = `Remove the account block for ${action.userId}? They will be able to sign in again.`;
-      $("#confirm-copy").textContent = "I confirm this player should be unblocked.";
+      reasonField.hidden = true;
+      confirmRow.hidden = true;
+      reason.required = false;
+      confirm.required = false;
       $("#action-submit").textContent = "Unblock player";
     } else {
       $("#dialog-title").textContent = "Remove IP block";
@@ -512,8 +521,8 @@
     const action = state.action;
     const reason = $("#action-reason").value.trim();
     if (!action) return;
-    if (!$("#action-confirm").checked) { showMessage("Tick the confirmation box to continue."); return; }
-    if (reason.length < 5 || reason.length > 300) { showMessage("Enter a reason from 5 to 300 characters."); return; }
+    if (action.type !== "player-unblock" && !$("#action-confirm").checked) { showMessage("Tick the confirmation box to continue."); return; }
+    if (action.type !== "player-unblock" && (reason.length < 5 || reason.length > 300)) { showMessage("Enter a reason from 5 to 300 characters."); return; }
     let result;
     if (action.type === "payment") {
       result = await api("/payments/" + encodeURIComponent(action.id) + "/review", { method: "POST", body: { decision: action.decision, reason, confirmed: true } });

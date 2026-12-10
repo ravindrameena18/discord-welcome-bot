@@ -506,9 +506,9 @@ function mountAdminApi(api, guildId, client) {
 
     router.delete("/players/:userId/block", ownerOnly, writeLimit, async (req, res) => {
         const userId = req.params.userId;
-        const reason = typeof req.body?.reason === "string" ? req.body.reason.trim() : "";
+        const reason = (typeof req.body?.reason === "string" ? req.body.reason.trim() : "") || "Unblocked by admin";
         if (!/^[a-zA-Z0-9_-]{1,80}$/.test(userId)) return res.sendStatus(404);
-        if (reason.length < 5 || reason.length > 300) return res.status(400).json({ error: "Enter a reason from 5 to 300 characters." });
+        if (reason.length > 300) return res.status(400).json({ error: "Reason must be 300 characters or less." });
         const removed = await withWalletTransaction(async session => {
             const block = await PlayerBlock.findOneAndDelete({ guildId, userId }).session(session);
             if (block) await writeAdminAudit(req.gyroAdmin, "player.unblock", userId, reason, null, session);
