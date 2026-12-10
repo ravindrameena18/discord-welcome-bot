@@ -252,10 +252,20 @@ test("dashboard projection omits private guest fields and only returns current r
 test("applying a signup referral credits ₹5 locked bonus to both players", async t => {
     const profile = model("ReferralProfile");
     const session = {};
-    t.mock.method(profile, "findOneAndUpdate", async (_, update, options) => {
+    t.mock.method(profile, "findOneAndUpdate", async (filter, update, options) => {
         assert.equal(options.session, session);
+        assert.deepEqual(filter, { _id: "guild:inviter", code: "AB12" });
         assert.deepEqual(update.$inc, { qualified: 1 });
         return { _id: "guild:inviter" };
+    });
+    t.mock.method(profile, "findById", () => assert.fail("Signup must not look up a profile outside the transaction"));
+    const createProfile = t.mock.method(profile, "create", async ([invitee], options) => {
+        assert.equal(options.session, session);
+        assert.equal(invitee._id, "guild:new-player");
+        assert.equal(invitee.userId, "new-player");
+        assert.equal(invitee.referredBy, "inviter");
+        assert.equal(invitee.referredCode, "AB12");
+        assert.match(invitee.code, /^[A-Z0-9]{4}$/);
     });
     const rewards = [];
     t.mock.method(WalletTransaction, "create", async ([reward], options) => {
@@ -269,7 +279,8 @@ test("applying a signup referral credits ₹5 locked bonus to both players", asy
         return { matchedCount: 1, modifiedCount: 1 };
     });
     t.mock.method(Wallet.collection, "updateOne", async () => ({ matchedCount: 1, modifiedCount: 1 }));
-    assert.equal(await settleSignupReferral(session, "guild", "new-player", "inviter"), "inviter");
+    assert.equal(await settleSignupReferral(session, "guild", "new-player", "inviter", " ab12 "), "inviter");
+    assert.equal(createProfile.mock.callCount(), 1);
     assert.deepEqual(rewards.map(reward => [reward._id, reward.userId, reward.amount, reward.status]), [
         ["welcome:guild:new-player", "new-player", REFERRAL_REWARD, "paid"],
         ["referral-bonus:guild:new-player", "inviter", REFERRAL_REWARD, "paid"]

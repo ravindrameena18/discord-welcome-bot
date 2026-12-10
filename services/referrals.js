@@ -155,15 +155,19 @@ async function showReferral(i) {
     const profile = await getReferralProfile(i.guildId, i.user.id);
     await i.editReply("Your referral code: \u0060"+profile.code+"\u0060\nReferred accounts: "+profile.qualified+"\nYou and a new player each get ₹5 locked tournament funds when they enter your code while creating an account or later from their profile. Match winnings are withdrawable.");
 }
-async function resolveSignupReferrer(guildId, inviteeId, input) {
-    if (input == null || (typeof input === "string" && !input.trim())) return null;
+function invalidReferralCode() {
     const error = new Error("Enter a valid referral code from another player, or leave it blank.");
     error.code = "INVALID_REFERRAL_CODE";
-    if (typeof input !== "string" || input.trim().length > 16) throw error;
+    return error;
+}
+
+async function resolveSignupReferrer(guildId, inviteeId, input) {
+    if (input == null || (typeof input === "string" && !input.trim())) return null;
+    if (typeof input !== "string" || input.trim().length > 16) throw invalidReferralCode();
     const code = input.trim().toUpperCase();
-    if (!customCode.test(code)) throw error;
+    if (!customCode.test(code)) throw invalidReferralCode();
     const owner = await Profile.findOne({guildId, code}).select("userId").lean();
-    if (!owner || (inviteeId && owner.userId === inviteeId)) throw error;
+    if (!owner || (inviteeId && owner.userId === inviteeId)) throw invalidReferralCode();
     return owner.userId;
 }
 
@@ -186,15 +190,23 @@ async function getReferralCounterpartId(guildId, userId, transactionId) {
 
 async function settleSignupReferral(session, guildId, inviteeId, referrerId, referralCode, inviteeName) {
     if (!referrerId) return;
-    const profile = await Profile.findOneAndUpdate({_id:guildId+":"+referrerId},{$inc:{qualified:1}},{new:true,session});
-    if (!profile) throw Error("Referral profile missing");
-    const inviteeProfile = await getReferralProfile(guildId, inviteeId);
-    const linked = await Profile.updateOne(
-        { _id: inviteeProfile._id, referredBy: { $exists: false } },
-        { $set: { referredBy: referrerId, referredCode: typeof referralCode === "string" ? referralCode.trim().toUpperCase() : "", referredAt: new Date() } },
-        { session }
+    const code = typeof referralCode === "string" ? referralCode.trim().toUpperCase() : "";
+    if (!customCode.test(code) || inviteeId === referrerId) throw invalidReferralCode();
+    const profile = await Profile.findOneAndUpdate(
+        { _id: guildId + ":" + referrerId, code },
+        { $inc: { qualified: 1 } },
+        { new: true, session }
     );
-    if (linked.modifiedCount !== 1) throw Error("Referral has already been applied to this account");
+    if (!profile) throw invalidReferralCode();
+    await Profile.create([{
+        _id: guildId + ":" + inviteeId,
+        guildId,
+        userId: inviteeId,
+        code: generateCode(),
+        referredBy: referrerId,
+        referredCode: code,
+        referredAt: new Date()
+    }], { session });
     async function reward(recipient, key, referralPlayerName) {
         await Ledger.create([{
             _id: key, guildId, userId: recipient, kind: "referral_reward", amount: REFERRAL_REWARD, status: "paid",
