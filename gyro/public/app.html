@@ -95,7 +95,11 @@
             </div>
             <button type="button" class="notification-mark-all" id="notification-mark-all">Mark all read</button>
         </div>
-        <div class="notification-list" id="notification-list" role="list"><p class="notification-empty">Sign in to view notifications.</p></div>
+        <div class="notification-list" id="notification-list" role="list" aria-busy="true">
+            <div class="notification-skeleton" aria-hidden="true"><span class="notification-skeleton-mark"></span><span class="notification-skeleton-copy"><i></i><i></i><i></i></span></div>
+            <div class="notification-skeleton" aria-hidden="true"><span class="notification-skeleton-mark"></span><span class="notification-skeleton-copy"><i></i><i></i><i></i></span></div>
+            <div class="notification-skeleton" aria-hidden="true"><span class="notification-skeleton-mark"></span><span class="notification-skeleton-copy"><i></i><i></i><i></i></span></div>
+        </div>
         <button type="button" class="notification-more" id="notification-more" hidden>Load older notifications</button>
     </section>
     <div class="wrap player-shell">

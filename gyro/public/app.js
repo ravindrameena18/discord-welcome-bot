@@ -200,7 +200,7 @@ let nativePushRequestId = 0;
 let pushToastTimer;
 let pushSyncIdentity = null;
 let pushRegistration;
-const notificationInbox = { items: [], unreadCount: 0, filter: "all", page: 1, hasMore: false, open: false, identity: null, loading: false, pendingRefresh: null };
+const notificationInbox = { items: [], unreadCount: 0, filter: "all", cachedFilter: "all", page: 1, hasMore: false, open: false, identity: null, updatedAt: 0, loading: false, pendingRefresh: null };
 let lastNotificationCountAt = 0;
 
 function showGyroPush(notification) {
@@ -306,19 +306,22 @@ async function refreshPlayerNotifications({ page = 1, append = false, countOnly 
     notificationInbox.loading = true;
     if (!countOnly && !append && notificationInbox.items.length === 0) renderPlayerNotificationSkeleton();
     try {
-        const unread = !countOnly && notificationInbox.filter === "unread" ? "&unread=1" : "";
+        const requestedFilter = !countOnly && notificationInbox.filter === "unread" ? "unread" : "all";
+        const unread = requestedFilter === "unread" ? "&unread=1" : "";
         const result = await api(`/notifications?limit=30&page=${countOnly ? 1 : page}${unread}`);
         lastNotificationCountAt = Date.now();
         notificationInbox.unreadCount = result.unreadCount;
-        if (!countOnly) {
-            notificationInbox.items = append ? notificationInbox.items.concat(result.items) : result.items;
-            notificationInbox.page = page;
-            notificationInbox.hasMore = result.hasMore;
+        notificationInbox.items = append ? notificationInbox.items.concat(result.items) : result.items;
+        notificationInbox.page = countOnly ? 1 : page;
+        notificationInbox.hasMore = result.hasMore;
+        notificationInbox.updatedAt = Date.now();
+        notificationInbox.cachedFilter = requestedFilter;
+        if (!countOnly || notificationInbox.open) {
             renderPlayerNotifications();
         }
         updatePlayerNotificationBadge();
     } catch (error) {
-        if (!countOnly) {
+        if (!countOnly || notificationInbox.open) {
             const list = select("notification-list");
             list.setAttribute("aria-busy", "false");
             list.replaceChildren(element("p", error.message || "Notifications could not be loaded.", "notification-empty"));
@@ -327,7 +330,9 @@ async function refreshPlayerNotifications({ page = 1, append = false, countOnly 
         notificationInbox.loading = false;
         const pending = notificationInbox.pendingRefresh;
         notificationInbox.pendingRefresh = null;
-        if (pending) queueMicrotask(() => void refreshPlayerNotifications(pending));
+        if (pending && (pending.append || !notificationInbox.updatedAt || notificationInbox.cachedFilter !== notificationInbox.filter || Date.now() - notificationInbox.updatedAt >= 30000)) {
+            queueMicrotask(() => void refreshPlayerNotifications(pending));
+        }
     }
 }
 
@@ -335,7 +340,12 @@ select("notification-bell").addEventListener("click", () => {
     notificationInbox.open = !notificationInbox.open;
     select("notification-panel").hidden = !notificationInbox.open;
     select("notification-bell").setAttribute("aria-expanded", String(notificationInbox.open));
-    if (notificationInbox.open) void refreshPlayerNotifications();
+    if (notificationInbox.open) {
+        if (notificationInbox.updatedAt && notificationInbox.cachedFilter === notificationInbox.filter) renderPlayerNotifications();
+        if (!notificationInbox.updatedAt || notificationInbox.cachedFilter !== notificationInbox.filter || Date.now() - notificationInbox.updatedAt >= 30000) {
+            void refreshPlayerNotifications();
+        }
+    }
 });
 select("notification-close").addEventListener("click", () => {
     notificationInbox.open = false;
@@ -1072,6 +1082,8 @@ function renderDashboard(next) {
         notificationInbox.unreadCount = 0;
         notificationInbox.page = 1;
         notificationInbox.hasMore = false;
+        notificationInbox.cachedFilter = "all";
+        notificationInbox.updatedAt = 0;
         notificationInbox.open = false;
         lastNotificationCountAt = 0;
         select("notification-panel").hidden = true;
