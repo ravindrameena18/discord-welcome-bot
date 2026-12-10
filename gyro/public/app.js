@@ -200,7 +200,7 @@ let nativePushRequestId = 0;
 let pushToastTimer;
 let pushSyncIdentity = null;
 let pushRegistration;
-const notificationInbox = { items: [], unreadCount: 0, filter: "all", cachedFilter: "all", page: 1, hasMore: false, open: false, identity: null, updatedAt: 0, loading: false, pendingRefresh: null };
+const notificationInbox = { items: [], allItems: [], unreadCount: 0, filter: "all", cachedFilter: "all", page: 1, hasMore: false, allHasMore: false, open: false, identity: null, updatedAt: 0, allUpdatedAt: 0, loading: false, pendingRefresh: null };
 let lastNotificationCountAt = 0;
 
 function showGyroPush(notification) {
@@ -244,9 +244,8 @@ function updatePlayerNotificationBadge() {
 function renderPlayerNotifications() {
     const list = select("notification-list");
     list.setAttribute("aria-busy", "false");
-    const visible = notificationInbox.filter === "unread"
-        ? notificationInbox.items.filter(item => !item.isRead)
-        : notificationInbox.items;
+    const source = notificationInbox.filter === "unread" ? notificationInbox.items : notificationInbox.allItems;
+    const visible = notificationInbox.filter === "unread" ? source.filter(item => !item.isRead) : source;
     if (!visible.length) {
         list.replaceChildren(element("p", notificationInbox.filter === "unread" ? "No unread notifications." : "No notifications yet.", "notification-empty"));
     } else {
@@ -277,7 +276,7 @@ function renderPlayerNotifications() {
             return button;
         }));
     }
-    select("notification-more").hidden = !notificationInbox.hasMore;
+    select("notification-more").hidden = !(notificationInbox.filter === "unread" ? notificationInbox.hasMore : notificationInbox.allHasMore);
     document.querySelectorAll("[data-notification-filter]").forEach(button => {
         button.setAttribute("aria-pressed", String(button.dataset.notificationFilter === notificationInbox.filter));
     });
@@ -304,18 +303,25 @@ async function refreshPlayerNotifications({ page = 1, append = false, countOnly 
         return;
     }
     notificationInbox.loading = true;
-    if (!countOnly && !append && notificationInbox.items.length === 0) renderPlayerNotificationSkeleton();
+    if (!countOnly && !append && notificationInbox.items.length === 0 && notificationInbox.allItems.length === 0 && !notificationInbox.allUpdatedAt) renderPlayerNotificationSkeleton();
     try {
         const requestedFilter = !countOnly && notificationInbox.filter === "unread" ? "unread" : "all";
         const unread = requestedFilter === "unread" ? "&unread=1" : "";
         const result = await api(`/notifications?limit=30&page=${countOnly ? 1 : page}${unread}`);
         lastNotificationCountAt = Date.now();
         notificationInbox.unreadCount = result.unreadCount;
-        notificationInbox.items = append ? notificationInbox.items.concat(result.items) : result.items;
         notificationInbox.page = countOnly ? 1 : page;
         notificationInbox.hasMore = result.hasMore;
         notificationInbox.updatedAt = Date.now();
         notificationInbox.cachedFilter = requestedFilter;
+        if (requestedFilter === "all") {
+            notificationInbox.allItems = append ? notificationInbox.allItems.concat(result.items) : result.items;
+            notificationInbox.items = notificationInbox.allItems;
+            notificationInbox.allHasMore = result.hasMore;
+            notificationInbox.allUpdatedAt = notificationInbox.updatedAt;
+        } else {
+            notificationInbox.items = append ? notificationInbox.items.concat(result.items) : result.items;
+        }
         if (!countOnly || notificationInbox.open) {
             renderPlayerNotifications();
         }
@@ -355,13 +361,27 @@ select("notification-close").addEventListener("click", () => {
 document.querySelectorAll("[data-notification-filter]").forEach(button => button.addEventListener("click", () => {
     notificationInbox.filter = button.dataset.notificationFilter;
     notificationInbox.page = 1;
+    if (notificationInbox.filter === "all") {
+        notificationInbox.items = notificationInbox.allItems;
+        notificationInbox.hasMore = notificationInbox.allHasMore;
+        notificationInbox.updatedAt = notificationInbox.allUpdatedAt;
+        notificationInbox.cachedFilter = "all";
+    } else if (notificationInbox.allUpdatedAt) {
+        notificationInbox.items = notificationInbox.allItems.filter(item => !item.isRead);
+        notificationInbox.hasMore = false;
+        notificationInbox.updatedAt = 0;
+        notificationInbox.cachedFilter = "all";
+    }
     renderPlayerNotifications();
-    void refreshPlayerNotifications();
+    if (notificationInbox.filter === "unread" || !notificationInbox.allUpdatedAt || Date.now() - notificationInbox.allUpdatedAt >= 30000) {
+        void refreshPlayerNotifications();
+    }
 }));
 select("notification-mark-all").addEventListener("click", async () => {
     try {
         await api("/notifications/read-all", { method: "POST", body: {} });
         notificationInbox.items = notificationInbox.items.map(item => ({ ...item, isRead: true }));
+        notificationInbox.allItems = notificationInbox.allItems.map(item => ({ ...item, isRead: true }));
         notificationInbox.unreadCount = 0;
         renderPlayerNotifications();
         updatePlayerNotificationBadge();
@@ -375,11 +395,13 @@ select("notification-more").addEventListener("click", () => {
 select("notification-list").addEventListener("click", async event => {
     const button = event.target.closest("[data-notification-id]");
     if (!button) return;
-    const item = notificationInbox.items.find(entry => entry.id === button.dataset.notificationId);
+    const item = [...notificationInbox.items, ...notificationInbox.allItems].find(entry => entry.id === button.dataset.notificationId);
     if (!item) return;
     try {
         if (!item.isRead) await api(`/notifications/${encodeURIComponent(item.id)}/read`, { method: "POST", body: {} });
         item.isRead = true;
+        notificationInbox.items = notificationInbox.items.map(entry => entry.id === item.id ? item : entry);
+        notificationInbox.allItems = notificationInbox.allItems.map(entry => entry.id === item.id ? item : entry);
         notificationInbox.unreadCount = Math.max(0, notificationInbox.unreadCount - (button.classList.contains("is-unread") ? 1 : 0));
         renderPlayerNotifications();
         updatePlayerNotificationBadge();
@@ -1079,11 +1101,14 @@ function renderDashboard(next) {
     if (notificationInbox.identity !== nextNotificationIdentity) {
         notificationInbox.identity = nextNotificationIdentity;
         notificationInbox.items = [];
+        notificationInbox.allItems = [];
         notificationInbox.unreadCount = 0;
         notificationInbox.page = 1;
         notificationInbox.hasMore = false;
+        notificationInbox.allHasMore = false;
         notificationInbox.cachedFilter = "all";
         notificationInbox.updatedAt = 0;
+        notificationInbox.allUpdatedAt = 0;
         notificationInbox.open = false;
         lastNotificationCountAt = 0;
         select("notification-panel").hidden = true;
