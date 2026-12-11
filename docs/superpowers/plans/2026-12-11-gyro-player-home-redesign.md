@@ -15,14 +15,14 @@
 
 ### Task 1: Add the Home and Matches structure
 
-- [ ] Add Home as the default view with hero banner, status counts, supported mode cards, a next-tournament preview, and existing community links.
+- [ ] Add Home as the default view with hero banner, status counts, four mode cards, a filtered next-tournament preview, and existing community links.
 - [ ] Replace the three-item nav with accessible Home, Matches, Rankings, Wallet, and Profile icons/labels.
 - [ ] Preserve Rooms as a sub-view under Matches and keep all existing wallet/profile/leaderboard controls reachable.
 - [ ] Change the visible “Player app” title into a screen-reader heading and make Refresh a compact labelled control.
 
 ### Task 2: Connect views to current dashboard data
 
-- [ ] Render mode counts and image-card actions only for Solo, Duo, and Squad.
+- [ ] Render Solo, Duo, Squad, and Custom mode cards; selecting a card filters the Home preview in place, while View all carries that mode to Matches.
 - [ ] Add Upcoming/Ongoing/Closed filters using `status` and `startsAt`, retaining free-entry and my-entry filters.
 - [ ] Render compact cards with entry amount, progress semantics, highlighted prizes, a clear join action, and copyable ID inside collapsed details.
 - [ ] Add a short accessible “How to join” dialog based on the existing join and approval flow.
@@ -30,7 +30,7 @@
 
 ### Task 3: Style and finish the mobile-first design
 
-- [ ] Add responsive Black & Gold hero and mode-card styles using the generated image assets.
+- [ ] Add responsive Black & Gold hero and four mode-card styles using the generated image assets.
 - [ ] Add five-item safe-area-aware bottom navigation, clear selected/focus states, and reduced-motion behavior.
 - [ ] Update the startup skeleton and cache-bust version for the new app assets.
 - [ ] Run `node --check gyro/public/app.js` and `git diff --check`; inspect changed files for accidental edits. Do not add or run automated tests unless requested.

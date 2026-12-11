@@ -7,8 +7,8 @@
     <title>Gyro | Player app</title>
     <link rel="icon" href="/gyro/icon-192.png?v=silver-gr-clear">
     <link rel="apple-touch-icon" href="/gyro/icon-192.png?v=silver-gr-clear">
-    <link rel="stylesheet" href="/gyro/gyro.css?v=20261211-visual-home-v1">
-    <script src="/gyro/app.js?v=20261211-visual-home-v1" defer></script>
+    <link rel="stylesheet" href="/gyro/gyro.css?v=20261211-home-mode-filter-v1">
+    <script src="/gyro/app.js?v=20261211-home-mode-filter-v1" defer></script>
 </head>
 <body class="player-page is-booting">
     <div class="startup-skeleton" id="startup-skeleton" role="status" aria-label="Loading Gyro" aria-busy="true">
@@ -23,7 +23,7 @@
                 <section class="startup-home">
                     <i class="skeleton-block startup-home-banner"></i>
                     <div class="startup-status-cards"><i class="skeleton-block"></i><i class="skeleton-block"></i><i class="skeleton-block"></i></div>
-                    <div class="startup-mode-cards"><i class="skeleton-block"></i><i class="skeleton-block"></i><i class="skeleton-block"></i></div>
+                    <div class="startup-mode-cards"><i class="skeleton-block"></i><i class="skeleton-block"></i><i class="skeleton-block"></i><i class="skeleton-block"></i></div>
                     <article class="startup-match"><div class="startup-match-head"><i class="skeleton-block startup-line"></i><i class="skeleton-block startup-price"></i></div><div class="startup-details"><i class="skeleton-block"></i><i class="skeleton-block"></i></div><i class="skeleton-block startup-join"></i></article>
                 </section>
             </main>
@@ -149,11 +149,11 @@
                     <div class="home-status-cards" id="home-status-cards"></div>
                 </section>
                 <section class="home-modes-section" aria-labelledby="home-modes-heading">
-                    <div class="home-section-heading"><div><span class="home-eyebrow">PICK YOUR PLAYSTYLE</span><h2 id="home-modes-heading">Explore game modes</h2></div><a href="#tournaments" class="home-all-matches">All matches <span aria-hidden="true">↗</span></a></div>
-                    <div class="home-mode-cards" id="home-mode-cards"></div>
+                    <div class="home-section-heading"><div><span class="home-eyebrow">PICK YOUR PLAYSTYLE</span><h2 id="home-modes-heading">Explore game modes</h2></div></div>
+                    <div class="home-mode-cards" id="home-mode-cards" role="group" aria-label="Filter upcoming matches by game mode"></div>
                 </section>
                 <section class="home-upcoming-section" aria-labelledby="home-upcoming-heading">
-                    <div class="home-section-heading"><div><span class="home-eyebrow">FIND YOUR NEXT MATCH</span><h2 id="home-upcoming-heading">Upcoming tournaments</h2></div><a href="#tournaments" class="home-all-matches">View all <span aria-hidden="true">↗</span></a></div>
+                    <div class="home-section-heading"><div><span class="home-eyebrow">FIND YOUR NEXT MATCH</span><h2 id="home-upcoming-heading">Upcoming tournaments</h2></div><a href="#tournaments" id="home-view-all">View all <span aria-hidden="true">↗</span></a></div>
                     <div id="home-tournament-list" class="home-tournament-list"><p role="status">Loading tournaments…</p></div>
                 </section>
                 <footer class="social-footer home-community-footer" aria-label="Join Gyro communities">

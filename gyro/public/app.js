@@ -62,6 +62,7 @@ let referralPromptContinuation = null;
 let selectedMode = "";
 let tournamentFilter = "all";
 let tournamentStatusFilter = "upcoming";
+let homeModeFilter = "";
 let communityView = "leaderboard";
 let leaderboardPeriod = "daily";
 const sectionLinks = [...document.querySelectorAll(".app-nav a")];
@@ -1157,6 +1158,16 @@ function tournamentBucket(match, now = Date.now()) {
     return new Date(match.startsAt).getTime() <= now ? "ongoing" : "upcoming";
 }
 
+const standardTournamentModes = new Map([["solo", "Solo"], ["duo", "Duo"], ["squad", "Squad"]]);
+
+function tournamentModeCategory(match) {
+    return standardTournamentModes.get(String(match.mode || "").trim().toLowerCase()) || "Custom";
+}
+
+function matchesMode(match, mode) {
+    return !mode || tournamentModeCategory(match) === mode;
+}
+
 function tournamentCounts(tournaments) {
     const counts = { upcoming: 0, ongoing: 0, closed: 0 };
     for (const match of tournaments) counts[tournamentBucket(match)]++;
@@ -1209,13 +1220,17 @@ function renderHomeStatusCards(tournaments) {
 }
 
 function renderHomeModes(tournaments) {
-    const modeInfo = [["Solo", "solo", "1 player"], ["Duo", "duo", "2 players"], ["Squad", "squad", "4 players"]];
+    const modeInfo = [["Solo", "solo", "1 player"], ["Duo", "duo", "2 players"], ["Squad", "squad", "4 players"], ["Custom", "custom", "Other modes"]];
     select("home-mode-cards").replaceChildren(...modeInfo.map(([name, slug, detail]) => {
-        const count = tournaments.filter(match => tournamentBucket(match) === "upcoming" && match.mode === name).length;
-        const card = element("a", undefined, "home-mode-card home-mode-" + slug);
-        card.href = "#tournaments";
+        const count = tournaments.filter(match => tournamentBucket(match) === "upcoming" && matchesMode(match, name)).length;
+        const card = button("", () => {
+            homeModeFilter = homeModeFilter === name ? "" : name;
+            renderHome(tournaments);
+            select("home-mode-" + slug).focus();
+        }, "home-mode-card home-mode-" + slug);
+        card.id = "home-mode-" + slug;
+        card.setAttribute("aria-pressed", String(homeModeFilter === name));
         card.setAttribute("aria-label", `${name}, ${count} upcoming ${count === 1 ? "match" : "matches"}`);
-        card.addEventListener("click", () => goToMatches("upcoming", name));
         card.append(element("span", detail, "home-mode-detail"), element("strong", name, "home-mode-name"), element("span", count + (count === 1 ? " match" : " matches"), "home-mode-count"));
         return card;
     }));
@@ -1226,13 +1241,18 @@ function renderHome(tournaments) {
     select("home-welcome").textContent = welcome ? "Welcome back, " + welcome : "Welcome to GYRO ESPORTS";
     renderHomeStatusCards(tournaments);
     renderHomeModes(tournaments);
+    const homeUpcomingHeading = select("home-upcoming-heading");
+    homeUpcomingHeading.textContent = homeModeFilter ? "Upcoming " + homeModeFilter + " tournaments" : "Upcoming tournaments";
     const upcoming = tournaments
         .filter(match => tournamentBucket(match) === "upcoming")
+        .filter(match => matchesMode(match, homeModeFilter))
         .sort((a, b) => new Date(a.startsAt) - new Date(b.startsAt))
         .slice(0, 2);
     select("home-tournament-list").replaceChildren(...(upcoming.length
         ? upcoming.map(matchCard)
-        : [element("p", "No upcoming tournaments right now. Check back soon or browse other matches.", "home-empty-state")]));
+        : [element("p", homeModeFilter
+            ? "No upcoming " + homeModeFilter + " tournaments right now. Check another mode or view all matches."
+            : "No upcoming tournaments right now. Check back soon or browse other matches.", "home-empty-state")]));
 }
 
 function renderDashboard(next) {
@@ -1334,12 +1354,13 @@ function renderDashboard(next) {
 }
 
 function renderModes(tournaments) {
-    const counts = new Map([["Solo", 0], ["Duo", 0], ["Squad", 0]]);
+    const counts = new Map([["Solo", 0], ["Duo", 0], ["Squad", 0], ["Custom", 0]]);
     let statusCount = 0;
     for (const match of tournaments) {
         if (tournamentBucket(match) !== tournamentStatusFilter) continue;
         statusCount++;
-        if (match.mode) counts.set(match.mode, (counts.get(match.mode) || 0) + 1);
+        const mode = tournamentModeCategory(match);
+        counts.set(mode, (counts.get(mode) || 0) + 1);
     }
     if (!counts.has(selectedMode)) selectedMode = "";
     const picker = select("mode-picker");
@@ -1362,7 +1383,7 @@ function renderTournaments(tournaments) {
     const filter = tournamentFilter;
     const visible = tournaments.filter(match => {
         if (tournamentBucket(match) !== tournamentStatusFilter) return false;
-        if (selectedMode && match.mode !== selectedMode) return false;
+        if (!matchesMode(match, selectedMode)) return false;
         if (filter === "free") return match.entryType !== "paid";
         if (filter === "joined") return Boolean(match.entry);
         return true;
@@ -1437,7 +1458,10 @@ select("account").addEventListener("click", () => authDialog());
 select("profile-view-sign-in").addEventListener("click", () => authDialog());
 select("profile-view-history").addEventListener("click", () => select("room-history").click());
 select("home-explore-matches").addEventListener("click", () => goToMatches());
-document.querySelectorAll(".home-all-matches").forEach(link => link.addEventListener("click", () => goToMatches()));
+select("home-view-all").addEventListener("click", event => {
+    event.preventDefault();
+    goToMatches("upcoming", homeModeFilter);
+});
 select("how-to-join").addEventListener("click", () => {
     const content = element("div", undefined, "stack how-to-join-content");
     const steps = element("ol");
