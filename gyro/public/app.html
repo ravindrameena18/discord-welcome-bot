@@ -7,8 +7,13 @@
     <title>Gyro | Player app</title>
     <link rel="icon" href="/gyro/icon-192.png?v=silver-gr-clear">
     <link rel="apple-touch-icon" href="/gyro/icon-192.png?v=silver-gr-clear">
-    <link rel="stylesheet" href="/gyro/gyro.css?v=20261211-home-mode-drill-in-v1">
-    <script src="/gyro/app.js?v=20261211-home-mode-drill-in-v1" defer></script>
+    <link rel="preload" as="image" href="/gyro/images/gyro-home-banner.jpg" fetchpriority="high">
+    <link rel="preload" as="image" href="/gyro/images/gyro-mode-solo.jpg?v=20261211-room-info-header-v1" fetchpriority="low">
+    <link rel="preload" as="image" href="/gyro/images/gyro-mode-duo.jpg?v=20261211-room-info-header-v1" fetchpriority="low">
+    <link rel="preload" as="image" href="/gyro/images/gyro-mode-squad.jpg?v=20261211-room-info-header-v1" fetchpriority="low">
+    <link rel="preload" as="image" href="/gyro/images/gyro-mode-custom.jpg?v=20261211-room-info-header-v1" fetchpriority="low">
+    <link rel="stylesheet" href="/gyro/gyro.css?v=20261211-room-info-header-v1">
+    <script src="/gyro/app.js?v=20261211-room-info-header-v1" defer></script>
 </head>
 <body class="player-page is-booting">
     <div class="startup-skeleton" id="startup-skeleton" role="status" aria-label="Loading Gyro" aria-busy="true">
@@ -31,38 +36,7 @@
     </div>
     <div class="desktop-title" aria-hidden="true"></div>
     <header class="topbar wrap">
-        <a class="brand" id="player-brand" href="/gyro/app.html#home" aria-label="Gyro home"><img src="/gyro/gr-mark.png?v=1" alt=""></a>
-        <details class="profile" id="profile" hidden>
-            <summary class="brand" aria-label="Open Gyro profile"><img src="/gyro/gr-mark.png?v=1" alt=""><span id="profile-trigger-name">GYRO</span></summary>
-            <div class="panel profile-panel">
-                <div class="profile-hero">
-                    <span class="profile-avatar"><img src="/gyro/gr-mark.png?v=1" alt=""></span>
-                    <div class="profile-hero-copy">
-                        <span class="profile-kicker">PLAYER PROFILE</span>
-                        <strong id="profile-display-name"></strong>
-                        <span id="profile-username" class="profile-handle"></span>
-                        <span id="profile-provider" class="profile-provider"></span>
-                    </div>
-                </div>
-                <div class="profile-login">
-                    <span>Signed in with</span>
-                    <strong id="profile-identity"></strong>
-                </div>
-                <nav class="profile-tools" aria-label="Player profile tools">
-                    <button type="button" class="button secondary profile-tool" id="push-enable" hidden>
-                        <span class="profile-tool-mark" aria-hidden="true">ALERT</span>
-                        <span class="profile-tool-copy"><strong>Enable notifications</strong><small id="push-status">Get payment and tournament updates</small></span>
-                        <span class="profile-tool-arrow" aria-hidden="true">›</span>
-                    </button>
-                </nav>
-                <div class="actions profile-actions">
-                    <button type="button" class="button secondary" id="edit-profile-name">Change name</button>
-                    <button type="button" class="button secondary" id="enter-referral-code" hidden>Enter referral code</button>
-                    <button type="button" class="button secondary" id="redeem-campaign-code" hidden>Redeem code</button>
-                    <button type="button" class="button secondary profile-sign-out" id="sign-out">Sign out</button>
-                </div>
-            </div>
-        </details>
+        <div class="brand player-brand" id="player-brand"><img src="/gyro/gr-mark.png?v=1" alt="Gyro Esports"><span id="profile-trigger-name" hidden></span></div>
         <div class="actions">
             <button type="button" class="notification-bell" id="notification-bell" aria-label="Notifications" aria-controls="notification-panel" aria-expanded="false" hidden>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
@@ -73,7 +47,7 @@
                     <span class="download-icon" aria-hidden="true"></span>
                 </button>
             </div>
-            <a class="button secondary wallet-shortcut" href="#wallet" id="wallet-shortcut" aria-label="Wallet balance" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-12a2 2 0 0 1 2-2h13M3 9h16M16 14h.01"/></svg><span class="wallet-shortcut-label">Wallet</span><span class="wallet-shortcut-separator" aria-hidden="true">·</span><strong id="wallet-shortcut-value"></strong></a>
+            <div class="button secondary wallet-shortcut" id="wallet-shortcut" role="group" aria-label="Wallet balance" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-12a2 2 0 0 1 2-2h13M3 9h16M16 14h.01"/></svg><span class="wallet-shortcut-label">Wallet</span><span class="wallet-shortcut-separator" aria-hidden="true">·</span><strong id="wallet-shortcut-value"></strong></div>
             <button type="button" class="button" id="account">Sign in</button>
         </div>
     </header>
@@ -102,9 +76,9 @@
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg>
                 <span class="nav-wide">Home</span><span class="nav-compact">Home</span>
             </a>
-            <a href="#tournaments" aria-label="Matches">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 12h5m-2.5-2.5v5M16 11h.01M18 13h.01"/></svg>
-                <span class="nav-wide">Matches</span><span class="nav-compact">Matches</span>
+            <a href="#rooms" aria-label="Room information">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="m11 12 8-8 2 2-2 2 2 2-2 2-2-2-3 3"/></svg>
+                <span class="nav-wide">Room information</span><span class="nav-compact">Room info</span>
             </a>
             <a href="#announcements" aria-label="Rankings">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v4a4 4 0 0 1-8 0zM8 6H4v2a4 4 0 0 0 4 4m8-6h4v2a4 4 0 0 1-4 4m-4 0v5m-4 4h8m-7-4h6v4H9z"/></svg>
@@ -178,7 +152,6 @@
                     <a href="#tournaments" aria-current="page">Tournaments</a>
                     <a href="#rooms">Room information</a>
                 </nav>
-                <div id="android-ready-rooms" class="room-list" aria-label="Private room details" hidden></div>
                 <div class="section-toolbar">
                     <div><h2>Tournaments</h2><p>Choose a match that fits your mode and entry.</p></div>
                     <button class="button secondary refresh-button" type="button" id="refresh" aria-label="Refresh matches" title="Refresh matches"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5m10-3a7 7 0 0 0-12-2L4 9m0 6a7 7 0 0 0 12 2l3-3"/></svg><span>Refresh</span></button>
@@ -224,6 +197,25 @@
                     <a class="button" href="#wallet" id="profile-view-wallet" hidden>Open wallet</a>
                     <button class="button secondary" type="button" id="profile-view-history" hidden>Match history</button>
                     <button class="button" type="button" id="profile-view-sign-in">Sign in</button>
+                </div>
+                <div class="profile-login" id="profile-view-login" hidden>
+                    <span>Signed in with</span>
+                    <strong id="profile-identity"></strong>
+                </div>
+                <div id="profile-account-tools" hidden>
+                    <nav class="profile-tools" aria-label="Player profile tools">
+                        <button type="button" class="button secondary profile-tool" id="push-enable" hidden>
+                            <span class="profile-tool-mark" aria-hidden="true">ALERT</span>
+                            <span class="profile-tool-copy"><strong>Enable notifications</strong><small id="push-status">Get payment and tournament updates</small></span>
+                            <span class="profile-tool-arrow" aria-hidden="true">›</span>
+                        </button>
+                    </nav>
+                    <div class="actions profile-actions">
+                        <button type="button" class="button secondary" id="edit-profile-name" hidden>Change name</button>
+                        <button type="button" class="button secondary" id="enter-referral-code" hidden>Enter referral code</button>
+                        <button type="button" class="button secondary" id="redeem-campaign-code" hidden>Redeem code</button>
+                        <button type="button" class="button secondary profile-sign-out" id="sign-out" hidden>Sign out</button>
+                    </div>
                 </div>
             </section>
             <section class="panel" id="wallet" hidden>
@@ -277,10 +269,6 @@
                 </div>
             </section>
             <section class="panel" id="rooms" hidden>
-                <nav class="matches-subnav" aria-label="Match views">
-                    <a href="#tournaments">Tournaments</a>
-                    <a href="#rooms" aria-current="page">Room information</a>
-                </nav>
                 <h2>Room information</h2>
                 <div id="room-list" class="room-list"></div>
                 <button type="button" class="button secondary profile-tool room-history-tool" id="room-history" hidden>

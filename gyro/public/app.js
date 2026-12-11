@@ -149,22 +149,23 @@ function inspectDashboardSounds(next) {
 function showSection() {
     const route = location.hash || "#home";
     const modeRoute = homeModeRoutes.has(route);
-    const sectionRoute = modeRoute ? "#home" : route;
-    const active = sectionLinks.find(link => link.hash === sectionRoute)
-        || (route === "#rooms" ? sectionLinks.find(link => link.hash === "#tournaments") : null)
+    const requestedRoute = modeRoute ? "#home" : route;
+    const supportedRoute = requestedRoute === "#tournaments" || sectionLinks.some(link => link.hash === requestedRoute);
+    const viewRoute = supportedRoute ? requestedRoute : "#home";
+    const primaryRoute = viewRoute === "#tournaments" ? "#home" : viewRoute;
+    const active = sectionLinks.find(link => link.hash === primaryRoute)
         || sectionLinks.find(link => link.hash === "#home") || sectionLinks[0];
     for (const link of sectionLinks) {
-        select(link.hash.slice(1)).hidden = link !== active || (link.hash === "#tournaments" && route === "#rooms");
+        select(link.hash.slice(1)).hidden = link.hash !== viewRoute;
         if (link === active) link.setAttribute("aria-current", "page");
         else link.removeAttribute("aria-current");
     }
-    select("rooms").hidden = route !== "#rooms" || active.hash !== "#tournaments";
-    select("profile").open = false;
+    select("tournaments").hidden = viewRoute !== "#tournaments";
     for (const link of document.querySelectorAll(".matches-subnav a")) {
-        if (link.hash === route) link.setAttribute("aria-current", "page");
+        if (link.hash === viewRoute) link.setAttribute("aria-current", "page");
         else link.removeAttribute("aria-current");
     }
-    if (active.hash === "#home" && dashboard) renderHome(dashboard.tournaments);
+    if (active.hash === "#home" && viewRoute === "#home" && dashboard) renderHome(dashboard.tournaments);
     if (modeRoute) {
         window.scrollTo(0, 0);
         requestAnimationFrame(() => select("home-mode-heading").focus({ preventScroll: true }));
@@ -514,7 +515,7 @@ async function registerPush(promptPermission) {
         const token = await requestNativePushToken(promptPermission);
         await api("/push/register", { method: "POST", body: { transport: "fcm", token } });
         const button = select("push-enable");
-        if (document.activeElement === button) select("profile").querySelector("summary").focus();
+        if (document.activeElement === button) select("profile-nav-link").focus();
         button.hidden = true;
         return;
     }
@@ -1070,12 +1071,11 @@ function renderRooms(next) {
         card.append(details);
         return card;
     };
-    select("room-list").replaceChildren(...available.map(roomCard));
-    // The installed APK opens system tournament alerts on Matches.
-    const androidRooms = select("android-ready-rooms");
-    const showOnMatches = Boolean(window.GyroAndroidPush && available.length);
-    androidRooms.hidden = !showOnMatches;
-    androidRooms.replaceChildren(...(showOnMatches ? available.map(roomCard) : []));
+    select("room-list").replaceChildren(...(available.length
+        ? available.map(roomCard)
+        : [element("p", next.username
+            ? "No room is ready yet. Room ID and password will appear here after your entry is approved and the room is shared."
+            : "Sign in and join a tournament to see your room information here.", "home-empty-state room-empty-state")]));
 }
 
 function matchCard(match) {
@@ -1235,10 +1235,11 @@ function renderHomeModes(tournaments) {
         card.id = "home-mode-" + slug;
         card.setAttribute("aria-label", `${name}, ${count} upcoming ${count === 1 ? "match" : "matches"}`);
         const image = element("img");
-        image.src = "/gyro/images/gyro-mode-" + slug + ".jpg";
+        image.src = "/gyro/images/gyro-mode-" + slug + ".jpg?v=20261211-room-info-header-v1";
         image.alt = "";
         image.loading = "eager";
         image.decoding = "async";
+        image.fetchPriority = "high";
         image.className = "home-mode-card-image";
         const copy = element("span", undefined, "home-mode-card-copy");
         copy.append(element("span", detail, "home-mode-detail"), element("strong", name, "home-mode-name"), element("span", count + (count === 1 ? " match" : " matches"), "home-mode-count"));
@@ -1301,11 +1302,8 @@ function renderDashboard(next) {
     select("startup-skeleton")?.remove();
     document.body.classList.remove("is-booting");
     select("account").hidden = Boolean(next.username);
-    select("profile").hidden = !next.username;
     select("room-history").hidden = !next.username;
-    select("player-brand").hidden = Boolean(next.username);
     select("push-enable").hidden = true;
-    if (!next.username) select("profile").open = false;
     const accountName = next.username
         ? (next.provider === "discord" ? "Discord · " : "Gyro · ") + (next.profile?.displayName || next.username)
         : "";
@@ -1326,24 +1324,24 @@ function renderDashboard(next) {
     }
     const profile = next.profile || {};
     select("profile-trigger-name").textContent = profile.displayName || profile.username || next.username || "GYRO";
+    select("profile-trigger-name").hidden = !next.username;
     select("profile-view-name").textContent = profile.displayName || profile.username || next.username || "Your Gyro profile";
     select("profile-view-handle").textContent = next.username
         ? (profile.username ? "@" + profile.username + " · " : "") + (profile.provider === "discord" ? "Discord account" : "Gyro account")
         : "Sign in to manage your account.";
     select("profile-view-note").textContent = next.username
-        ? "Your wallet balance is " + money.format(next.totalBalance ?? next.balance) + ". View your entries and tournament updates from Matches."
+        ? "Your wallet balance is " + money.format(next.totalBalance ?? next.balance) + ". Use Match history for entries and Room information for ready room credentials."
         : "Sign in to review your wallet, account details and match entries.";
     select("profile-view-wallet").hidden = !next.username;
     select("profile-view-history").hidden = !next.username;
     select("profile-view-sign-in").hidden = Boolean(next.username);
-    select("profile-display-name").textContent = profile.displayName || "—";
-    const handle = profile.username || next.username;
-    select("profile-username").textContent = handle ? "@" + handle : "—";
-    select("profile-identity").textContent = profile.loginIdentifier || (profile.provider === "discord" ? "Discord" : "");
-    select("profile-provider").textContent = profile.provider === "discord" ? "Discord linked" : "Gyro account";
-    select("edit-profile-name").hidden = profile.provider === "discord";
-    select("enter-referral-code").hidden = !next.referral?.canApply;
+    select("profile-view-login").hidden = !next.username;
+    select("profile-account-tools").hidden = !next.username;
+    select("profile-identity").textContent = profile.loginIdentifier || (profile.provider === "discord" ? "Discord account" : "Gyro account");
+    select("edit-profile-name").hidden = !next.username || profile.provider === "discord";
+    select("enter-referral-code").hidden = !next.username || !next.referral?.canApply;
     select("redeem-campaign-code").hidden = !next.username;
+    select("sign-out").hidden = !next.username;
     select("balance").textContent = next.username ? money.format(next.balance) : "—";
     select("locked-balance").textContent = next.username ? `Locked deposits: ${money.format(next.lockedBalance || 0)} · Enter a tournament with these funds; match winnings are withdrawable.` : "";
     select("bonus-balance").textContent = next.username ? `Locked referral bonus: ${money.format(next.bonusBalance || 0)} · Use it to join tournaments; match winnings are withdrawable.` : "";
@@ -1575,18 +1573,6 @@ tournamentFilterMenu.addEventListener("keydown", event => {
 });
 document.addEventListener("click", event => {
     if (!tournamentFilterMenu.hidden && !tournamentFilterPicker.contains(event.target)) closeTournamentFilter();
-});
-const profile = select("profile");
-window.addEventListener("scroll", () => {
-    if (profile.open) profile.open = false;
-}, { passive: true });
-document.addEventListener("click", event => {
-    if (profile.open && !profile.contains(event.target)) profile.open = false;
-}, true);
-document.addEventListener("keydown", event => {
-    if (event.key !== "Escape" || !profile.open || dialog.open) return;
-    profile.open = false;
-    profile.querySelector("summary").focus();
 });
 select("sign-out").addEventListener("click", async () => {
     select("sign-out").disabled = true;
