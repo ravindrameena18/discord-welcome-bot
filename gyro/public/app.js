@@ -61,8 +61,19 @@ let referralPromptHandled = false;
 let referralPromptContinuation = null;
 let communityView = "leaderboard";
 let leaderboardPeriod = "daily";
-const homeModeOptions = [["Solo", "solo", "1 player"], ["Duo", "duo", "2 players"], ["Squad", "squad", "4 players"], ["Custom", "custom", "Other modes"]];
+const homeModeOptions = [
+    ["Full Map", "full-map", "Battle royale", "squad"],
+    ["Lone Wolf", "lone-wolf", "1 vs 1", "solo"],
+    ["Clash Squad", "clash-squad", "Round-based", "custom"],
+    ["2 vs 2", "2-vs-2", "2 players", "duo"],
+    ["4 vs 4", "4-vs-4", "4 players", "squad"],
+    ["Solo", "solo", "1 player", "solo"],
+    ["Duo", "duo", "2 players", "duo"],
+    ["Squad", "squad", "4 players", "squad"],
+    ["Custom", "custom", "Other modes", "custom"]
+];
 const homeModeRoutes = new Map(homeModeOptions.map(([name, slug]) => ["#mode-" + slug, name]));
+const homeModeNames = new Map(homeModeOptions.map(([name]) => [name.toLowerCase(), name]));
 const sectionLinks = [...document.querySelectorAll(".app-nav a")];
 
 function unlockDashboardSounds() {
@@ -1168,10 +1179,8 @@ function tournamentBucket(match) {
     return "upcoming";
 }
 
-const standardTournamentModes = new Map([["solo", "Solo"], ["duo", "Duo"], ["squad", "Squad"]]);
-
 function tournamentModeCategory(match) {
-    return standardTournamentModes.get(String(match.mode || "").trim().toLowerCase()) || "Custom";
+    return homeModeNames.get(String(match.mode || "").trim().toLowerCase()) || "Custom";
 }
 
 function matchesMode(match, mode) {
@@ -1206,14 +1215,14 @@ function renderHomeStatusCards(tournaments) {
 }
 
 function renderHomeModes(tournaments) {
-    select("home-mode-cards").replaceChildren(...homeModeOptions.map(([name, slug, detail]) => {
+    select("home-mode-cards").replaceChildren(...homeModeOptions.map(([name, slug, detail, imageSlug]) => {
         const count = tournaments.filter(match => tournamentBucket(match) === "upcoming" && matchesMode(match, name)).length;
         const card = element("a", undefined, "home-mode-card home-mode-" + slug);
         card.href = "#mode-" + slug;
         card.id = "home-mode-" + slug;
         card.setAttribute("aria-label", `${name}, ${count} upcoming ${count === 1 ? "match" : "matches"}`);
         const image = element("img");
-        image.src = "/gyro/images/gyro-mode-" + slug + ".jpg?v=20261211-room-info-header-v1";
+        image.src = "/gyro/images/gyro-mode-" + (imageSlug || slug) + ".jpg?v=20261211-room-info-header-v1";
         image.alt = "";
         image.loading = "eager";
         image.decoding = "async";
