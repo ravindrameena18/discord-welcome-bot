@@ -1221,7 +1221,7 @@ function renderHomeStatusCards(tournaments) {
         ["closed", "Closed", "Entry closed", "✓"]
     ];
     select("home-status-cards").replaceChildren(...statusInfo.map(([status, title, description, icon]) => {
-        const card = button("", () => goToMatches(status), "home-status-card home-status-" + status);
+        const card = element("article", undefined, "home-status-card home-status-" + status);
         card.setAttribute("aria-label", `${title}: ${counts[status]} ${counts[status] === 1 ? "match" : "matches"}`);
         const mark = element("span", icon, "home-status-icon");
         mark.setAttribute("aria-hidden", "true");
