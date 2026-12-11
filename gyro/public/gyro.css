@@ -324,10 +324,9 @@ dialog::backdrop { background: #070811ce; }
 .deposit-offer-dialog .dialog-header { align-items: center; margin-bottom: .3rem; }
 .deposit-offer-dialog .dialog-header h2 { margin: 0; color: var(--accent); font-size: clamp(1.1rem, 4vw, 1.5rem); font-weight: 900; text-transform: uppercase; }
 .deposit-offer-dialog #close-dialog { display: grid; place-items: center; width: 2.7rem; min-height: 2.7rem; padding: 0; border-color: #ffffff35; background: #171922; color: white; font-size: 1.7rem; line-height: 1; }
-.deposit-offer { position: relative; display: grid; gap: .65rem; max-width: 38rem; margin-inline: auto; padding-top: .3rem; }
-.deposit-offer-gift { position: static; justify-self: center; display: grid; place-items: center; width: 3.2rem; height: 3.2rem; margin: 0 auto .2rem; border: 1px solid #ffdf6c; border-radius: .9rem; background: linear-gradient(145deg, #ffc729, #d93620 70%); box-shadow: 0 .3rem 1.1rem #f9b51b55; font-size: 1.7rem; }
+.deposit-offer { display: grid; gap: .65rem; max-width: 38rem; margin-inline: auto; }
 .deposit-offer-eyebrow { margin: 0; color: var(--accent); font-size: .72rem; font-weight: 900; letter-spacing: .16em; }
-.deposit-offer-headline { max-width: 80%; margin: 0; font-size: clamp(1.4rem, 5vw, 2.2rem); font-weight: 950; line-height: 1.08; text-transform: uppercase; }
+.deposit-offer-headline { max-width: 100%; margin: 0; font-size: clamp(1.4rem, 5vw, 2.2rem); font-weight: 950; line-height: 1.08; text-transform: uppercase; }
 .deposit-offer-intro { max-width: 33rem; margin: 0; font-size: .9rem; }
 .deposit-offer-list { display: grid; gap: .55rem; margin-top: .15rem; }
 .deposit-offer-row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.05fr); align-items: center; gap: .45rem; min-height: 4.1rem; padding: .65rem .8rem; border: 1px solid #ffca37; border-radius: .75rem; background: linear-gradient(110deg, #1b1813, #262015); }
@@ -354,8 +353,6 @@ dialog form { display: grid; gap: .9rem; }
     .signup-fields { grid-template-columns: minmax(0, 1fr); }
     .deposit-offer-row { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: .3rem; padding-inline: .55rem; }
     .deposit-offer-reward { padding: .4rem .45rem; }
-    .deposit-offer-gift { width: 2.7rem; height: 2.7rem; font-size: 1.45rem; }
-    .deposit-offer-headline { max-width: 78%; }
 }
 label { display: grid; gap: .35rem; font-weight: 650; }
 input { min-width: 0; width: 100%; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: .4rem; padding: .58rem; }

@@ -1070,8 +1070,6 @@ async function depositDialog() {
 
 function showDepositOffer() {
     const content = element("section", undefined, "deposit-offer");
-    const gift = element("div", "🎁", "deposit-offer-gift");
-    gift.setAttribute("aria-hidden", "true");
     const eyebrow = element("p", "GYRO ESPORTS · SPECIAL OFFER", "deposit-offer-eyebrow");
     const headline = element("h3", "Get extra balance on deposits", "deposit-offer-headline");
     const intro = element("p", "Choose an offer and get bonus funds when staff verifies your deposit.", "deposit-offer-intro");
@@ -1087,7 +1085,7 @@ function showDepositOffer() {
     }
     const cta = button("Deposit now", depositDialog, "deposit-offer-cta");
     const note = element("p", "Offer valid only on ₹80 and ₹160 deposits. Bonus funds are locked for tournament entries and cannot be withdrawn. Match winnings remain withdrawable.", "deposit-offer-note");
-    content.append(gift, eyebrow, headline, intro, offers, cta, note);
+    content.append(eyebrow, headline, intro, offers, cta, note);
     showDialog("Special deposit offer", content, "deposit-offer-dialog");
 }
 
