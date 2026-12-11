@@ -2,10 +2,12 @@ const WalletTransaction = require("../models/WalletTransaction");
 const {
     withWalletTransaction,
     creditLockedWallet,
+    creditBonusWallet,
     refundWithdrawalWallet
 } = require("./wallet");
 const { writeAdminAudit } = require("../gyro/adminAuth");
 const { notifyUser, notifyAdmins } = require("./gyroPushNotifications");
+const { depositOfferBonus } = require("./depositOffer");
 
 function reviewStatus(kind, decision) {
     if (kind === "deposit" && decision === "approve") return "approved";
@@ -41,13 +43,17 @@ async function reviewWalletRequest({
         if (kind === "deposit" && decision === "approve" && !pending.paymentReference) return null;
 
         const now = new Date();
+        const bonusAmount = kind === "deposit" && nextStatus === "approved"
+            ? depositOfferBonus(pending.amount)
+            : 0;
         const changed = await WalletTransaction.updateOne(
             { _id: transactionId, guildId, kind, status: "pending" },
             { $set: {
                 status: nextStatus,
                 reviewedAt: now,
                 reviewedBy,
-                reviewReason: admin ? reason.trim() : null
+                reviewReason: admin ? reason.trim() : null,
+                ...(kind === "deposit" && nextStatus === "approved" ? { bonusAmount } : {})
             } },
             { session }
         );
@@ -55,6 +61,9 @@ async function reviewWalletRequest({
 
         if (kind === "deposit" && nextStatus === "approved") {
             await creditLockedWallet(session, pending.guildId, pending.userId, pending.amount);
+            if (bonusAmount > 0) {
+                await creditBonusWallet(session, pending.guildId, pending.userId, bonusAmount);
+            }
         } else if (kind === "withdrawal" && nextStatus === "rejected") {
             await refundWithdrawalWallet(session, pending.guildId, pending.userId, pending.amount, pending.balancePool);
         }
@@ -62,6 +71,7 @@ async function reviewWalletRequest({
         if (admin) {
             await writeAdminAudit(admin, `payment.${kind}.${decision}`, transactionId, reason.trim(), {
                 amount: pending.amount,
+                bonusAmount,
                 kind,
                 status: nextStatus
             }, session);
@@ -69,7 +79,12 @@ async function reviewWalletRequest({
         return WalletTransaction.findById(transactionId).session(session);
     });
     if (reviewed) {
-        void notifyUser(reviewed.userId, `${kind}_${nextStatus}`, { id: reviewed._id, guildId });
+        void notifyUser(reviewed.userId, `${kind}_${nextStatus}`, {
+            id: reviewed._id,
+            guildId,
+            amount: reviewed.amount,
+            bonusAmount: reviewed.bonusAmount || 0
+        });
         void notifyAdmins(guildId, "payment_reviewed", { id: reviewed._id, kind, status: nextStatus });
     }
     return reviewed;

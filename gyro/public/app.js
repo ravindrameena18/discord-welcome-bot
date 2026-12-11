@@ -59,6 +59,8 @@ let lastLeaderboardRefreshAt = 0;
 let leaderboardRequestVersion = 0;
 let referralPromptHandled = false;
 let referralPromptContinuation = null;
+let depositOfferShown = false;
+let initialDepositOfferQueued = false;
 let selectedHomeFormat = "";
 let activeHomeMode = "";
 let communityView = "leaderboard";
@@ -599,6 +601,10 @@ function showDialog(title, content, variant = "") {
     select("dialog-body").replaceChildren(content);
     message("dialog-error", "");
     dialog.className = variant;
+    const closeButton = select("close-dialog");
+    const offerDialog = variant === "deposit-offer-dialog";
+    closeButton.textContent = offerDialog ? "×" : "Close";
+    closeButton.setAttribute("aria-label", offerDialog ? "Close deposit offer" : "Close dialog");
     dialog.scrollTop = 0;
     if (!dialog.open) {
         dialogScroll = window.scrollY;
@@ -1030,8 +1036,74 @@ async function depositDialog() {
         message("feedback", result.message);
         await refreshDashboard();
     });
+    const amountInput = depositForm.elements.namedItem("amount");
+    const quickAmounts = [10, 20, 50, 80, 100, 120, 160]
+        .filter(amount => amount >= payment.minimum && amount <= payment.maximum);
+    if (quickAmounts.length) {
+        const picks = element("fieldset", undefined, "deposit-quick-amounts");
+        picks.append(element("legend", "Quick amount"));
+        const options = element("div", undefined, "deposit-quick-picks");
+        const pickButtons = quickAmounts.map(amount => {
+            const pick = button(money.format(amount), () => {
+                amountInput.value = String(amount);
+                amountInput.dispatchEvent(new Event("input", { bubbles: true }));
+                amountInput.dispatchEvent(new Event("change", { bubbles: true }));
+            }, "secondary deposit-quick-pick");
+            pick.setAttribute("aria-pressed", "false");
+            options.append(pick);
+            return [amount, pick];
+        });
+        const syncSelectedPick = () => {
+            for (const [amount, pick] of pickButtons) {
+                const selected = Number(amountInput.value) === amount;
+                pick.classList.toggle("is-selected", selected);
+                pick.setAttribute("aria-pressed", String(selected));
+            }
+        };
+        amountInput.addEventListener("input", syncSelectedPick);
+        picks.append(options);
+        depositForm.insertBefore(picks, depositForm.children[1]);
+    }
     if (status.textContent === "Loading deposit form…") status.replaceWith(depositForm);
     else status.after(depositForm);
+}
+
+function showDepositOffer() {
+    const content = element("section", undefined, "deposit-offer");
+    const gift = element("div", "🎁", "deposit-offer-gift");
+    gift.setAttribute("aria-hidden", "true");
+    const eyebrow = element("p", "GYRO ESPORTS · SPECIAL OFFER", "deposit-offer-eyebrow");
+    const headline = element("h3", "Get extra balance on deposits", "deposit-offer-headline");
+    const intro = element("p", "Choose an offer and get bonus funds when staff verifies your deposit.", "deposit-offer-intro");
+    const offers = element("div", undefined, "deposit-offer-list");
+    for (const [deposit, total, bonus] of [[80, 100, 20], [160, 200, 40]]) {
+        const row = element("div", undefined, "deposit-offer-row");
+        const depositText = element("strong", `Deposit ${money.format(deposit)}`, "deposit-offer-deposit");
+        const arrow = element("span", "››", "deposit-offer-arrow");
+        const reward = element("strong", `Get ${money.format(total)}`, "deposit-offer-reward");
+        const extra = element("span", `+${money.format(bonus)} bonus`, "deposit-offer-extra");
+        row.append(depositText, arrow, reward, extra);
+        offers.append(row);
+    }
+    const cta = button("Deposit now", depositDialog, "deposit-offer-cta");
+    const note = element("p", "Offer valid only on ₹80 and ₹160 deposits. Bonus funds are locked for tournament entries and cannot be withdrawn. Match winnings remain withdrawable.", "deposit-offer-note");
+    content.append(gift, eyebrow, headline, intro, offers, cta, note);
+    showDialog("Special deposit offer", content, "deposit-offer-dialog");
+}
+
+function queueInitialDepositOffer() {
+    if (initialDepositOfferQueued || depositOfferShown) return;
+    initialDepositOfferQueued = true;
+    const showWhenAvailable = () => {
+        if (depositOfferShown) return;
+        if (dialog.open) {
+            dialog.addEventListener("close", showWhenAvailable, { once: true });
+            return;
+        }
+        depositOfferShown = true;
+        showDepositOffer();
+    };
+    setTimeout(showWhenAvailable, 0);
 }
 
 function joinable(match) {
@@ -1388,7 +1460,7 @@ function renderDashboard(next) {
     select("sign-out").hidden = !next.username;
     select("balance").textContent = next.username ? money.format(next.balance) : "—";
     select("locked-balance").textContent = next.username ? `Locked deposits: ${money.format(next.lockedBalance || 0)} · Enter a tournament with these funds; match winnings are withdrawable.` : "";
-    select("bonus-balance").textContent = next.username ? `Locked referral bonus: ${money.format(next.bonusBalance || 0)} · Use it to join tournaments; match winnings are withdrawable.` : "";
+    select("bonus-balance").textContent = next.username ? `Locked tournament bonuses: ${money.format(next.bonusBalance || 0)} · Use them to join tournaments; match winnings are withdrawable.` : "";
     select("wallet-shortcut").hidden = !next.username;
     select("wallet-shortcut-value").textContent = money.format(next.totalBalance ?? next.balance);
     renderHome(next.tournaments);
@@ -1396,7 +1468,10 @@ function renderDashboard(next) {
     const activity = next.activity.map(item => {
         const kind = { deposit: "Deposit", tournament_entry: "Entry fee", tournament_win: "Prize", withdrawal: "Withdrawal", referral_reward: "Locked referral bonus", campaign_reward: "Campaign code bonus" }[item.kind];
         const title = item.tournamentName || kind;
-        return element("p", title + " · " + money.format(item.amount) + " · " + item.status, "record");
+        const bonus = item.kind === "deposit" && Number(item.bonusAmount) > 0
+            ? ` · +${money.format(item.bonusAmount)} locked bonus`
+            : "";
+        return element("p", title + " · " + money.format(item.amount) + bonus + " · " + item.status, "record");
     });
     select("activity").replaceChildren(...(activity.length ? activity : [element("p", next.username ? "No wallet activity yet." : "Sign in to see your wallet activity.")]));
     renderRooms(next);
@@ -1406,6 +1481,7 @@ function renderDashboard(next) {
         referralPromptContinuation = null;
         setTimeout(() => signupReferralDialog(continuation), 0);
     }
+    queueInitialDepositOffer();
 }
 
 function refreshDashboard({ reuse = false } = {}) {
@@ -1447,7 +1523,7 @@ dialog.addEventListener("close", () => {
 dialog.addEventListener("cancel", event => {
     if (select("close-dialog").disabled) event.preventDefault();
 });
-select("add-funds").addEventListener("click", depositDialog);
+select("add-funds").addEventListener("click", showDepositOffer);
 select("referral").addEventListener("click", referralDialog);
 select("withdraw").addEventListener("click", withdrawalDialog);
 select("account").addEventListener("click", () => authDialog());

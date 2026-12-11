@@ -549,7 +549,7 @@ function mountAdminApi(api, guildId, client) {
         const [account, wallet, transactions, session, ipSession, latestIp, tournament, playerBlock] = await Promise.all([
             Account.findById(userId).select("_id displayName username handle email phone emailVerifiedAt createdAt").lean(),
             Wallet.findOne({ guildId, userId }).select("balance lockedBalance bonusBalance").lean(),
-            WalletTransaction.find({ guildId, userId }).select("kind status amount paymentReference upiId referralPlayerName createdAt reviewedAt").sort({ createdAt: -1 }).limit(20).lean(),
+            WalletTransaction.find({ guildId, userId }).select("kind status amount bonusAmount paymentReference upiId referralPlayerName createdAt reviewedAt").sort({ createdAt: -1 }).limit(20).lean(),
             Session.findOne({ userId, expiresAt: { $gt: new Date() } }).select("ip createdAt lastSeenAt").sort({ lastSeenAt: -1, createdAt: -1 }).lean(),
             Session.findOne({ userId, expiresAt: { $gt: new Date() }, ip: { $type: "string" } }).select("ip").sort({ lastSeenAt: -1, createdAt: -1 }).lean(),
             GyroPlayerIp.findOne({ guildId, userId }).select("ip").lean(),
@@ -596,6 +596,7 @@ function mountAdminApi(api, guildId, client) {
                 kind: transaction.kind,
                 status: transaction.status,
                 amount: transaction.amount,
+                bonusAmount: transaction.bonusAmount || 0,
                 reference: transaction.kind === "deposit" ? transaction.paymentReference
                     : transaction.kind === "withdrawal" ? transaction.upiId
                     : transaction.kind === "referral_reward" ? transaction.referralPlayerName || counterpartNames.get(referralCounterpartIds.get(transaction._id)) || null

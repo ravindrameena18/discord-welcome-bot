@@ -135,6 +135,10 @@ function notificationEvent(type, details = {}) {
     const base = events[type];
     if (!base) return null;
     const result = { ...base };
+    if (type === "deposit_approved" && Number(details.bonusAmount) > 0) {
+        const amount = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 }).format(Number(details.bonusAmount));
+        result.body = `Your deposit was approved. ₹${amount} in locked tournament bonus funds was added to your Gyro wallet.`;
+    }
     if (type === "campaign_announcement") {
         const clean = value => typeof value === "string" ? value.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, " ").replace(/[ \t]+/g, " ").trim() : "";
         result.title = clean(details.title).slice(0, 100) || result.title;

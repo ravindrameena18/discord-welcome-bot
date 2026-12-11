@@ -130,7 +130,7 @@ function mountGyro(app, client) {
                 .sort({ startsAt: -1 }).limit(100).lean(),
             user ? Wallet.findOne({ guildId, userId: user._id }).select("balance lockedBalance bonusBalance").lean() : null,
             user ? WalletTransaction.find({ guildId, userId: user._id })
-                .select("_id kind status amount tournamentName createdAt").sort({ createdAt: -1 }).limit(30).lean() : []
+                .select("_id kind status amount bonusAmount tournamentName createdAt").sort({ createdAt: -1 }).limit(30).lean() : []
         ]);
         const tournaments = new Map(recentTournaments.map(match => [match._id, match]));
         for (const match of openTournaments) tournaments.set(match._id, match);

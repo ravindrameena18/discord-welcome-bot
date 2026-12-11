@@ -18,6 +18,7 @@ const Wallet = require("../models/Wallet");
 const WalletTransaction = require("../models/WalletTransaction");
 const { withWalletTransaction, ensureWallet, debitWallet, creditWallet, creditLockedWallet, refundWithdrawalWallet } = require("../services/wallet");
 const { reviewWalletRequest } = require("../services/walletAdminReview");
+const { depositOfferBonus } = require("../services/depositOffer");
 const { normalizePaymentReference, isDuplicatePaymentReference } = require("../services/paymentReference");
 const { isSupportedProof } = require("../services/paymentProof");
 const { notifyAdmins } = require("../services/gyroPushNotifications");
@@ -292,6 +293,14 @@ function buildWalletReviewEmbed(transaction, status = transaction.status, proofU
 
     if (transaction.payerName) embed.addFields({ name: transaction.kind === "deposit" ? "Payer name" : "Account holder", value: transaction.payerName, inline: true });
     if (transaction.paymentReference) embed.addFields({ name: "UPI reference (UTR)", value: transaction.paymentReference, inline: true });
+    const depositBonus = transaction.kind !== "deposit" ? 0
+        : status === "pending" ? depositOfferBonus(transaction.amount)
+            : status === "approved" ? Number(transaction.bonusAmount || 0) : 0;
+    if (depositBonus > 0) embed.addFields({
+        name: status === "approved" ? "Bonus credited" : "Offer bonus on approval",
+        value: amountText(depositBonus),
+        inline: true
+    });
     if (transaction.upiId) embed.addFields({ name: "UPI ID", value: transaction.upiId, inline: true });
     if (transaction.tournamentId) embed.addFields({ name: "Tournament ID", value: transaction.tournamentId });
     if (proofUrl) embed.setImage(proofUrl);
@@ -584,6 +593,9 @@ async function handleWalletReview(interaction, parts) {
             { name: "Amount", value: amountText(transaction.amount), inline: true },
             { name: "Status", value: isApproved ? "Approved" : isRejected ? "Rejected" : "Paid", inline: true }
         ];
+        if (isApproved && transaction.bonusAmount > 0) {
+            fields.push({ name: "Tournament bonus", value: amountText(transaction.bonusAmount), inline: true });
+        }
         if (isApproved) {
             fields.push({
                 name: "E-Sports role",
