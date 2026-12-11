@@ -280,7 +280,7 @@ h1 { font-size: clamp(2.7rem, 7vw, 6.2rem); line-height: .99; letter-spacing: -.
 .match-prizes strong { margin-right: .1rem; font-size: .78rem; letter-spacing: .04em; text-transform: uppercase; }
 .match-prizes .prize-chip { display: inline-flex; align-items: center; min-height: 1.5rem; padding: 0; border: 0; border-radius: 0; background: transparent; color: #e9e4f6; font-size: .83rem; font-weight: 800; font-variant-numeric: tabular-nums; box-shadow: none; }
 .match-prizes .prize-perKill { color: #8fd7ec; }
-.match-prizes .prize-pool { color: #ffda85; }
+.match-prizes .prize-pool { color: #ff6b6b; }
 .match-prizes .prize-first { color: #ffda85; }
 .match-prizes .prize-second { color: #d4dce9; }
 .match-prizes .prize-third { color: #e9aa83; }
@@ -640,6 +640,7 @@ input::-webkit-inner-spin-button, input::-webkit-outer-spin-button { -webkit-app
 .match-card-compact .match-prizes{display:flex;gap:.7rem;align-items:center;padding:.15rem 0}
 .match-card-compact .match-prizes strong{color:var(--muted);font-size:.67rem}
 .match-card-compact .match-prizes .prize-chip{color:var(--accent);font-size:.8rem}
+.match-card-compact .match-prizes .prize-pool{color:#ff6b6b}
 .match-id-details{padding-top:.3rem;border-top:1px dashed #ffffff1a}
 .match-id-details summary{width:max-content;min-height:2.3rem;padding:.5rem 0;color:var(--muted);font-size:.72rem;font-weight:700;cursor:pointer}
 .match-id-row{display:flex;align-items:center;gap:.5rem;min-width:0;padding:.25rem 0}
