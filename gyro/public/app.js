@@ -1329,7 +1329,7 @@ function renderDashboard(next) {
         ? (profile.username ? "@" + profile.username + " · " : "") + (profile.provider === "discord" ? "Discord account" : "Gyro account")
         : "Sign in to manage your account.";
     select("profile-view-note").textContent = next.username
-        ? "Your wallet balance is " + money.format(next.totalBalance ?? next.balance) + ". Check Room information for ready room credentials and your tournament entries."
+        ? "Check Room information for ready room credentials and your tournament entries."
         : "Sign in to review your account and tournament entries.";
     select("profile-view-sign-in").hidden = Boolean(next.username);
     select("profile-view-login").hidden = !next.username;
