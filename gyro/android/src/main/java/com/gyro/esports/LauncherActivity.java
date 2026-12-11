@@ -18,6 +18,7 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.view.Gravity;
 import android.view.View;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.Toast;
 import com.google.android.gms.ads.AdError;
@@ -47,7 +48,7 @@ public final class LauncherActivity extends Activity {
     private static final long MAX_RETRY_MS = 15000;
     private static volatile LauncherActivity foreground;
     private WebView web;
-    private LinearLayout adContainer;
+    private FrameLayout adContainer;
     private AdView bannerAd;
     private RewardedAd rewardedAd;
     private ConsentInformation consentInformation;
@@ -182,13 +183,16 @@ public final class LauncherActivity extends Activity {
                 return true;
             }
         });
-        layout.addView(web, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
-        adContainer = new LinearLayout(this);
-        adContainer.setGravity(Gravity.CENTER);
-        adContainer.setBackgroundColor(GYRO_BACKGROUND);
+        FrameLayout webLayer = new FrameLayout(this);
+        webLayer.addView(web, new FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        adContainer = new FrameLayout(this);
+        adContainer.setBackgroundColor(android.graphics.Color.TRANSPARENT);
         adContainer.setVisibility(View.GONE);
-        layout.addView(adContainer, new LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        webLayer.addView(adContainer, new FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        layout.addView(webLayer, new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
         web.addJavascriptInterface(new GyroAdsBridge(), "GyroAndroidAds");
         setContentView(layout);
         requestAdsConsent();
@@ -241,10 +245,12 @@ public final class LauncherActivity extends Activity {
         bannerAd.setAdUnitId(BuildConfig.GYRO_ADMOB_BANNER_AD_UNIT_ID);
         int widthDp = Math.max(1, Math.round(getResources().getDisplayMetrics().widthPixels /
             getResources().getDisplayMetrics().density));
-        bannerAd.setAdSize(AdSize.getLargeAnchoredAdaptiveBannerAdSize(this, widthDp));
+        AdSize adSize = AdSize.getLargeAnchoredAdaptiveBannerAdSize(this, widthDp);
+        bannerAd.setAdSize(adSize);
         bannerAd.setAdListener(new AdListener() {
             @Override public void onAdLoaded() {
                 bannerLoaded = true;
+                dispatchNativeBannerReady(true);
                 updateBannerVisibility();
             }
 
@@ -256,6 +262,7 @@ public final class LauncherActivity extends Activity {
                     adContainer.removeView(failedBanner);
                     failedBanner.destroy();
                 }
+                dispatchNativeBannerReady(false);
                 updateBannerVisibility();
                 android.util.Log.w("GyroAds", "Banner failed to load: " + error.getCode());
                 roomHandler.postDelayed(() -> {
@@ -264,14 +271,25 @@ public final class LauncherActivity extends Activity {
                 }, 30000);
             }
         });
-        adContainer.addView(bannerAd, new LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        adContainer.addView(bannerAd, new FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT,
+            Gravity.TOP | Gravity.CENTER_HORIZONTAL));
         bannerAd.loadAd(new AdRequest.Builder().build());
     }
 
     private void updateBannerVisibility() {
         if (adContainer == null) return;
-        adContainer.setVisibility(bannerRequested && bannerLoaded ? View.VISIBLE : View.GONE);
+        if (!bannerRequested || !bannerLoaded || bannerAd == null) {
+            adContainer.setVisibility(View.GONE);
+            return;
+        }
+        if (web != null) web.evaluateJavascript("window.GyroAds&&window.GyroAds.syncNativeBannerPosition()", null);
+    }
+
+    private void dispatchNativeBannerReady(boolean ready) {
+        if (web == null || !isPlayerPage()) return;
+        int heightDp = bannerAd == null || bannerAd.getAdSize() == null ? 0 : bannerAd.getAdSize().getHeight();
+        web.evaluateJavascript("window.GyroAds&&window.GyroAds.nativeBannerReady(" + ready + "," + heightDp + ")", null);
     }
 
     private void loadRewardedAd() {
@@ -356,6 +374,21 @@ public final class LauncherActivity extends Activity {
                 bannerRequested = visible;
                 if (visible) loadBannerAd();
                 updateBannerVisibility();
+                if (visible && bannerLoaded) dispatchNativeBannerReady(true);
+            });
+        }
+
+        @JavascriptInterface public void setBannerPosition(float topCssPixels, boolean visible) {
+            runOnUiThread(() -> {
+                if (adContainer == null || bannerAd == null || !bannerRequested || !bannerLoaded || !visible) {
+                    if (adContainer != null) adContainer.setVisibility(View.GONE);
+                    return;
+                }
+                FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) bannerAd.getLayoutParams();
+                float density = getResources().getDisplayMetrics().density;
+                params.topMargin = Math.max(0, Math.round(topCssPixels * density));
+                bannerAd.setLayoutParams(params);
+                adContainer.setVisibility(View.VISIBLE);
             });
         }
 

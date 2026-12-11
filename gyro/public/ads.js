@@ -5,6 +5,12 @@
     const status = document.getElementById("gyro-reward-ad-status");
     const privacyButton = document.getElementById("gyro-ad-privacy");
     const banner = document.getElementById("gyro-banner-ad");
+    const bannerSlot = document.getElementById("gyro-banner-slot");
+    const startupOffer = document.getElementById("gyro-startup-offer");
+    const startupOfferDialog = startupOffer?.querySelector(".gyro-startup-offer-dialog");
+    const startupOfferSkip = document.getElementById("gyro-startup-offer-skip");
+    const startupOfferClose = document.getElementById("gyro-startup-offer-close");
+    const startupOfferWatch = document.getElementById("gyro-startup-watch");
     const bannerSlotId = "gyro-banner-slot";
     let desktopConfig = null;
     let desktopBannerFilled = false;
@@ -12,11 +18,18 @@
     let rewardedSlot = null;
     let rewardedTimer = 0;
     let rewardGranted = false;
+    let nativeBannerLoaded = false;
+    let rewardBundleActive = false;
+    let rewardVideosCompleted = 0;
+    let startupOfferShown = false;
+    let bannerPositionFrame = 0;
 
     function setButton(label, disabled) {
-        if (!watchButton) return;
-        watchButton.textContent = label;
-        watchButton.disabled = disabled;
+        [watchButton, startupOfferWatch].forEach(button => {
+            if (!button) return;
+            button.textContent = label;
+            button.disabled = disabled;
+        });
     }
 
     function setRewardFrame() {
@@ -41,17 +54,110 @@
 
     function setHomeActive(active) {
         homeIsActive = Boolean(active);
-        if (androidAds?.isEnabled?.()) androidAds.setBannerVisible(homeIsActive);
+        if (androidAds?.isEnabled?.()) {
+            androidAds.setBannerVisible(homeIsActive);
+            if (banner) banner.hidden = !(homeIsActive && nativeBannerLoaded);
+            queueNativeBannerPosition();
+        }
         if (desktopConfig?.enabled && banner) banner.hidden = !(homeIsActive && desktopBannerFilled);
+    }
+
+    function showStartupOfferIfEligible() {
+        if (!startupOffer || startupOfferShown || hasEarnedReward()) return;
+        if (location.hash && location.hash !== "#home") return;
+        startupOfferShown = true;
+        startupOffer.hidden = false;
+        window.requestAnimationFrame(() => startupOfferDialog?.focus());
+    }
+
+    function closeStartupOffer(resetBundle = true) {
+        if (startupOffer) startupOffer.hidden = true;
+        if (resetBundle && rewardBundleActive && rewardVideosCompleted < 2) {
+            rewardBundleActive = false;
+            rewardVideosCompleted = 0;
+            setButton("Watch 2 videos", !androidAds?.isEnabled?.() && !desktopConfig?.enabled);
+            if (status) status.textContent = "Choose to watch two short videos to unlock a cosmetic profile frame on this device. It has no cash or tournament value.";
+        }
+    }
+
+    function queueNativeBannerPosition() {
+        if (!androidAds?.isEnabled?.() || bannerPositionFrame) return;
+        bannerPositionFrame = window.requestAnimationFrame(() => {
+            bannerPositionFrame = 0;
+            syncNativeBannerPosition();
+        });
+    }
+
+    function syncNativeBannerPosition() {
+        if (!androidAds?.isEnabled?.() || !bannerSlot) return;
+        if (!homeIsActive || !nativeBannerLoaded || banner?.hidden || bannerSlot.getClientRects().length === 0) {
+            androidAds.setBannerPosition(-10000, false);
+            return;
+        }
+        const rect = bannerSlot.getBoundingClientRect();
+        const visible = rect.height > 0 && rect.top >= 0 && rect.bottom <= window.innerHeight;
+        androidAds.setBannerPosition(visible ? rect.top : -10000, visible);
+    }
+
+    function handleRewardedVideoEarned() {
+        if (!rewardBundleActive) {
+            rewardBundleActive = true;
+            rewardVideosCompleted = 0;
+        }
+        rewardVideosCompleted += 1;
+        if (rewardVideosCompleted >= 2) {
+            rewardBundleActive = false;
+            setRewardFrame();
+            setButton("Profile frame unlocked", true);
+            if (startupOffer && !startupOffer.hidden) {
+                const copy = document.getElementById("gyro-startup-offer-copy");
+                if (copy) copy.textContent = "Both videos are complete. Your cosmetic profile frame is unlocked on this device.";
+                if (startupOfferWatch) {
+                    startupOfferWatch.textContent = "Continue to Gyro";
+                    startupOfferWatch.disabled = false;
+                }
+            }
+            return;
+        }
+        if (status) status.textContent = "Video 1 of 2 complete. Watch the second video to unlock your profile frame, or continue to Gyro.";
+        setButton(androidAds?.isEnabled?.() ? "Loading video 2 of 2…" : "Watch video 2 of 2", androidAds?.isEnabled?.());
+    }
+
+    function startRewardBundle() {
+        if (hasEarnedReward()) {
+            if (status) status.textContent = "Your cosmetic profile frame is already unlocked on this device.";
+            setButton("Profile frame unlocked", true);
+            closeStartupOffer(false);
+            return;
+        }
+        if (!rewardBundleActive) {
+            rewardBundleActive = true;
+            rewardVideosCompleted = 0;
+        }
+        if (androidAds?.isEnabled?.()) {
+            setButton(rewardVideosCompleted ? "Loading video 2 of 2…" : "Loading video 1 of 2…", true);
+            androidAds.showRewarded();
+        } else {
+            showDesktopRewarded();
+        }
     }
 
     function handleNativeReady(ready) {
         if (!card || !androidAds?.isEnabled?.()) return;
+        if (hasEarnedReward()) {
+            setButton("Profile frame unlocked", true);
+            if (startupOffer && !startupOffer.hidden && startupOfferWatch) {
+                startupOfferWatch.textContent = "Continue to Gyro";
+                startupOfferWatch.disabled = false;
+            }
+            return;
+        }
         if (ready) {
-            setButton("Watch video", false);
-            if (status && !hasEarnedReward()) status.textContent = "Watch a short video to unlock a cosmetic profile frame on this device. It has no cash or tournament value.";
+            setButton(rewardVideosCompleted ? "Watch video 2 of 2" : "Watch 2 videos", false);
+            if (status && !hasEarnedReward()) status.textContent = "Choose to watch two short videos to unlock a cosmetic profile frame on this device. It has no cash or tournament value.";
+            showStartupOfferIfEligible();
         } else {
-            setButton("Video not ready", true);
+            setButton("Videos not ready", true);
             if (status && !hasEarnedReward()) status.textContent = "No video is available right now. Try again later.";
         }
     }
@@ -88,12 +194,15 @@
             desktopConfig = await response.json();
             if (!desktopConfig.enabled) return;
             card.hidden = false;
-            if (desktopConfig.mode === "test" && status) {
-                status.textContent = "Test mode: the video reward is a cosmetic profile frame only.";
+            if (hasEarnedReward()) {
+                setButton("Profile frame unlocked", true);
+            } else if (desktopConfig.mode === "test" && status) {
+                status.textContent = "Test mode: watch two videos to unlock a cosmetic profile frame only.";
             }
-            setButton("Watch video", false);
+            if (!hasEarnedReward()) setButton("Watch 2 videos", false);
             if (desktopConfig.privacyOptionsAvailable) privacyButton.hidden = false;
             await loadGpt();
+            showStartupOfferIfEligible();
             window.googletag.cmd.push(() => {
                 // GPT creatives must render in a cross-domain SafeFrame when
                 // the page uses a strict CSP, otherwise creative scripts can
@@ -153,14 +262,24 @@
             window.googletag.pubads().addEventListener("rewardedSlotGranted", event => {
                 if (event.slot !== rewardedSlot) return;
                 rewardGranted = true;
-                setRewardFrame();
+                handleRewardedVideoEarned();
             });
             window.googletag.pubads().addEventListener("rewardedSlotClosed", event => {
                 if (event.slot !== rewardedSlot) return;
-                if (!rewardGranted && status) status.textContent = "Video closed before the reward was completed. Your profile frame was not changed.";
+                if (!rewardGranted && status) status.textContent = "Video closed before completion. Your profile frame was not changed.";
                 window.googletag.destroySlots([rewardedSlot]);
                 rewardedSlot = null;
-                setButton("Watch video", false);
+                if (rewardBundleActive && rewardVideosCompleted === 1) {
+                    setButton("Watch video 2 of 2", false);
+                } else if (rewardVideosCompleted >= 2 || hasEarnedReward()) {
+                    setButton("Profile frame unlocked", true);
+                    if (startupOffer && !startupOffer.hidden && startupOfferWatch) {
+                        startupOfferWatch.textContent = "Continue to Gyro";
+                        startupOfferWatch.disabled = false;
+                    }
+                } else {
+                    setButton("Try 2 videos", false);
+                }
             });
             window.googletag.display(rewardedSlot);
             window.clearTimeout(rewardedTimer);
@@ -169,7 +288,7 @@
                 if (status && !rewardGranted) status.textContent = "No video is available right now. Try again later.";
                 window.googletag.destroySlots([rewardedSlot]);
                 rewardedSlot = null;
-                setButton("Watch video", false);
+                setButton(rewardVideosCompleted ? "Watch video 2 of 2" : "Try 2 videos", false);
             }, 20000);
         });
     }
@@ -189,7 +308,22 @@
     window.GyroAds = {
         setHomeActive,
         nativeReady: handleNativeReady,
-        nativeRewardEarned: setRewardFrame,
+        nativeRewardEarned: handleRewardedVideoEarned,
+        nativeBannerReady(ready, heightDp) {
+            nativeBannerLoaded = Boolean(ready);
+            if (banner && bannerSlot) {
+                banner.hidden = !(nativeBannerLoaded && homeIsActive);
+                if (nativeBannerLoaded && Number.isFinite(Number(heightDp)) && Number(heightDp) > 0) {
+                    bannerSlot.style.height = `${Number(heightDp)}px`;
+                    bannerSlot.style.minHeight = `${Number(heightDp)}px`;
+                } else {
+                    bannerSlot.style.removeProperty("height");
+                    bannerSlot.style.removeProperty("min-height");
+                }
+            }
+            queueNativeBannerPosition();
+        },
+        syncNativeBannerPosition,
         nativePrivacyOptionsRequired(required) {
             if (privacyButton) privacyButton.hidden = !required;
         },
@@ -198,8 +332,19 @@
             if (status && !hasEarnedReward()) status.textContent = "No ads are available for the current privacy choice. Gyro remains fully usable.";
         },
         nativeAdClosed() {
-            if (status && !hasEarnedReward()) status.textContent = "The ad ended without a reward. Watch it through to unlock the profile frame.";
-            setButton("Loading video…", true);
+            if (rewardBundleActive && rewardVideosCompleted === 1) {
+                if (status) status.textContent = "Video 1 of 2 complete. The second video is loading; you can continue to Gyro at any time.";
+                setButton("Loading video 2 of 2…", true);
+            } else if (rewardVideosCompleted >= 2 || hasEarnedReward()) {
+                setButton("Profile frame unlocked", true);
+                if (startupOffer && !startupOffer.hidden && startupOfferWatch) {
+                    startupOfferWatch.textContent = "Continue to Gyro";
+                    startupOfferWatch.disabled = false;
+                }
+            } else {
+                if (status) status.textContent = "The video ended before its reward was confirmed. You can try again or continue to Gyro.";
+                setButton("Loading videos…", true);
+            }
         }
     };
 
@@ -207,7 +352,7 @@
     if (androidAds?.isEnabled?.()) {
         card.hidden = false;
         if (androidAds.privacyOptionsRequired?.()) privacyButton.hidden = false;
-        setButton("Loading video…", true);
+        setButton("Loading videos…", true);
         if (!androidAds.canRequestAds?.()) {
             setButton("Ads unavailable", true);
             if (status) status.textContent = "Ad consent is being checked. Gyro remains fully usable while ads are unavailable.";
@@ -218,13 +363,21 @@
     }
 
     setHomeActive(!location.hash || location.hash === "#home" || location.hash === "#explore" || location.hash === "#tournaments");
-    watchButton?.addEventListener("click", () => {
-        if (androidAds?.isEnabled?.()) {
-            setButton("Loading video…", true);
-            androidAds.showRewarded();
-        } else {
-            showDesktopRewarded();
-        }
+    watchButton?.addEventListener("click", startRewardBundle);
+    startupOfferWatch?.addEventListener("click", startRewardBundle);
+    startupOfferSkip?.addEventListener("click", () => closeStartupOffer());
+    startupOfferClose?.addEventListener("click", () => closeStartupOffer());
+    startupOffer?.addEventListener("click", event => {
+        if (event.target === startupOffer) closeStartupOffer();
     });
+    document.addEventListener("keydown", event => {
+        if (event.key === "Escape" && startupOffer && !startupOffer.hidden) closeStartupOffer();
+    });
+    window.addEventListener("scroll", queueNativeBannerPosition, { passive: true });
+    window.addEventListener("resize", queueNativeBannerPosition, { passive: true });
+    window.addEventListener("hashchange", () => window.setTimeout(queueNativeBannerPosition, 0));
+    if (bannerSlot && "ResizeObserver" in window) {
+        new ResizeObserver(queueNativeBannerPosition).observe(bannerSlot);
+    }
     privacyButton?.addEventListener("click", openPrivacyOptions);
 })();
