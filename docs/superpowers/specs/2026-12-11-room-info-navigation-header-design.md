@@ -11,7 +11,7 @@ Make room IDs and passwords reachable with one tap from the main navigation, whi
 - Keep tournament browsing reachable from Home so the existing join flow remains available.
 - Show the top-right wallet balance without a click action; keep the bottom Wallet tab as the interactive route.
 - Make the Gyro logo/name static and move profile tools into the bottom Profile page.
-- Compress the Home banner and four game-mode images, then preload those small assets.
+- Compress the Home banner and four game-mode images; preload the mode art while letting the Home banner load only when Home is shown.
 
 ## Non-goals and constraints
 
@@ -22,7 +22,7 @@ Make room IDs and passwords reachable with one tap from the main navigation, whi
 
 ## Approaches
 
-- **Chosen:** Point the second primary navigation item directly to the existing `#rooms` view; keep the tournaments view reachable through Home actions, with Home highlighted when that secondary view is open. Move the existing profile actions into the Profile page, and make header display elements non-interactive. Compress the existing images and preload them from the page head.
+- **Chosen:** Point the second primary navigation item directly to the existing `#rooms` view; keep the tournaments view reachable through Home actions, with Home highlighted when that secondary view is open. Move the existing profile actions into the Profile page, and make header display elements non-interactive. Compress the existing images and preload the mode art from the page head.
 - **Rejected:** Remove the tournaments screen and its Home routes entirely. That would remove the existing tournament discovery/join path beyond what the request asks.
 - **Rejected:** Keep the header profile popover and duplicate its controls in Profile. That would leave two account entry points and would not move the actions as requested.
 

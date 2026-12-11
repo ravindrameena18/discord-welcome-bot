@@ -35,7 +35,7 @@
 - Modify: `gyro/public/app.html`, `gyro/public/gyro.css`.
 
 - [x] Resize/compress the banner to at most 1200×675 and game-mode images to at most 512×512 (Custom may remain portrait), keeping total Home artwork below 300 KB.
-- [x] Point CSS to the JPEG banner; preload the banner and mode artwork in `app.html`; bump the static asset cache version.
+- [x] Point CSS to the JPEG banner; preload the mode artwork in `app.html`; bump the static asset cache version.
 
 ### Task 2: Make Room information the second primary tab
 
