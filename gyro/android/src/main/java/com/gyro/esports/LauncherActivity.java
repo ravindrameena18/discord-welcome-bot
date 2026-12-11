@@ -117,7 +117,9 @@ public final class LauncherActivity extends Activity {
         web.getSettings().setAllowFileAccess(false);
         web.getSettings().setAllowContentAccess(false);
         web.addJavascriptInterface(new GyroPushBridge(), "GyroAndroidPush");
-        CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
+        CookieManager cookies = CookieManager.getInstance();
+        cookies.setAcceptCookie(true);
+        cookies.setAcceptThirdPartyCookies(web, false);
         web.setWebChromeClient(new android.webkit.WebChromeClient() {
             @Override
             public boolean onShowFileChooser(WebView view, android.webkit.ValueCallback<Uri[]> callback, FileChooserParams params) {
@@ -432,6 +434,9 @@ public final class LauncherActivity extends Activity {
         roomHandler.removeCallbacks(roomPoll);
         roomHandler.removeCallbacks(retryPlayerPage);
         if (bannerAd != null) bannerAd.pause();
+        // Persist the secure Gyro session cookie before Android backgrounds or
+        // destroys the WebView after the user closes the app.
+        CookieManager.getInstance().flush();
         if (foreground == this) foreground = null;
         super.onPause();
     }

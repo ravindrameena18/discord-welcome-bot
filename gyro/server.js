@@ -37,7 +37,7 @@ function desktopAdConfig() {
         enabled: true,
         mode,
         bannerUnitPath: "/6355419/Travel/Europe/France/Paris",
-        rewardedUnitPath: "/6355419/Travel/Europe"
+        rewardedUnitPath: "/22639388115/rewarded_web_example"
     };
     const networkCode = (process.env.GYRO_GAM_NETWORK_CODE || "").trim();
     const bannerUnitPath = (process.env.GYRO_GAM_BANNER_AD_UNIT_PATH || "").trim();
