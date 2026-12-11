@@ -27,8 +27,9 @@ for attempt in {1..25}; do
             # then grant it through the emulator shell and dismiss the dialog.
             adb shell pm grant "$package" android.permission.POST_NOTIFICATIONS
             adb shell input keyevent KEYCODE_BACK
+            adb shell am start -W -n "$package/.LauncherActivity"
             permission_prompt_seen=true
-            echo "Gyro requested notification permission on first open; granted in emulator."
+            echo "Gyro requested notification permission on first open; granted in emulator and returned to the player page."
         fi
         if [[ "$permission_prompt_seen" == true ]] &&
             grep -q 'Player app' gyro-window.xml && grep -q 'Room information' gyro-window.xml; then
