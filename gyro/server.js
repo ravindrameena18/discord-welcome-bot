@@ -118,8 +118,7 @@ function mountGyro(app, client) {
     app.get("/health", (req, res) => res.send("Discord Bot is running!"));
     app.get("/gyro/gyro-admin-dashboard-preview.html", (req, res) => res.redirect(302, "/gyro/admin.html"));
     app.get("/gyro/app.html", (req, res, next) => {
-        const desktop = (req.get("user-agent") || "").includes("GyroWindows");
-        if (!desktop || !desktopAdConfig().enabled) return next();
+        if (!desktopAdConfig().enabled) return next();
         const nonce = randomBytes(18).toString("base64");
         const csp = [
             "default-src 'self'",
