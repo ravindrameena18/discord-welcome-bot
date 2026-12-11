@@ -111,7 +111,10 @@ public final class LauncherActivity extends Activity {
             setContentView(layout);
             return;
         }
-        web.setBackgroundColor(GYRO_BACKGROUND);
+        // Keep the HTML layer transparent so its inline banner slot can reveal
+        // the native AdView positioned beneath the WebView. Page dialogs remain
+        // in the WebView and therefore render above the banner.
+        web.setBackgroundColor(android.graphics.Color.TRANSPARENT);
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
         web.getSettings().setUserAgentString(web.getSettings().getUserAgentString() + " GyroAndroid GyroExternalOAuth");
@@ -184,12 +187,12 @@ public final class LauncherActivity extends Activity {
             }
         });
         FrameLayout webLayer = new FrameLayout(this);
-        webLayer.addView(web, new FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         adContainer = new FrameLayout(this);
         adContainer.setBackgroundColor(android.graphics.Color.TRANSPARENT);
         adContainer.setVisibility(View.GONE);
         webLayer.addView(adContainer, new FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        webLayer.addView(web, new FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         layout.addView(webLayer, new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));

@@ -1,5 +1,6 @@
 (() => {
     const androidAds = window.GyroAndroidAds;
+    if (androidAds?.isEnabled?.()) document.documentElement.classList.add("gyro-native-ad-underlay");
     const card = document.getElementById("gyro-reward-ad");
     const watchButton = document.getElementById("gyro-watch-ad");
     const status = document.getElementById("gyro-reward-ad-status");
@@ -65,14 +66,8 @@
             !document.getElementById("startup-skeleton"));
     }
 
-    function hasBlockingDialog() {
-        return Boolean(document.querySelector(
-            'dialog[open], [role="dialog"][aria-modal="true"]:not([hidden]), .gyro-startup-offer:not([hidden])'
-        ));
-    }
-
     function bannerMayShow() {
-        return homeIsActive && appIsReady() && !hasBlockingDialog();
+        return homeIsActive && appIsReady();
     }
 
     function updateBannerVisibility() {
