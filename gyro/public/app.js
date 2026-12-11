@@ -158,7 +158,7 @@ function showSection() {
     const route = location.hash || "#home";
     const modeRoute = homeModeRoutes.has(route);
     const mode = modeRoute ? homeModeRoutes.get(route) : "";
-    if (mode !== activeHomeMode) selectedHomeFormat = "";
+    if (mode !== activeHomeMode) selectedHomeFormat = mode === "Full Map" ? "Solo" : "";
     activeHomeMode = mode;
     const exploreRoute = route === "#explore" || route === "#tournaments";
     const requestedRoute = modeRoute || exploreRoute ? "#home" : route;
