@@ -1258,7 +1258,6 @@ function renderHomeModeMatches(tournaments, mode) {
     select("home-mode-tournament-list").replaceChildren(...(matches.length
         ? matches.map(matchCard)
         : [element("p", "No upcoming " + mode + " tournaments right now. Check another mode or come back soon.", "home-empty-state")]));
-    select("home-mode-view-all").setAttribute("aria-label", "View all " + mode + " matches");
 }
 
 function renderHome(tournaments) {
@@ -1330,10 +1329,8 @@ function renderDashboard(next) {
         ? (profile.username ? "@" + profile.username + " · " : "") + (profile.provider === "discord" ? "Discord account" : "Gyro account")
         : "Sign in to manage your account.";
     select("profile-view-note").textContent = next.username
-        ? "Your wallet balance is " + money.format(next.totalBalance ?? next.balance) + ". Use Match history for entries and Room information for ready room credentials."
-        : "Sign in to review your wallet, account details and match entries.";
-    select("profile-view-wallet").hidden = !next.username;
-    select("profile-view-history").hidden = !next.username;
+        ? "Your wallet balance is " + money.format(next.totalBalance ?? next.balance) + ". Check Room information for ready room credentials and your tournament entries."
+        : "Sign in to review your account and tournament entries.";
     select("profile-view-sign-in").hidden = Boolean(next.username);
     select("profile-view-login").hidden = !next.username;
     select("profile-account-tools").hidden = !next.username;
@@ -1470,12 +1467,7 @@ select("refresh").addEventListener("click", () => {
 });
 select("account").addEventListener("click", () => authDialog());
 select("profile-view-sign-in").addEventListener("click", () => authDialog());
-select("profile-view-history").addEventListener("click", () => select("room-history").click());
 select("home-explore-matches").addEventListener("click", () => goToMatches());
-select("home-mode-view-all").addEventListener("click", event => {
-    event.preventDefault();
-    goToMatches("upcoming", homeModeRoutes.get(location.hash || "") || "");
-});
 select("how-to-join").addEventListener("click", () => {
     const content = element("div", undefined, "stack how-to-join-content");
     const steps = element("ol");

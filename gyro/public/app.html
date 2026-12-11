@@ -11,8 +11,8 @@
     <link rel="preload" as="image" href="/gyro/images/gyro-mode-duo.jpg?v=20261211-room-info-header-v1" fetchpriority="low">
     <link rel="preload" as="image" href="/gyro/images/gyro-mode-squad.jpg?v=20261211-room-info-header-v1" fetchpriority="low">
     <link rel="preload" as="image" href="/gyro/images/gyro-mode-custom.jpg?v=20261211-room-info-header-v1" fetchpriority="low">
-    <link rel="stylesheet" href="/gyro/gyro.css?v=20261211-room-info-header-v1">
-    <script src="/gyro/app.js?v=20261211-room-info-header-v1" defer></script>
+    <link rel="stylesheet" href="/gyro/gyro.css?v=20261211-player-cleanup-v1">
+    <script src="/gyro/app.js?v=20261211-player-cleanup-v1" defer></script>
 </head>
 <body class="player-page is-booting">
     <div class="startup-skeleton" id="startup-skeleton" role="status" aria-label="Loading Gyro" aria-busy="true">
@@ -143,7 +143,6 @@
                         <p id="home-mode-summary"></p>
                     </header>
                     <div id="home-mode-tournament-list" class="home-tournament-list"></div>
-                    <a class="button secondary home-mode-view-all" href="#tournaments" id="home-mode-view-all">See all matches</a>
                 </section>
             </section>
             <section id="tournaments">
@@ -191,10 +190,8 @@
                     <span class="player-profile-avatar" aria-hidden="true">GR</span>
                     <div><span class="home-eyebrow">YOUR GYRO ACCOUNT</span><h2 id="profile-view-name">Player profile</h2><p id="profile-view-handle">Sign in to manage your account.</p></div>
                 </header>
-                <p id="profile-view-note">Sign in to review your account and match entries.</p>
+                <p id="profile-view-note">Sign in to review your account and tournament entries.</p>
                 <div class="actions player-profile-actions">
-                    <a class="button" href="#wallet" id="profile-view-wallet" hidden>Open wallet</a>
-                    <button class="button secondary" type="button" id="profile-view-history" hidden>Match history</button>
                     <button class="button" type="button" id="profile-view-sign-in">Sign in</button>
                 </div>
                 <div class="profile-login" id="profile-view-login" hidden>
