@@ -58,11 +58,14 @@ function awardButton(action, label, id, pageIndex, owner, style = ButtonStyle.Se
 async function page(i,t,pageIndex,notice = "") {
     const players = roster(t);
     const slice = players.slice(pageIndex*5,pageIndex*5+5);
-    if (!slice.length) {
+    if (!players.length) {
         const finish = new ActionRowBuilder().addComponents(awardButton("finish", "Finish tournament", t.id, pageIndex, i.user.id, ButtonStyle.Success));
-        return i.editReply({content:[notice,"No approved players to credit. You can finish this tournament when its results are final."].filter(Boolean).join("\n"), components:[finish]});
+        return i.editReply({content:[notice,"No approved players to credit. Finish this tournament when its results are final."].filter(Boolean).join("\n"), components:[finish]});
     }
+    if (!slice.length) return i.editReply({content:"No approved players on this page.",components:[]});
     const paid = await Ledger.find({guildId:i.guildId,tournamentId:t.id,kind:"tournament_win",userId:{$in:slice.map(p=>p.userId)}}).lean();
+    const isLastPage = pageIndex === Math.ceil(players.length/5)-1;
+    const hasPaidPrize = await Ledger.exists({guildId:i.guildId,tournamentId:t.id,kind:"tournament_win",status:"paid"});
     const appIds = slice.filter(player=>player.userId.startsWith("gyro_")).map(player=>player.userId);
     const accounts = appIds.length ? await Account.find({_id:{$in:appIds}}).select("_id handle username displayName").lean() : [];
     const accountById = new Map(accounts.map(account=>[account._id,account]));
@@ -70,7 +73,7 @@ async function page(i,t,pageIndex,notice = "") {
     if(pageIndex>0) buttons.push(awardButton("page","Previous",t.id,pageIndex-1,i.user.id));
     buttons.push(awardButton("edit","Enter winnings",t.id,pageIndex,i.user.id));
     if((pageIndex+1)*5<players.length) buttons.push(awardButton("page","Next",t.id,pageIndex+1,i.user.id));
-    buttons.push(awardButton("finish","Finish tournament",t.id,pageIndex,i.user.id,ButtonStyle.Success));
+    if(isLastPage && hasPaidPrize) buttons.push(awardButton("finish","Finish tournament",t.id,pageIndex,i.user.id,ButtonStyle.Success));
     const lines = slice.map(p => {
         const win = paid.find(w=>w.userId===p.userId);
         const account = accountById.get(p.userId);
