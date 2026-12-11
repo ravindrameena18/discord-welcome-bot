@@ -1514,6 +1514,9 @@ function refreshDashboard({ reuse = false } = {}) {
 }
 
 select("close-dialog").addEventListener("click", () => dialog.close());
+dialog.addEventListener("click", event => {
+    if (dialog.classList.contains("deposit-offer-dialog") && event.target === dialog) dialog.close();
+});
 dialog.addEventListener("close", () => {
     if (dialog.open) return;
     document.documentElement.classList.remove("dialog-open");
