@@ -56,10 +56,33 @@
         homeIsActive = Boolean(active);
         if (androidAds?.isEnabled?.()) {
             androidAds.setBannerVisible(homeIsActive);
-            if (banner) banner.hidden = !(homeIsActive && nativeBannerLoaded);
-            queueNativeBannerPosition();
         }
-        if (desktopConfig?.enabled && banner) banner.hidden = !(homeIsActive && desktopBannerFilled);
+        updateBannerVisibility();
+    }
+
+    function appIsReady() {
+        return Boolean(document.body && !document.body.classList.contains("is-booting") &&
+            !document.getElementById("startup-skeleton"));
+    }
+
+    function hasBlockingDialog() {
+        return Boolean(document.querySelector(
+            'dialog[open], [role="dialog"][aria-modal="true"]:not([hidden]), .gyro-startup-offer:not([hidden])'
+        ));
+    }
+
+    function bannerMayShow() {
+        return homeIsActive && appIsReady() && !hasBlockingDialog();
+    }
+
+    function updateBannerVisibility() {
+        const mayShow = bannerMayShow();
+        const adAvailable = androidAds?.isEnabled?.() ? nativeBannerLoaded : desktopBannerFilled;
+        if (banner) {
+            const shouldHide = !(mayShow && adAvailable);
+            if (banner.hidden !== shouldHide) banner.hidden = shouldHide;
+        }
+        queueNativeBannerPosition();
     }
 
     function showStartupOfferIfEligible() {
@@ -90,7 +113,7 @@
 
     function syncNativeBannerPosition() {
         if (!androidAds?.isEnabled?.() || !bannerSlot) return;
-        if (!homeIsActive || !nativeBannerLoaded || banner?.hidden || bannerSlot.getClientRects().length === 0) {
+        if (!bannerMayShow() || !nativeBannerLoaded || banner?.hidden || bannerSlot.getClientRects().length === 0) {
             androidAds.setBannerPosition(-10000, false);
             return;
         }
@@ -224,7 +247,7 @@
                     desktopBannerFilled = !event.isEmpty;
                     banner.style.visibility = "";
                     banner.removeAttribute("aria-busy");
-                    banner.hidden = !(homeIsActive && desktopBannerFilled);
+                    updateBannerVisibility();
                 });
                 window.googletag.enableServices();
                 window.googletag.display(bannerSlotId);
@@ -312,7 +335,6 @@
         nativeBannerReady(ready, heightDp) {
             nativeBannerLoaded = Boolean(ready);
             if (banner && bannerSlot) {
-                banner.hidden = !(nativeBannerLoaded && homeIsActive);
                 if (nativeBannerLoaded && Number.isFinite(Number(heightDp)) && Number(heightDp) > 0) {
                     bannerSlot.style.height = `${Number(heightDp)}px`;
                     bannerSlot.style.minHeight = `${Number(heightDp)}px`;
@@ -321,7 +343,7 @@
                     bannerSlot.style.removeProperty("min-height");
                 }
             }
-            queueNativeBannerPosition();
+            updateBannerVisibility();
         },
         syncNativeBannerPosition,
         nativePrivacyOptionsRequired(required) {
@@ -376,6 +398,15 @@
     window.addEventListener("scroll", queueNativeBannerPosition, { passive: true });
     window.addEventListener("resize", queueNativeBannerPosition, { passive: true });
     window.addEventListener("hashchange", () => window.setTimeout(queueNativeBannerPosition, 0));
+    if (document.body && "MutationObserver" in window) {
+        const bannerStateObserver = new MutationObserver(updateBannerVisibility);
+        bannerStateObserver.observe(document.body, {
+            attributes: true,
+            attributeFilter: ["class", "hidden", "open", "aria-modal"],
+            childList: true,
+            subtree: true
+        });
+    }
     if (bannerSlot && "ResizeObserver" in window) {
         new ResizeObserver(queueNativeBannerPosition).observe(bannerSlot);
     }
