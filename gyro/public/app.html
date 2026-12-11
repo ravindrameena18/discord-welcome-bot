@@ -7,8 +7,8 @@
     <title>Gyro | Player app</title>
     <link rel="icon" href="/gyro/icon-192.png?v=silver-gr-clear">
     <link rel="apple-touch-icon" href="/gyro/icon-192.png?v=silver-gr-clear">
-    <link rel="stylesheet" href="/gyro/gyro.css?v=20261210-notification-scrollbar-v1">
-    <script src="/gyro/app.js?v=20261210-room-and-winnings-alerts" defer></script>
+    <link rel="stylesheet" href="/gyro/gyro.css?v=20261211-visual-home-v1">
+    <script src="/gyro/app.js?v=20261211-visual-home-v1" defer></script>
 </head>
 <body class="player-page is-booting">
     <div class="startup-skeleton" id="startup-skeleton" role="status" aria-label="Loading Gyro" aria-busy="true">
@@ -18,26 +18,21 @@
             <span class="skeleton-block startup-wallet"></span>
         </header>
         <div class="wrap startup-shell" aria-hidden="true">
-            <nav class="startup-nav"><i class="skeleton-block"></i><i class="skeleton-block"></i><i class="skeleton-block"></i></nav>
+            <nav class="startup-nav"><i class="skeleton-block"></i><i class="skeleton-block"></i><i class="skeleton-block"></i><i class="skeleton-block"></i><i class="skeleton-block"></i></nav>
             <main class="startup-main">
-                <div class="startup-title"><i class="skeleton-block"></i><i class="skeleton-block"></i></div>
-                <section class="startup-lobby">
-                    <i class="skeleton-block startup-line startup-line-title"></i>
-                    <i class="skeleton-block startup-line startup-line-copy"></i>
-                    <div class="startup-modes"><i class="skeleton-block"></i><i class="skeleton-block"></i><i class="skeleton-block"></i><i class="skeleton-block"></i></div>
+                <section class="startup-home">
+                    <i class="skeleton-block startup-home-banner"></i>
+                    <div class="startup-status-cards"><i class="skeleton-block"></i><i class="skeleton-block"></i><i class="skeleton-block"></i></div>
+                    <div class="startup-mode-cards"><i class="skeleton-block"></i><i class="skeleton-block"></i><i class="skeleton-block"></i></div>
+                    <article class="startup-match"><div class="startup-match-head"><i class="skeleton-block startup-line"></i><i class="skeleton-block startup-price"></i></div><div class="startup-details"><i class="skeleton-block"></i><i class="skeleton-block"></i></div><i class="skeleton-block startup-join"></i></article>
                 </section>
-                <div class="startup-toolbar"><i class="skeleton-block startup-line"></i><i class="skeleton-block startup-filter"></i></div>
-                <div class="startup-matches">
-                    <article class="startup-match"><div class="startup-match-head"><i class="skeleton-block startup-line"></i><i class="skeleton-block startup-price"></i></div><div class="startup-details"><i class="skeleton-block"></i><i class="skeleton-block"></i><i class="skeleton-block"></i><i class="skeleton-block"></i><i class="skeleton-block"></i></div><div class="startup-prizes"><i class="skeleton-block"></i><i class="skeleton-block"></i><i class="skeleton-block"></i><i class="skeleton-block"></i></div><i class="skeleton-block startup-join"></i></article>
-                    <article class="startup-match"><div class="startup-match-head"><i class="skeleton-block startup-line"></i><i class="skeleton-block startup-price"></i></div><div class="startup-details"><i class="skeleton-block"></i><i class="skeleton-block"></i><i class="skeleton-block"></i><i class="skeleton-block"></i><i class="skeleton-block"></i></div><div class="startup-prizes"><i class="skeleton-block"></i><i class="skeleton-block"></i><i class="skeleton-block"></i><i class="skeleton-block"></i></div><i class="skeleton-block startup-join"></i></article>
-                </div>
             </main>
         </div>
-        <nav class="startup-bottom-nav" aria-hidden="true"><i class="skeleton-block"></i><i class="skeleton-block"></i><i class="skeleton-block"></i></nav>
+        <nav class="startup-bottom-nav" aria-hidden="true"><i class="skeleton-block"></i><i class="skeleton-block"></i><i class="skeleton-block"></i><i class="skeleton-block"></i><i class="skeleton-block"></i></nav>
     </div>
     <div class="desktop-title" aria-hidden="true"></div>
     <header class="topbar wrap">
-        <a class="brand" id="player-brand" href="/gyro/app.html#tournaments" aria-label="Gyro tournaments"><img src="/gyro/gr-mark.png?v=1" alt=""></a>
+        <a class="brand" id="player-brand" href="/gyro/app.html#home" aria-label="Gyro home"><img src="/gyro/gr-mark.png?v=1" alt=""></a>
         <details class="profile" id="profile" hidden>
             <summary class="brand" aria-label="Open Gyro profile"><img src="/gyro/gr-mark.png?v=1" alt=""><span id="profile-trigger-name">GYRO</span></summary>
             <div class="panel profile-panel">
@@ -104,15 +99,29 @@
     </section>
     <div class="wrap player-shell">
         <nav class="app-nav" aria-label="App sections">
-            <a href="#tournaments" aria-current="page" aria-label="Tournaments"><span class="nav-wide">Tournaments</span><span class="nav-compact">Matches</span></a>
-            <a href="#announcements" aria-label="Leaderboard and updates"><span class="nav-wide">Leaderboard</span><span class="nav-compact">Leaderboard</span></a>
-            <a href="#rooms" aria-label="Room information"><span class="nav-wide">Room information</span><span class="nav-compact">Rooms</span></a>
+            <a href="#home" aria-label="Home">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg>
+                <span class="nav-wide">Home</span><span class="nav-compact">Home</span>
+            </a>
+            <a href="#tournaments" aria-label="Matches">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 12h5m-2.5-2.5v5M16 11h.01M18 13h.01"/></svg>
+                <span class="nav-wide">Matches</span><span class="nav-compact">Matches</span>
+            </a>
+            <a href="#announcements" aria-label="Rankings">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v4a4 4 0 0 1-8 0zM8 6H4v2a4 4 0 0 0 4 4m8-6h4v2a4 4 0 0 1-4 4m-4 0v5m-4 4h8m-7-4h6v4H9z"/></svg>
+                <span class="nav-wide">Rankings</span><span class="nav-compact">Ranks</span>
+            </a>
+            <a href="#wallet" aria-label="Wallet">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-12a2 2 0 0 1 2-2h13M3 9h16m-4 5h.01"/></svg>
+                <span class="nav-wide">Wallet</span><span class="nav-compact">Wallet</span>
+            </a>
+            <a href="#profile-view" aria-label="Profile" id="profile-nav-link">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+                <span class="nav-wide">Profile</span><span class="nav-compact">Profile</span>
+            </a>
         </nav>
     <main class="dashboard">
-        <div class="dashboard-title">
-            <h1>Player app</h1>
-            <button class="button secondary" type="button" id="refresh">Refresh</button>
-        </div>
+        <h1 class="sr-only">Gyro Esports player app</h1>
         <p role="status" class="feedback" id="feedback" hidden></p>
         <aside class="gyro-push-toast" id="gyro-push-toast" role="status" aria-live="polite" aria-atomic="true" hidden>
             <span class="gyro-push-toast-mark" aria-hidden="true">GR</span>
@@ -121,15 +130,63 @@
             <button class="button secondary gyro-push-dismiss" id="gyro-push-dismiss" type="button" aria-label="Dismiss notification">×</button>
         </aside>
         <div class="dashboard-views">
+            <section class="home-view" id="home">
+                <section class="home-hero" aria-labelledby="home-hero-title">
+                    <div class="home-hero-copy">
+                        <span class="home-eyebrow">GYRO ESPORTS</span>
+                        <p class="home-welcome" id="home-welcome">Welcome to GYRO ESPORTS</p>
+                        <h2 id="home-hero-title">PLAY · COMPETE · WIN</h2>
+                        <p>Find your next match and join the arena.</p>
+                        <div class="home-hero-actions">
+                            <a class="button home-primary-action" href="#tournaments" id="home-explore-matches">Explore matches</a>
+                            <button class="button secondary home-guide-action" id="how-to-join" type="button">How to join</button>
+                        </div>
+                    </div>
+                    <span class="home-hero-mark" aria-hidden="true">GR</span>
+                </section>
+                <section class="home-status-section" aria-labelledby="home-status-heading">
+                    <h2 id="home-status-heading" class="sr-only">Tournament status</h2>
+                    <div class="home-status-cards" id="home-status-cards"></div>
+                </section>
+                <section class="home-modes-section" aria-labelledby="home-modes-heading">
+                    <div class="home-section-heading"><div><span class="home-eyebrow">PICK YOUR PLAYSTYLE</span><h2 id="home-modes-heading">Explore game modes</h2></div><a href="#tournaments" class="home-all-matches">All matches <span aria-hidden="true">↗</span></a></div>
+                    <div class="home-mode-cards" id="home-mode-cards"></div>
+                </section>
+                <section class="home-upcoming-section" aria-labelledby="home-upcoming-heading">
+                    <div class="home-section-heading"><div><span class="home-eyebrow">FIND YOUR NEXT MATCH</span><h2 id="home-upcoming-heading">Upcoming tournaments</h2></div><a href="#tournaments" class="home-all-matches">View all <span aria-hidden="true">↗</span></a></div>
+                    <div id="home-tournament-list" class="home-tournament-list"><p role="status">Loading tournaments…</p></div>
+                </section>
+                <footer class="social-footer home-community-footer" aria-label="Join Gyro communities">
+                    <div><span class="home-eyebrow">PLAY TOGETHER</span><h2>Join the Gyro community</h2></div>
+                    <nav class="landing-social-links" aria-label="Gyro social links">
+                        <a class="landing-social social-youtube" href="https://www.youtube.com/@GYRORISHABH" target="_blank" rel="noopener noreferrer" aria-label="Subscribe to Gyro on YouTube"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2 31 31 0 0 0 0 12a31 31 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1A31 31 0 0 0 24 12a31 31 0 0 0-.5-5.8ZM9.6 15.6V8.4l6.3 3.6-6.3 3.6Z"/></svg><span>YouTube</span><span class="social-action">Subscribe <span aria-hidden="true">↗</span></span></a>
+                        <a class="landing-social social-instagram" href="https://www.instagram.com/gyrorishabh/" target="_blank" rel="noopener noreferrer" aria-label="Follow Gyro on Instagram"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2h10a5 5 0 0 1 5 5v10a5 5 0 0 1-5 5H7a5 5 0 0 1-5-5V7a5 5 0 0 1 5-5Zm0 2.2A2.8 2.8 0 0 0 4.2 7v10A2.8 2.8 0 0 0 7 19.8h10a2.8 2.8 0 0 0 2.8-2.8V7A2.8 2.8 0 0 0 17 4.2H7Zm5 2.3a5.5 5.5 0 1 1 0 11 5.5 5.5 0 0 1 0-11Zm0 2.2a3.3 3.3 0 1 0 0 6.6 3.3 3.3 0 0 0 0-6.6Zm5.8-3.1a1.3 1.3 0 1 1 0 2.6 1.3 1.3 0 0 1 0-2.6Z"/></svg><span>Instagram</span><span class="social-action">Follow <span aria-hidden="true">↗</span></span></a>
+                        <a class="landing-social social-discord" href="https://discord.openinapp.co/gyro" target="_blank" rel="noopener noreferrer" aria-label="Join the Gyro Discord server"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.7 5.1a18 18 0 0 0-4.4-1.4l-.6 1.2a16 16 0 0 0-5.4 0l-.6-1.2a18 18 0 0 0-4.4 1.4C1.5 9.2.8 13.2 1.2 17.1a18 18 0 0 0 5.4 2.7l1.2-1.9-1.9-.9.5-.4a13 13 0 0 0 11.2 0l.5.4-1.9.9 1.2 1.9a18 18 0 0 0 5.4-2.7c.5-4.5-.8-8.5-3.1-12Zm-11 9.7c-1.1 0-2-1-2-2.2s.9-2.2 2-2.2 2 1 2 2.2-.9 2.2-2 2.2Zm6.6 0c-1.1 0-2-1-2-2.2s.9-2.2 2-2.2 2 1 2 2.2-.9 2.2-2 2.2Z"/></svg><span>Discord</span><span class="social-action">Join server <span aria-hidden="true">↗</span></span></a>
+                        <a class="landing-social social-whatsapp" href="https://chat.whatsapp.com/KO6ybZYXSlf6n3BWP0zw5C?s=cl&amp;p=a&amp;iam=2" target="_blank" rel="noopener noreferrer" aria-label="Join the Gyro WhatsApp community"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 3.5A11.8 11.8 0 0 0 1.9 17.7L.3 23.5l6-1.6a11.8 11.8 0 0 0 14.2-18.4ZM12 21a9.7 9.7 0 0 1-5-1.4l-.4-.2-3.5.9.9-3.4-.2-.4A9.7 9.7 0 1 1 12 21Zm5.3-7.3c-.3-.1-1.6-.8-1.9-.9-.3-.1-.5-.1-.7.2l-.9 1.1c-.2.2-.4.2-.7.1a8 8 0 0 1-2.4-1.5 9 9 0 0 1-1.7-2.1c-.2-.3 0-.5.1-.6l.5-.6.3-.5c.1-.2 0-.4 0-.6l-.9-2.1c-.2-.5-.5-.4-.7-.4h-.6c-.2 0-.6.1-.9.4-.3.3-1.2 1.2-1.2 2.8s1.2 3.2 1.4 3.4c.2.2 2.4 3.6 5.8 5 .8.3 1.4.5 1.9.6.8.2 1.5.2 2 .1.6-.1 1.6-.7 1.8-1.3.2-.6.2-1.1.2-1.3-.1-.1-.3-.2-.6-.3Z"/></svg><span>WhatsApp</span><span class="social-action">Join community <span aria-hidden="true">↗</span></span></a>
+                    </nav>
+                </footer>
+            </section>
             <section id="tournaments">
+                <nav class="matches-subnav" aria-label="Match views">
+                    <a href="#tournaments" aria-current="page">Tournaments</a>
+                    <a href="#rooms">Room information</a>
+                </nav>
                 <div id="android-ready-rooms" class="room-list" aria-label="Private room details" hidden></div>
+                <div class="section-toolbar">
+                    <div><h2>Tournaments</h2><p>Choose a match that fits your mode and entry.</p></div>
+                    <button class="button secondary refresh-button" type="button" id="refresh" aria-label="Refresh matches" title="Refresh matches"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5m10-3a7 7 0 0 0-12-2L4 9m0 6a7 7 0 0 0 12 2l3-3"/></svg><span>Refresh</span></button>
+                </div>
+                <div class="match-status-tabs" id="match-status-tabs" role="tablist" aria-label="Tournament status">
+                    <button type="button" role="tab" id="match-status-upcoming" aria-controls="tournament-list" aria-selected="true" data-match-status="upcoming">Upcoming <span>0</span></button>
+                    <button type="button" role="tab" id="match-status-ongoing" aria-controls="tournament-list" aria-selected="false" data-match-status="ongoing" tabindex="-1">Ongoing <span>0</span></button>
+                    <button type="button" role="tab" id="match-status-closed" aria-controls="tournament-list" aria-selected="false" data-match-status="closed" tabindex="-1">Closed <span>0</span></button>
+                </div>
                 <div class="lobby-intro">
-                    <h2>Match lobby</h2>
-                    <p>Pick a mode and find a tournament to join.</p>
+                    <div><span class="home-eyebrow">MATCH LOBBY</span><h2>Pick your mode</h2></div>
                     <div class="mode-picker" id="mode-picker" role="group" aria-label="Match mode"></div>
                 </div>
-                <div class="section-toolbar">
-                    <h2>Tournaments</h2>
+                <div class="section-toolbar match-filter-toolbar">
+                    <h2 class="sr-only">Filter tournaments</h2>
                     <div class="tournament-filter">
                         <span class="tournament-filter-label" id="tournament-filter-label">Show matches</span>
                         <div class="filter-picker" id="tournament-filter">
@@ -148,7 +205,19 @@
                         </div>
                     </div>
                 </div>
-                <div id="tournament-list"><p role="status">Loading tournaments…</p></div>
+                <div id="tournament-list" role="tabpanel" aria-labelledby="match-status-upcoming"><p role="status">Loading tournaments…</p></div>
+            </section>
+            <section class="panel player-profile-view" id="profile-view" hidden>
+                <header class="player-profile-heading">
+                    <span class="player-profile-avatar" aria-hidden="true">GR</span>
+                    <div><span class="home-eyebrow">YOUR GYRO ACCOUNT</span><h2 id="profile-view-name">Player profile</h2><p id="profile-view-handle">Sign in to manage your account.</p></div>
+                </header>
+                <p id="profile-view-note">Sign in to review your account and match entries.</p>
+                <div class="actions player-profile-actions">
+                    <a class="button" href="#wallet" id="profile-view-wallet" hidden>Open wallet</a>
+                    <button class="button secondary" type="button" id="profile-view-history" hidden>Match history</button>
+                    <button class="button" type="button" id="profile-view-sign-in">Sign in</button>
+                </div>
             </section>
             <section class="panel" id="wallet" hidden>
                 <h2>Wallet</h2>
@@ -201,6 +270,10 @@
                 </div>
             </section>
             <section class="panel" id="rooms" hidden>
+                <nav class="matches-subnav" aria-label="Match views">
+                    <a href="#tournaments">Tournaments</a>
+                    <a href="#rooms" aria-current="page">Room information</a>
+                </nav>
                 <h2>Room information</h2>
                 <div id="room-list" class="room-list"></div>
                 <button type="button" class="button secondary profile-tool room-history-tool" id="room-history" hidden>
@@ -208,27 +281,6 @@
                     <span class="profile-tool-copy"><strong>Room history</strong><small>Your tournament entries</small></span>
                     <span class="profile-tool-arrow" aria-hidden="true">›</span>
                 </button>
-                <footer class="social-footer" aria-label="Join Gyro communities">
-                    <h2>Join the Gyro community</h2>
-                    <nav class="landing-social-links" aria-label="Gyro social links">
-                        <a class="landing-social social-youtube" href="https://www.youtube.com/@GYRORISHABH" target="_blank" rel="noopener noreferrer" aria-label="Subscribe to Gyro on YouTube">
-                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2 31 31 0 0 0 0 12a31 31 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1A31 31 0 0 0 24 12a31 31 0 0 0-.5-5.8ZM9.6 15.6V8.4l6.3 3.6-6.3 3.6Z"/></svg>
-                            <span>YouTube</span><span class="social-action">Subscribe <span aria-hidden="true">↗</span></span>
-                        </a>
-                        <a class="landing-social social-instagram" href="https://www.instagram.com/gyrorishabh/" target="_blank" rel="noopener noreferrer" aria-label="Follow Gyro on Instagram">
-                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2h10a5 5 0 0 1 5 5v10a5 5 0 0 1-5 5H7a5 5 0 0 1-5-5V7a5 5 0 0 1 5-5Zm0 2.2A2.8 2.8 0 0 0 4.2 7v10A2.8 2.8 0 0 0 7 19.8h10a2.8 2.8 0 0 0 2.8-2.8V7A2.8 2.8 0 0 0 17 4.2H7Zm5 2.3a5.5 5.5 0 1 1 0 11 5.5 5.5 0 0 1 0-11Zm0 2.2a3.3 3.3 0 1 0 0 6.6 3.3 3.3 0 0 0 0-6.6Zm5.8-3.1a1.3 1.3 0 1 1 0 2.6 1.3 1.3 0 0 1 0-2.6Z"/></svg>
-                            <span>Instagram</span><span class="social-action">Follow <span aria-hidden="true">↗</span></span>
-                        </a>
-                        <a class="landing-social social-discord" href="https://discord.openinapp.co/gyro" target="_blank" rel="noopener noreferrer" aria-label="Join the Gyro Discord server">
-                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.7 5.1a18 18 0 0 0-4.4-1.4l-.6 1.2a16 16 0 0 0-5.4 0l-.6-1.2a18 18 0 0 0-4.4 1.4C1.5 9.2.8 13.2 1.2 17.1a18 18 0 0 0 5.4 2.7l1.2-1.9-1.9-.9.5-.4a13 13 0 0 0 11.2 0l.5.4-1.9.9 1.2 1.9a18 18 0 0 0 5.4-2.7c.5-4.5-.8-8.5-3.1-12Zm-11 9.7c-1.1 0-2-1-2-2.2s.9-2.2 2-2.2 2 1 2 2.2-.9 2.2-2 2.2Zm6.6 0c-1.1 0-2-1-2-2.2s.9-2.2 2-2.2 2 1 2 2.2-.9 2.2-2 2.2Z"/></svg>
-                            <span>Discord</span><span class="social-action">Join server <span aria-hidden="true">↗</span></span>
-                        </a>
-                        <a class="landing-social social-whatsapp" href="https://chat.whatsapp.com/KO6ybZYXSlf6n3BWP0zw5C?s=cl&amp;p=a&amp;iam=2" target="_blank" rel="noopener noreferrer" aria-label="Join the Gyro WhatsApp community">
-                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 3.5A11.8 11.8 0 0 0 1.9 17.7L.3 23.5l6-1.6a11.8 11.8 0 0 0 14.2-18.4ZM12 21a9.7 9.7 0 0 1-5-1.4l-.4-.2-3.5.9.9-3.4-.2-.4A9.7 9.7 0 1 1 12 21Zm5.3-7.3c-.3-.1-1.6-.8-1.9-.9-.3-.1-.5-.1-.7.2l-.9 1.1c-.2.2-.4.2-.7.1a8 8 0 0 1-2.4-1.5 9 9 0 0 1-1.7-2.1c-.2-.3 0-.5.1-.6l.5-.6.3-.5c.1-.2 0-.4 0-.6l-.9-2.1c-.2-.5-.5-.4-.7-.4h-.6c-.2 0-.6.1-.9.4-.3.3-1.2 1.2-1.2 2.8s1.2 3.2 1.4 3.4c.2.2 2.4 3.6 5.8 5 .8.3 1.4.5 1.9.6.8.2 1.5.2 2 .1.6-.1 1.6-.7 1.8-1.3.2-.6.2-1.1.2-1.3-.1-.1-.3-.2-.6-.3Z"/></svg>
-                            <span>WhatsApp</span><span class="social-action">Join community <span aria-hidden="true">↗</span></span>
-                        </a>
-                    </nav>
-                </footer>
             </section>
         </div>
     </main>

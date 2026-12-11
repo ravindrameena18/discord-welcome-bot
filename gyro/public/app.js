@@ -53,6 +53,7 @@ let startupRetryTimer;
 let startupRetryDelay = 2000;
 let dashboardSnapshot;
 let lastDashboardRefreshAt = 0;
+let lastTournamentBucketSignature = "";
 let lastPayoutRefreshAt = 0;
 let lastLeaderboardRefreshAt = 0;
 let leaderboardRequestVersion = 0;
@@ -60,9 +61,10 @@ let referralPromptHandled = false;
 let referralPromptContinuation = null;
 let selectedMode = "";
 let tournamentFilter = "all";
+let tournamentStatusFilter = "upcoming";
 let communityView = "leaderboard";
 let leaderboardPeriod = "daily";
-const sectionLinks = [...document.querySelectorAll(".app-nav a"), select("wallet-shortcut")];
+const sectionLinks = [...document.querySelectorAll(".app-nav a")];
 
 function unlockDashboardSounds() {
     soundsUnlocked = true;
@@ -143,15 +145,24 @@ function inspectDashboardSounds(next) {
 }
 
 function showSection() {
-    const active = sectionLinks.find(link => link.hash === location.hash) || sectionLinks[0];
+    const route = location.hash || "#home";
+    const active = sectionLinks.find(link => link.hash === route)
+        || (route === "#rooms" ? sectionLinks.find(link => link.hash === "#tournaments") : null)
+        || sectionLinks.find(link => link.hash === "#home") || sectionLinks[0];
     for (const link of sectionLinks) {
-        select(link.hash.slice(1)).hidden = link !== active;
+        select(link.hash.slice(1)).hidden = link !== active || (link.hash === "#tournaments" && route === "#rooms");
         if (link === active) link.setAttribute("aria-current", "page");
+        else link.removeAttribute("aria-current");
+    }
+    select("rooms").hidden = route !== "#rooms" || active.hash !== "#tournaments";
+    select("profile").open = false;
+    for (const link of document.querySelectorAll(".matches-subnav a")) {
+        if (link.hash === route) link.setAttribute("aria-current", "page");
         else link.removeAttribute("aria-current");
     }
     if (active.hash === "#announcements") {
         showCommunityView(communityView);
-    } else if (active.hash === "#rooms") {
+    } else if (route === "#rooms") {
         refreshDashboard({ reuse: true });
     }
 }
@@ -1059,9 +1070,13 @@ function renderRooms(next) {
 }
 
 function matchCard(match) {
-    const article = element("article", undefined, "match");
+    const article = element("article", undefined, "match match-card-compact");
     const header = element("div", undefined, "match-header");
-    header.append(element("h3", match.name), element("span", match.entryType === "paid" ? money.format(match.entryFee) : "Free", "tag"));
+    const title = element("div", undefined, "match-title-block");
+    const bucket = tournamentBucket(match);
+    title.append(element("span", bucket === "ongoing" ? "Ongoing" : bucket === "closed" ? "Closed" : "Upcoming", "match-state match-state-" + bucket));
+    title.append(element("h3", match.name));
+    header.append(title, element("span", match.entryType === "paid" ? money.format(match.entryFee) : "Free", "tag match-entry-tag"));
     const details = element("dl", undefined, "match-details");
     const mapItem = element("div", undefined, "match-detail match-detail-map");
     const mapLabel = element("dt", "Map");
@@ -1081,9 +1096,20 @@ function matchCard(match) {
     seatsItem.append(element("dt", "Seats filled"), element("dd", Math.min(match.reserved, match.capacity) + " of " + match.capacity));
     details.append(mapItem, modeItem, timeItem, seatsItem);
     article.append(header, details);
-    const tournamentId = element("div", undefined, "tournament-id tournament-id-card");
-    tournamentId.append(element("span", "Tournament ID", "tournament-id-label"), element("code", match.id, "tournament-id-value"));
-    article.append(tournamentId);
+    const fill = Math.max(0, Math.min(100, Math.round((match.reserved / Math.max(1, match.capacity)) * 100)));
+    const seatSummary = element("div", undefined, "match-seat-progress");
+    const seatLabel = element("span", fill + "% filled");
+    const progress = element("span", undefined, "match-progress-track");
+    progress.setAttribute("role", "progressbar");
+    progress.setAttribute("aria-label", "Tournament seats filled");
+    progress.setAttribute("aria-valuemin", "0");
+    progress.setAttribute("aria-valuemax", "100");
+    progress.setAttribute("aria-valuenow", String(fill));
+    const progressValue = element("span", undefined, "match-progress-value");
+    progressValue.style.width = fill + "%";
+    progress.append(progressValue);
+    seatSummary.append(seatLabel, progress);
+    article.append(seatSummary);
     const prizes = Object.entries(prizeLabels).filter(([key]) => match.prizes?.[key] != null);
     if (prizes.length) {
         const prizeList = element("div", undefined, "match-prizes");
@@ -1091,6 +1117,23 @@ function matchCard(match) {
         for (const [key, label] of prizes) prizeList.append(element("span", label + " " + money.format(match.prizes[key]), "prize-chip prize-" + key));
         article.append(prizeList);
     }
+
+    const idDetails = element("details", undefined, "match-id-details");
+    idDetails.append(element("summary", "Tournament ID · show"));
+    const idRow = element("div", undefined, "match-id-row");
+    const idValue = element("code", match.id, "tournament-id-value");
+    idRow.append(idValue, button("Copy", async event => {
+        const copyButton = event.currentTarget;
+        try {
+            await navigator.clipboard.writeText(match.id);
+            copyButton.textContent = "Copied";
+            setTimeout(() => { copyButton.textContent = "Copy"; }, 1500);
+        } catch {
+            copyButton.textContent = "Select ID";
+        }
+    }, "secondary match-id-copy"));
+    idDetails.append(idRow);
+    article.append(idDetails);
 
     if (match.entry) {
         article.append(element("p", {
@@ -1107,6 +1150,89 @@ function matchCard(match) {
         article.append(element("p", "All seats reserved"));
     }
     return article;
+}
+
+function tournamentBucket(match, now = Date.now()) {
+    if (match.status !== "open") return "closed";
+    return new Date(match.startsAt).getTime() <= now ? "ongoing" : "upcoming";
+}
+
+function tournamentCounts(tournaments) {
+    const counts = { upcoming: 0, ongoing: 0, closed: 0 };
+    for (const match of tournaments) counts[tournamentBucket(match)]++;
+    return counts;
+}
+
+function tournamentBucketSignature(tournaments) {
+    return tournaments.map(match => `${match.id}:${tournamentBucket(match)}`).join("|");
+}
+
+function renderStatusTabs(tournaments) {
+    const counts = tournamentCounts(tournaments);
+    select("tournament-list").setAttribute("aria-labelledby", "match-status-" + tournamentStatusFilter);
+    for (const tab of select("match-status-tabs").querySelectorAll("[data-match-status]")) {
+        const status = tab.dataset.matchStatus;
+        tab.querySelector("span").textContent = String(counts[status] || 0);
+        const selected = status === tournamentStatusFilter;
+        tab.setAttribute("aria-selected", String(selected));
+        tab.tabIndex = selected ? 0 : -1;
+    }
+}
+
+function goToMatches(status = "upcoming", mode = "") {
+    tournamentStatusFilter = status;
+    selectedMode = mode;
+    if (location.hash !== "#tournaments") location.hash = "#tournaments";
+    showSection();
+    if (dashboard) {
+        renderStatusTabs(dashboard.tournaments);
+        renderModes(dashboard.tournaments);
+        renderTournaments(dashboard.tournaments);
+    }
+}
+
+function renderHomeStatusCards(tournaments) {
+    const counts = tournamentCounts(tournaments);
+    const statusInfo = [
+        ["upcoming", "Upcoming", "Next matches", "⌛"],
+        ["ongoing", "Ongoing", "Live matches", "⚑"],
+        ["closed", "Closed", "Entry closed", "✓"]
+    ];
+    select("home-status-cards").replaceChildren(...statusInfo.map(([status, title, description, icon]) => {
+        const card = button("", () => goToMatches(status), "home-status-card home-status-" + status);
+        card.setAttribute("aria-label", `${title}: ${counts[status]} ${counts[status] === 1 ? "match" : "matches"}`);
+        const mark = element("span", icon, "home-status-icon");
+        mark.setAttribute("aria-hidden", "true");
+        card.append(mark, element("strong", String(counts[status]), "home-status-count"), element("span", title, "home-status-title"), element("span", description, "home-status-description"));
+        return card;
+    }));
+}
+
+function renderHomeModes(tournaments) {
+    const modeInfo = [["Solo", "solo", "1 player"], ["Duo", "duo", "2 players"], ["Squad", "squad", "4 players"]];
+    select("home-mode-cards").replaceChildren(...modeInfo.map(([name, slug, detail]) => {
+        const count = tournaments.filter(match => tournamentBucket(match) === "upcoming" && match.mode === name).length;
+        const card = element("a", undefined, "home-mode-card home-mode-" + slug);
+        card.href = "#tournaments";
+        card.setAttribute("aria-label", `${name}, ${count} upcoming ${count === 1 ? "match" : "matches"}`);
+        card.addEventListener("click", () => goToMatches("upcoming", name));
+        card.append(element("span", detail, "home-mode-detail"), element("strong", name, "home-mode-name"), element("span", count + (count === 1 ? " match" : " matches"), "home-mode-count"));
+        return card;
+    }));
+}
+
+function renderHome(tournaments) {
+    const welcome = dashboard?.profile?.displayName || dashboard?.username;
+    select("home-welcome").textContent = welcome ? "Welcome back, " + welcome : "Welcome to GYRO ESPORTS";
+    renderHomeStatusCards(tournaments);
+    renderHomeModes(tournaments);
+    const upcoming = tournaments
+        .filter(match => tournamentBucket(match) === "upcoming")
+        .sort((a, b) => new Date(a.startsAt) - new Date(b.startsAt))
+        .slice(0, 2);
+    select("home-tournament-list").replaceChildren(...(upcoming.length
+        ? upcoming.map(matchCard)
+        : [element("p", "No upcoming tournaments right now. Check back soon or browse other matches.", "home-empty-state")]));
 }
 
 function renderDashboard(next) {
@@ -1164,6 +1290,16 @@ function renderDashboard(next) {
     }
     const profile = next.profile || {};
     select("profile-trigger-name").textContent = profile.displayName || profile.username || next.username || "GYRO";
+    select("profile-view-name").textContent = profile.displayName || profile.username || next.username || "Your Gyro profile";
+    select("profile-view-handle").textContent = next.username
+        ? (profile.username ? "@" + profile.username + " · " : "") + (profile.provider === "discord" ? "Discord account" : "Gyro account")
+        : "Sign in to manage your account.";
+    select("profile-view-note").textContent = next.username
+        ? "Your wallet balance is " + money.format(next.totalBalance ?? next.balance) + ". View your entries and tournament updates from Matches."
+        : "Sign in to review your wallet, account details and match entries.";
+    select("profile-view-wallet").hidden = !next.username;
+    select("profile-view-history").hidden = !next.username;
+    select("profile-view-sign-in").hidden = Boolean(next.username);
     select("profile-display-name").textContent = profile.displayName || "—";
     const handle = profile.username || next.username;
     select("profile-username").textContent = handle ? "@" + handle : "—";
@@ -1177,8 +1313,11 @@ function renderDashboard(next) {
     select("bonus-balance").textContent = next.username ? `Locked referral bonus: ${money.format(next.bonusBalance || 0)} · Use it to join tournaments; match winnings are withdrawable.` : "";
     select("wallet-shortcut").hidden = !next.username;
     select("wallet-shortcut-value").textContent = money.format(next.totalBalance ?? next.balance);
+    renderHome(next.tournaments);
+    renderStatusTabs(next.tournaments);
     renderModes(next.tournaments);
     renderTournaments(next.tournaments);
+    lastTournamentBucketSignature = tournamentBucketSignature(next.tournaments);
     const activity = next.activity.map(item => {
         const kind = { deposit: "Deposit", tournament_entry: "Entry fee", tournament_win: "Prize", withdrawal: "Withdrawal", referral_reward: "Locked referral bonus", campaign_reward: "Campaign code bonus" }[item.kind];
         const title = item.tournamentName || kind;
@@ -1196,15 +1335,15 @@ function renderDashboard(next) {
 
 function renderModes(tournaments) {
     const counts = new Map([["Solo", 0], ["Duo", 0], ["Squad", 0]]);
-    let openCount = 0;
+    let statusCount = 0;
     for (const match of tournaments) {
-        if (match.status !== "open") continue;
-        openCount++;
+        if (tournamentBucket(match) !== tournamentStatusFilter) continue;
+        statusCount++;
         if (match.mode) counts.set(match.mode, (counts.get(match.mode) || 0) + 1);
     }
     if (!counts.has(selectedMode)) selectedMode = "";
     const picker = select("mode-picker");
-    const modes = [["", openCount], ...counts];
+    const modes = [["", statusCount], ...counts];
     picker.replaceChildren(...modes.map(([mode, count]) => {
         const choice = button(mode || "All modes", () => {
             selectedMode = mode;
@@ -1222,7 +1361,7 @@ function renderModes(tournaments) {
 function renderTournaments(tournaments) {
     const filter = tournamentFilter;
     const visible = tournaments.filter(match => {
-        if (match.status !== "open") return false;
+        if (tournamentBucket(match) !== tournamentStatusFilter) return false;
         if (selectedMode && match.mode !== selectedMode) return false;
         if (filter === "free") return match.entryType !== "paid";
         if (filter === "joined") return Boolean(match.entry);
@@ -1230,16 +1369,17 @@ function renderTournaments(tournaments) {
     });
     const now = Date.now();
     const sorted = visible.sort((left, right) => {
+        const difference = new Date(left.startsAt) - new Date(right.startsAt);
+        if (tournamentStatusFilter === "closed") return -difference;
         const priority = Number(joinable(right)) - Number(joinable(left));
         if (priority) return priority;
-        const difference = new Date(left.startsAt) - new Date(right.startsAt);
-        if (!joinable(left)) return -difference;
         const leftStarted = new Date(left.startsAt).getTime() <= now;
         const rightStarted = new Date(right.startsAt).getTime() <= now;
         return Number(leftStarted) - Number(rightStarted) || (leftStarted ? -difference : difference);
     });
     const empty = filter === "joined" && !dashboard?.username
-        ? "Sign in to see your entries." : "No open matches for this selection.";
+        ? "Sign in to see your entries."
+        : `No ${tournamentStatusFilter} matches for this selection.`;
     select("tournament-list").replaceChildren(...(sorted.length ? sorted.map(matchCard) : [element("p", empty)]));
 }
 
@@ -1294,6 +1434,47 @@ select("refresh").addEventListener("click", () => {
     }
 });
 select("account").addEventListener("click", () => authDialog());
+select("profile-view-sign-in").addEventListener("click", () => authDialog());
+select("profile-view-history").addEventListener("click", () => select("room-history").click());
+select("home-explore-matches").addEventListener("click", () => goToMatches());
+document.querySelectorAll(".home-all-matches").forEach(link => link.addEventListener("click", () => goToMatches()));
+select("how-to-join").addEventListener("click", () => {
+    const content = element("div", undefined, "stack how-to-join-content");
+    const steps = element("ol");
+    steps.append(
+        element("li", "Choose a mode and open an upcoming match."),
+        element("li", "Tap Join tournament and enter your in-game name and UID."),
+        element("li", "Staff review your entry. Paid entry fees stay held in your wallet while it is reviewed."),
+        element("li", "After approval, open Room information to see the room details when they are ready.")
+    );
+    content.append(steps, element("p", "A rejected paid entry returns its entry fee to your wallet."));
+    showDialog("How to join a tournament", content);
+});
+const matchStatusTabs = select("match-status-tabs");
+matchStatusTabs.addEventListener("click", event => {
+    const tab = event.target.closest("[data-match-status]");
+    if (!tab) return;
+    tournamentStatusFilter = tab.dataset.matchStatus;
+    renderStatusTabs(dashboard?.tournaments || []);
+    if (dashboard) {
+        renderModes(dashboard.tournaments);
+        renderTournaments(dashboard.tournaments);
+    }
+});
+matchStatusTabs.addEventListener("keydown", event => {
+    const tabs = [...matchStatusTabs.querySelectorAll("[data-match-status]")];
+    const current = tabs.indexOf(document.activeElement);
+    if (current < 0) return;
+    let next = current;
+    if (event.key === "ArrowRight") next = (current + 1) % tabs.length;
+    else if (event.key === "ArrowLeft") next = (current - 1 + tabs.length) % tabs.length;
+    else if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = tabs.length - 1;
+    else return;
+    event.preventDefault();
+    tabs[next].focus();
+    tabs[next].click();
+});
 select("enter-referral-code").addEventListener("click", () => signupReferralDialog());
 select("redeem-campaign-code").addEventListener("click", campaignCodeDialog);
 const tournamentFilterPicker = select("tournament-filter");
@@ -1563,6 +1744,13 @@ window.addEventListener("focus", () => {
 setInterval(() => {
     if (document.hidden || dialog.open) return;
     const now = Date.now();
+    if (dashboard && tournamentBucketSignature(dashboard.tournaments) !== lastTournamentBucketSignature) {
+        renderHome(dashboard.tournaments);
+        renderStatusTabs(dashboard.tournaments);
+        renderModes(dashboard.tournaments);
+        renderTournaments(dashboard.tournaments);
+        lastTournamentBucketSignature = tournamentBucketSignature(dashboard.tournaments);
+    }
     if (location.hash === "#rooms" || now - lastDashboardRefreshAt >= 30000) {
         refreshDashboard({ reuse: true });
     }
