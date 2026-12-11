@@ -1,5 +1,6 @@
 const { PermissionsBitField, SlashCommandBuilder } = require("discord.js");
 const { labels } = require("../services/tournamentPrizes");
+const { GAME_TYPES, PLAYER_FORMATS } = require("../services/tournamentGameModes");
 const { handleTournamentCreate } = require("../events/tournamentInteractions");
 
 const data = new SlashCommandBuilder()
@@ -8,9 +9,10 @@ const data = new SlashCommandBuilder()
     .setDefaultMemberPermissions(PermissionsBitField.Flags.ManageGuild)
     .addStringOption(o => o.setName("name").setDescription("Tournament name").setMaxLength(80).setRequired(true))
     .addStringOption(o => o.setName("map").setDescription("Map name").setMaxLength(100).setRequired(true))
-    .addStringOption(o => o.setName("mode").setDescription("Game mode").setRequired(true)
-        .addChoices(...["Solo", "Duo", "Squad", "Custom", "Full Map", "Lone Wolf", "Clash Squad", "2 vs 2", "4 vs 4"]
-            .map(name => ({ name, value: name }))))
+    .addStringOption(o => o.setName("game-type").setDescription("Game category").setRequired(true)
+        .addChoices(...GAME_TYPES.map(name => ({ name, value: name }))))
+    .addStringOption(o => o.setName("mode").setDescription("Player format: Solo, Duo, Squad, or Custom").setRequired(true)
+        .addChoices(...PLAYER_FORMATS.map(name => ({ name, value: name }))))
     .addStringOption(o => o.setName("date").setDescription("IST date, e.g. 05/12/2026").setRequired(true))
     .addStringOption(o => o.setName("time").setDescription("IST time, e.g. 19:30").setRequired(true))
     .addIntegerOption(o => o.setName("slots").setDescription("Player slots").setMinValue(2).setMaxValue(100).setRequired(true))

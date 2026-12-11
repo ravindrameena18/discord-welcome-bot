@@ -26,6 +26,7 @@ const tournamentSchema = new mongoose.Schema({
     guildId: { type: String, required: true, index: true },
     name: { type: String, required: true, trim: true },
     map: { type: String, required: true, trim: true },
+    gameType: { type: String, trim: true, default: "" },
     mode: { type: String, required: true },
     entryType: { type: String, enum: ["free", "paid"], default: "free" },
     prizes: { perKill: Number, first: Number, second: Number, third: Number },

@@ -59,6 +59,8 @@ let lastLeaderboardRefreshAt = 0;
 let leaderboardRequestVersion = 0;
 let referralPromptHandled = false;
 let referralPromptContinuation = null;
+let selectedHomeFormat = "";
+let activeHomeMode = "";
 let communityView = "leaderboard";
 let leaderboardPeriod = "daily";
 const homeModeOptions = [
@@ -67,13 +69,11 @@ const homeModeOptions = [
     ["Clash Squad", "clash-squad", "Round-based", "custom"],
     ["2 vs 2", "2-vs-2", "2 players", "duo"],
     ["4 vs 4", "4-vs-4", "4 players", "squad"],
-    ["Solo", "solo", "1 player", "solo"],
-    ["Duo", "duo", "2 players", "duo"],
-    ["Squad", "squad", "4 players", "squad"],
     ["Custom", "custom", "Other modes", "custom"]
 ];
 const homeModeRoutes = new Map(homeModeOptions.map(([name, slug]) => ["#mode-" + slug, name]));
 const homeModeNames = new Map(homeModeOptions.map(([name]) => [name.toLowerCase(), name]));
+const fullMapFormats = ["Solo", "Duo", "Squad"];
 const sectionLinks = [...document.querySelectorAll(".app-nav a")];
 
 function unlockDashboardSounds() {
@@ -157,6 +157,9 @@ function inspectDashboardSounds(next) {
 function showSection() {
     const route = location.hash || "#home";
     const modeRoute = homeModeRoutes.has(route);
+    const mode = modeRoute ? homeModeRoutes.get(route) : "";
+    if (mode !== activeHomeMode) selectedHomeFormat = "";
+    activeHomeMode = mode;
     const exploreRoute = route === "#explore" || route === "#tournaments";
     const requestedRoute = modeRoute || exploreRoute ? "#home" : route;
     const supportedRoute = sectionLinks.some(link => link.hash === requestedRoute);
@@ -1102,10 +1105,16 @@ function matchCard(match) {
     const mapValue = element("dd", undefined, "match-value match-value-map");
     mapValue.append(element("span", match.map || "—", "match-value-text"));
     mapItem.append(mapLabel, mapValue);
-    const modeName = match.mode || "Custom";
+    const gameTypeName = match.gameType || tournamentGameType(match);
+    const gameTypeSlug = String(gameTypeName).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "custom";
+    const gameTypeItem = element("div", undefined, "match-detail match-detail-game-type");
+    const gameTypeValue = element("dd", undefined, "match-value match-value-mode game-type-" + gameTypeSlug);
+    gameTypeValue.append(element("span", gameTypeName, "match-value-text"));
+    gameTypeItem.append(element("dt", "Game type"), gameTypeValue);
+    const modeName = tournamentPlayerFormat(match) || "Not specified";
     const modeSlug = String(modeName).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "custom";
     const modeItem = element("div", undefined, "match-detail match-detail-mode");
-    const modeLabel = element("dt", "Game mode");
+    const modeLabel = element("dt", "Player format");
     const modeValue = element("dd", undefined, "match-value match-value-mode mode-" + modeSlug);
     modeValue.append(element("span", modeName, "match-value-text"));
     modeItem.append(modeLabel, modeValue);
@@ -1113,7 +1122,7 @@ function matchCard(match) {
     timeItem.append(element("dt", "Match time"), element("dd", date.format(new Date(match.startsAt)) + " IST"));
     const seatsItem = element("div", undefined, "match-detail");
     seatsItem.append(element("dt", "Seats filled"), element("dd", Math.min(match.reserved, match.capacity) + " of " + match.capacity));
-    details.append(mapItem, modeItem, timeItem, seatsItem);
+    details.append(mapItem, gameTypeItem, modeItem, timeItem, seatsItem);
     article.append(header, details);
     const fill = Math.max(0, Math.min(100, Math.round((match.reserved / Math.max(1, match.capacity)) * 100)));
     const seatSummary = element("div", undefined, "match-seat-progress");
@@ -1179,12 +1188,21 @@ function tournamentBucket(match) {
     return "upcoming";
 }
 
-function tournamentModeCategory(match) {
-    return homeModeNames.get(String(match.mode || "").trim().toLowerCase()) || "Custom";
+function tournamentGameType(match) {
+    const explicitGameType = String(match.gameType || "").trim();
+    if (explicitGameType) return homeModeNames.get(explicitGameType.toLowerCase()) || "Custom";
+    const legacyMode = String(match.mode || "").trim();
+    if (tournamentPlayerFormat(match)) return "Full Map";
+    return homeModeNames.get(legacyMode.toLowerCase()) || "Custom";
 }
 
-function matchesMode(match, mode) {
-    return !mode || tournamentModeCategory(match) === mode;
+function tournamentPlayerFormat(match) {
+    const mode = String(match.mode || "").trim();
+    return fullMapFormats.find(format => format.toLowerCase() === mode.toLowerCase()) || "";
+}
+
+function matchesMode(match, gameType) {
+    return !gameType || tournamentGameType(match) === gameType;
 }
 
 function tournamentCounts(tournaments) {
@@ -1235,16 +1253,46 @@ function renderHomeModes(tournaments) {
     }));
 }
 
-function renderHomeModeMatches(tournaments, mode) {
-    const matches = tournaments
+function renderFullMapFormats(tournaments) {
+    const picker = select("home-format-picker");
+    picker.replaceChildren(...fullMapFormats.map(format => {
+        const count = tournaments.filter(match => tournamentBucket(match) === "upcoming"
+            && matchesMode(match, "Full Map") && tournamentPlayerFormat(match) === format).length;
+        const choice = button(format, () => {
+            selectedHomeFormat = format;
+            renderHomeModeMatches(dashboard?.tournaments || tournaments, "Full Map");
+        }, "secondary home-format-choice");
+        choice.setAttribute("aria-pressed", String(selectedHomeFormat === format));
+        choice.append(element("span", String(count), "home-format-count"));
+        return choice;
+    }));
+}
+
+function renderHomeModeMatches(tournaments, gameType) {
+    const isFullMap = gameType === "Full Map";
+    const picker = select("home-format-picker");
+    picker.hidden = !isFullMap;
+    if (isFullMap) renderFullMapFormats(tournaments);
+    const categoryMatches = tournaments
         .filter(match => tournamentBucket(match) === "upcoming")
-        .filter(match => matchesMode(match, mode))
+        .filter(match => matchesMode(match, gameType));
+    const matches = categoryMatches
+        .filter(match => !isFullMap || (selectedHomeFormat && tournamentPlayerFormat(match) === selectedHomeFormat))
         .sort((a, b) => new Date(a.startsAt) - new Date(b.startsAt));
-    select("home-mode-heading").textContent = "Upcoming " + mode + " tournaments";
-    select("home-mode-summary").textContent = matches.length + " upcoming " + mode + (matches.length === 1 ? " match" : " matches") + " open for entry.";
+    select("home-mode-heading").textContent = selectedHomeFormat && isFullMap
+        ? `Upcoming Full Map · ${selectedHomeFormat}`
+        : "Upcoming " + gameType + " tournaments";
+    select("home-mode-summary").textContent = isFullMap
+        ? selectedHomeFormat
+            ? matches.length + " upcoming Full Map " + selectedHomeFormat + (matches.length === 1 ? " match" : " matches") + " open for entry."
+            : "Choose Solo, Duo, or Squad to view Full Map matches."
+        : matches.length + " upcoming " + gameType + (matches.length === 1 ? " match" : " matches") + " open for entry.";
+    const empty = isFullMap && !selectedHomeFormat
+        ? "Choose a player format above to see its upcoming matches."
+        : "No upcoming " + (selectedHomeFormat && isFullMap ? "Full Map " + selectedHomeFormat : gameType) + " tournaments right now. Check another mode or come back soon.";
     select("home-mode-tournament-list").replaceChildren(...(matches.length
         ? matches.map(matchCard)
-        : [element("p", "No upcoming " + mode + " tournaments right now. Check another mode or come back soon.", "home-empty-state")]));
+        : [element("p", empty, "home-empty-state")]));
 }
 
 function renderHome(tournaments) {

@@ -7,12 +7,9 @@
     <title>Gyro | Player app</title>
     <link rel="icon" href="/gyro/icon-192.png?v=silver-gr-clear">
     <link rel="apple-touch-icon" href="/gyro/icon-192.png?v=silver-gr-clear">
-    <link rel="preload" as="image" href="/gyro/images/gyro-mode-solo.jpg?v=20261211-room-info-header-v1" fetchpriority="low">
-    <link rel="preload" as="image" href="/gyro/images/gyro-mode-duo.jpg?v=20261211-room-info-header-v1" fetchpriority="low">
-    <link rel="preload" as="image" href="/gyro/images/gyro-mode-squad.jpg?v=20261211-room-info-header-v1" fetchpriority="low">
     <link rel="preload" as="image" href="/gyro/images/gyro-mode-custom.jpg?v=20261211-room-info-header-v1" fetchpriority="low">
-    <link rel="stylesheet" href="/gyro/gyro.css?v=20261211-remove-hero-mark-v1">
-    <script src="/gyro/app.js?v=20261211-home-game-categories-v1" defer></script>
+    <link rel="stylesheet" href="/gyro/gyro.css?v=20261211-full-map-formats-v1">
+    <script src="/gyro/app.js?v=20261211-full-map-formats-v1" defer></script>
 </head>
 <body class="player-page is-booting">
     <div class="startup-skeleton" id="startup-skeleton" role="status" aria-label="Loading Gyro" aria-busy="true">
@@ -27,7 +24,7 @@
                 <section class="startup-home">
                     <i class="skeleton-block startup-home-banner"></i>
                     <div class="startup-status-cards"><i class="skeleton-block"></i><i class="skeleton-block"></i><i class="skeleton-block"></i></div>
-                    <div class="startup-mode-cards"><i class="skeleton-block"></i><i class="skeleton-block"></i><i class="skeleton-block"></i><i class="skeleton-block"></i><i class="skeleton-block"></i><i class="skeleton-block"></i><i class="skeleton-block"></i><i class="skeleton-block"></i><i class="skeleton-block"></i></div>
+                    <div class="startup-mode-cards"><i class="skeleton-block"></i><i class="skeleton-block"></i><i class="skeleton-block"></i><i class="skeleton-block"></i><i class="skeleton-block"></i><i class="skeleton-block"></i></div>
                 </section>
             </main>
         </div>
@@ -141,6 +138,7 @@
                         <h2 id="home-mode-heading" tabindex="-1">Upcoming tournaments</h2>
                         <p id="home-mode-summary"></p>
                     </header>
+                    <div class="home-format-picker" id="home-format-picker" role="group" aria-label="Full Map player format" hidden></div>
                     <div id="home-mode-tournament-list" class="home-tournament-list"></div>
                 </section>
             </section>

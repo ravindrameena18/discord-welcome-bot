@@ -26,6 +26,7 @@ const {
 } = require("../services/tournamentPlayerDetails");
 
 const { prizeField, labels } = require("../services/tournamentPrizes");
+const { FULL_MAP_FORMATS, GAME_TYPES, resolveTournamentGameModes } = require("../services/tournamentGameModes");
 
 function amountText(amount) {
     return "₹" + Number(amount).toLocaleString("en-IN");
@@ -71,6 +72,7 @@ function buildTournamentEmbed(tournament) {
         ? "RSVP closed · Match ongoing"
         : lifecycleStatus === "closed" ? "Tournament complete" : "RSVP open";
     const entryText = tournament.entryType === "paid" ? "₹" + tournament.entryFee : "Free";
+    const { gameType, mode } = resolveTournamentGameModes(tournament);
     const description = tournament.entryType === "paid"
         ? "Press **Join Now** to enter your Gaming ID and UID and request a seat. The entry fee is held from your wallet balance and refunded if staff rejects your request. Staff approval is required; RSVPs stay open until staff closes them."
         : "Press **Join Now** to enter your Gaming ID and UID and request a free seat. Staff approval is required. RSVPs stay open until staff closes them; custom-room details are sent privately to approved players.";
@@ -82,7 +84,8 @@ function buildTournamentEmbed(tournament) {
         .addFields(
             prizeField(tournament),
             { name: "Map", value: tournament.map, inline: true },
-            { name: "Mode", value: tournament.mode, inline: true },
+            { name: "Game type", value: gameType, inline: true },
+            { name: "Player format", value: mode || "Not specified", inline: true },
             { name: "Scheduled time", value: "<t:" + timestamp + ":F> (entered in IST)", inline: false },
             { name: "Seats reserved", value: seats + " / " + tournament.capacity, inline: true },
             { name: "Registration", value: status, inline: true },
@@ -265,7 +268,22 @@ async function handleTournamentCreate(interaction) {
         prizes[key] = options.getInteger(key === "perKill" ? "per-kill" : key, true);
     }
     const fee = options.getInteger("entry-fee", true);
-    const details = { name, map, startsAt, prizes, mode: options.getString("mode", true), capacity: options.getInteger("slots", true) };
+    const selectedGameType = options.getString("game-type");
+    const selectedMode = options.getString("mode", true);
+    const legacyCategory = GAME_TYPES.find(value => value.toLowerCase() === selectedMode.toLowerCase());
+    const gameType = selectedGameType || (FULL_MAP_FORMATS.includes(selectedMode)
+        ? "Full Map"
+        : legacyCategory || "Custom");
+    const mode = selectedGameType
+        ? selectedMode
+        : FULL_MAP_FORMATS.find(value => value.toLowerCase() === selectedMode.toLowerCase()) || "Custom";
+    if (gameType === "Full Map" && !mode) {
+        return interaction.reply({ content: "Reopen /tournament-create and choose Solo, Duo, or Squad as the Full Map player format.", flags: MessageFlags.Ephemeral });
+    }
+    if (gameType === "Full Map" && !FULL_MAP_FORMATS.includes(mode)) {
+        return interaction.reply({ content: "Full Map tournaments need the Solo, Duo, or Squad format.", flags: MessageFlags.Ephemeral });
+    }
+    const details = { name, map, startsAt, prizes, gameType, mode, capacity: options.getInteger("slots", true) };
     return finishTournamentCreation(interaction, details, fee ? "paid" : "free", fee);
 }
 async function handleTournamentJoin(interaction, tournamentId) {
@@ -606,7 +624,8 @@ async function handleTournamentReview(interaction, tournamentId, userId, decisio
                 .addFields(
                     { name: "Tournament", value: tournament.name },
                     ...playerDetailsFields(participant, tournament),
-                    { name: "Map / mode", value: tournament.map + " · " + tournament.mode, inline: true },
+                    { name: "Map / game type", value: tournament.map + " · " + resolveTournamentGameModes(tournament).gameType, inline: true },
+                    { name: "Player format", value: resolveTournamentGameModes(tournament).mode || "Not specified", inline: true },
                     { name: "Starts", value: "<t:" + Math.floor(tournament.startsAt.getTime() / 1000) + ":F>", inline: true },
                     { name: "Entry fee", value: tournament.entryType === "paid" ? amountText(tournament.entryFee) : "Free", inline: true },
                     { name: "Status", value: approved ? "Approved" : "Declined", inline: true }

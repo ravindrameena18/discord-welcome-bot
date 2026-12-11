@@ -5,6 +5,7 @@ const { playerDetailsFields } = require("../services/tournamentPlayerDetails");
 const { notifyUser } = require("../services/gyroPushNotifications");
 const { ROOM_CREDENTIAL_TTL_MS, scheduleRoomCredentialExpiry } = require("../services/roomCredentialExpiry");
 const { effectiveTournamentStatus } = require("../services/tournamentLifecycle");
+const { resolveTournamentGameModes } = require("../services/tournamentGameModes");
 
 module.exports = {
     data: new SlashCommandBuilder()
@@ -95,7 +96,8 @@ module.exports = {
                         .addFields(
                             { name: "Tournament", value: tournament.name },
                             ...playerDetailsFields(participant, tournament),
-                            { name: "Map / mode", value: tournament.map + " · " + tournament.mode, inline: true },
+                            { name: "Map / game type", value: tournament.map + " · " + resolveTournamentGameModes(tournament).gameType, inline: true },
+                            { name: "Player format", value: resolveTournamentGameModes(tournament).mode || "Not specified", inline: true },
                             { name: "Room ID", value: "`" + roomId.replaceAll("`", "ˋ") + "`", inline: true },
                             { name: "Room password", value: "`" + password.replaceAll("`", "ˋ") + "`", inline: true },
                             { name: "Starts", value: "<t:" + Math.floor(tournament.startsAt.getTime() / 1000) + ":F>" }

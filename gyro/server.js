@@ -9,6 +9,7 @@ const WalletTransaction = require("../models/WalletTransaction");
 const GyroCampaignCode = require("../models/GyroCampaignCode");
 const { Account } = require("../models/GyroAccount");
 const { assignedSlotNumber } = require("../services/tournamentPlayerDetails");
+const { resolveTournamentGameModes } = require("../services/tournamentGameModes");
 const { roomCredentialsExpired, ROOM_CREDENTIAL_TTL_MS } = require("../services/roomCredentialExpiry");
 const { submitTournamentJoin } = require("../events/tournamentInteractions");
 const { submitWalletDeposit, submitWalletWithdrawal, validUpiId, walletQrBuffer, MIN_DEPOSIT, MIN_WITHDRAWAL, MAX_AMOUNT, MAX_PROOF_BYTES } = require("../events/walletInteractions");
@@ -55,7 +56,8 @@ function leaderboardPeriodStart(period, now = new Date()) {
 }
 
 function tournamentView(tournament, userId) {
-    const { _id: id, name, map, mode, entryType, entryFee, prizes, startsAt, capacity, status, participants, roomCredentials } = tournament;
+    const { _id: id, name, map, entryType, entryFee, prizes, startsAt, capacity, status, participants, roomCredentials } = tournament;
+    const { gameType, mode } = resolveTournamentGameModes(tournament);
     const lifecycleStatus = effectiveTournamentStatus(tournament);
     const entry = userId && participants.findLast(player => player.userId === userId);
     const room = entry?.status === "approved" && roomCredentials?.recipientIds.includes(userId) &&
@@ -63,7 +65,7 @@ function tournamentView(tournament, userId) {
         ? { id: roomCredentials.roomId, password: roomCredentials.password, expiresAt: new Date(+roomCredentials.sentAt + ROOM_CREDENTIAL_TTL_MS) }
         : null;
     return {
-        id, name, map, mode, entryType, entryFee, prizes, startsAt, capacity, status: lifecycleStatus, room,
+        id, name, map, gameType, mode, entryType, entryFee, prizes, startsAt, capacity, status: lifecycleStatus, room,
         reserved: participants.filter(active).length,
         entry: entry ? {
             status: entry.status,
@@ -119,7 +121,7 @@ function mountGyro(app, client) {
         const visibility = [{ startsAt: { $gte: new Date(Date.now() - 7 * 86400000) } }];
         visibility.push({ status: "ongoing" }, { status: "closed", completedAt: null });
         if (user) visibility.push({ participants: { $elemMatch: { userId: user._id, status: { $in: ["pending", "approved"] } } } });
-        const tournamentFields = "name map mode entryType entryFee prizes startsAt capacity status completedAt participants.status";
+        const tournamentFields = "name map gameType mode entryType entryFee prizes startsAt capacity status completedAt participants.status";
         const privateFields = " participants.userId participants.gameName participants.gameUid participants.slotNumber participants.reviewedAt participants.joinedAt participants.reviewMessageId roomCredentials";
         const fields = tournamentFields + (user ? privateFields : "");
         const [openTournaments, recentTournaments, wallet, activity] = await Promise.all([
