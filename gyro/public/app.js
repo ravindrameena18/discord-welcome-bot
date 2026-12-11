@@ -1259,6 +1259,7 @@ function renderHomeModes(tournaments) {
 
 function renderFullMapFormats(tournaments) {
     const picker = select("home-format-picker");
+    const formatDetails = { Solo: "1 player", Duo: "2 players", Squad: "4 players" };
     picker.replaceChildren(...fullMapFormats.map(format => {
         const count = tournaments.filter(match => tournamentBucket(match) === "upcoming"
             && matchesMode(match, "Full Map") && tournamentPlayerFormat(match) === format).length;
@@ -1266,16 +1267,20 @@ function renderFullMapFormats(tournaments) {
             selectedHomeFormat = format;
             renderHomeModeMatches(dashboard?.tournaments || tournaments, "Full Map");
         }, "secondary home-format-choice");
+        choice.replaceChildren(
+            element("strong", format, "home-format-name"),
+            element("span", formatDetails[format], "home-format-detail"),
+            element("span", count + (count === 1 ? " match" : " matches"), "home-format-count")
+        );
+        choice.setAttribute("aria-label", `${format}, ${count} upcoming ${count === 1 ? "match" : "matches"}`);
         choice.setAttribute("aria-pressed", String(selectedHomeFormat === format));
-        choice.append(element("span", String(count), "home-format-count"));
         return choice;
     }));
 }
 
 function renderHomeModeMatches(tournaments, gameType) {
     const isFullMap = gameType === "Full Map";
-    const picker = select("home-format-picker");
-    picker.hidden = !isFullMap;
+    select("home-format-panel").hidden = !isFullMap;
     if (isFullMap) renderFullMapFormats(tournaments);
     const categoryMatches = tournaments
         .filter(match => tournamentBucket(match) === "upcoming")
@@ -1289,14 +1294,15 @@ function renderHomeModeMatches(tournaments, gameType) {
     select("home-mode-summary").textContent = isFullMap
         ? selectedHomeFormat
             ? matches.length + " upcoming Full Map " + selectedHomeFormat + (matches.length === 1 ? " match" : " matches") + " open for entry."
-            : "Choose Solo, Duo, or Squad to view Full Map matches."
+            : "Select a format above to view matching tournaments."
         : matches.length + " upcoming " + gameType + (matches.length === 1 ? " match" : " matches") + " open for entry.";
     const empty = isFullMap && !selectedHomeFormat
-        ? "Choose a player format above to see its upcoming matches."
+        ? ""
         : "No upcoming " + (selectedHomeFormat && isFullMap ? "Full Map " + selectedHomeFormat : gameType) + " tournaments right now. Check another mode or come back soon.";
-    select("home-mode-tournament-list").replaceChildren(...(matches.length
+    const list = select("home-mode-tournament-list");
+    list.replaceChildren(...(matches.length
         ? matches.map(matchCard)
-        : [element("p", empty, "home-empty-state")]));
+        : empty ? [element("p", empty, "home-empty-state")] : []));
 }
 
 function renderHome(tournaments) {

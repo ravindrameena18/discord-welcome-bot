@@ -551,10 +551,19 @@ input::-webkit-inner-spin-button, input::-webkit-outer-spin-button { -webkit-app
 .home-mode-back{width:max-content;max-width:100%}
 .home-mode-intro h2{margin:0;font-size:clamp(1.45rem,3.5vw,2rem)}
 .home-mode-intro p{margin:.4rem 0 0;color:var(--muted)}
-.home-format-picker{display:flex;flex-wrap:wrap;gap:.55rem}
-.home-format-choice{min-height:2.75rem;gap:.55rem}
-.home-format-choice[aria-pressed="true"]{border-color:var(--accent-line);background:var(--accent-surface);color:var(--accent)}
-.home-format-count{color:var(--muted);font-size:.78rem;font-variant-numeric:tabular-nums}
+.home-format-panel{display:grid;gap:1rem;padding:clamp(1rem,3vw,1.4rem);border:1px solid #a7833d;border-radius:1rem;background:radial-gradient(120% 180% at 0 0,#48371980,transparent 70%),linear-gradient(145deg,#211f1b,#171a24 78%);box-shadow:0 0 0 1px #f7c75620,0 1rem 2.6rem #0005}
+.home-format-panel[hidden]{display:none}
+.home-format-panel-copy .home-eyebrow{margin-bottom:.3rem;font-size:.75rem}
+.home-format-panel-copy p{margin:0;color:#e0d8c4;font-size:.94rem;font-weight:650}
+.home-format-picker{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.7rem}
+.home-format-choice{display:grid;justify-items:start;align-content:center;gap:.2rem;width:100%;min-height:6rem;padding:.85rem 1rem;border-color:#51462d;background:linear-gradient(145deg,#252631,#191b25);text-align:left;transition:border-color 160ms ease,background 160ms ease,box-shadow 160ms ease,transform 160ms ease}
+.home-format-name{font-size:1.08rem;line-height:1.2}
+.home-format-detail{color:var(--muted);font-size:.76rem;font-weight:600}
+.home-format-count{margin-top:.15rem;color:#ffdc8d;font-size:.8rem;font-weight:800;font-variant-numeric:tabular-nums}
+.home-format-choice:hover{border-color:#e4b74f;box-shadow:0 .35rem 1rem #0004;transform:translateY(-1px)}
+.home-format-choice[aria-pressed="true"]{border-color:#ffda75;background:linear-gradient(135deg,#4b3b1f,#29241b 72%);color:#ffe39a;box-shadow:inset 0 0 0 1px #ffd87366,0 0 1.2rem #f7c75626}
+.home-format-choice:focus-visible{outline:3px solid #ffda75;outline-offset:3px}
+@media(max-width:560px){.home-format-picker{gap:.5rem}.home-format-choice{min-height:5.8rem;padding:.7rem .65rem}.home-format-name{font-size:1rem}.home-format-detail,.home-format-count{font-size:.7rem}}
 .home-hero{position:relative;isolation:isolate;display:flex;align-items:center;min-height:clamp(17rem,32vw,23rem);overflow:hidden;padding:clamp(1.2rem,4vw,2.5rem);border:1px solid #8c713c;border-radius:1.15rem;background:linear-gradient(90deg,#10121af2 0%,#10121ae6 35%,#10121a8c 58%,#10121a12 100%),url('/gyro/images/gyro-home-banner.jpg') center 42%/cover no-repeat,#191c27;box-shadow:0 .8rem 2rem #0004,inset 0 1px #ffffff12}
 .home-hero::after{position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,#10121a66,transparent 42%);content:""}
 .home-hero-copy{width:min(100%,28rem)}
