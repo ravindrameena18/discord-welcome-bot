@@ -9,6 +9,7 @@ adb logcat -c
 adb shell am start -W -n "$package/.LauncherActivity"
 
 permission_prompt_seen=false
+deposit_offer_closed=false
 for attempt in {1..25}; do
     if ! adb shell pidof "$package"; then
         adb logcat -d -b crash
@@ -31,6 +32,18 @@ for attempt in {1..25}; do
             adb shell am start -S -W -n "$package/.LauncherActivity"
             permission_prompt_seen=true
             echo "Gyro requested notification permission on first open; granted in emulator and relaunched the player page."
+        fi
+        if [[ "$deposit_offer_closed" == false ]] && grep -q 'Close deposit offer' gyro-window.xml; then
+            close_node="$(grep -o '<node[^>]*text="Close deposit offer"[^>]*/>' gyro-window.xml | head -n 1 || true)"
+            close_bounds="$(sed -n 's/.*bounds="\[\([0-9][0-9]*\),\([0-9][0-9]*\)\]\[\([0-9][0-9]*\),\([0-9][0-9]*\)\]".*/\1 \2 \3 \4/p' <<< "$close_node")"
+            if [[ -z "$close_bounds" ]]; then
+                echo "Could not locate the startup deposit offer close button."
+                exit 1
+            fi
+            read -r left top right bottom <<< "$close_bounds"
+            adb shell input tap "$(((left + right) / 2))" "$(((top + bottom) / 2))"
+            deposit_offer_closed=true
+            echo "Dismissed the startup deposit offer to continue the player page smoke check."
         fi
         if [[ "$permission_prompt_seen" == true ]] &&
             grep -q 'Explore game modes' gyro-window.xml && grep -q 'Room info' gyro-window.xml; then
