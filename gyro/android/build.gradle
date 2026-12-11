@@ -6,6 +6,28 @@ def buildConfigString = { String name ->
     String value = (System.getenv(name) ?: "").replace("\\", "\\\\").replace("\"", "\\\"")
     return "\"" + value + "\""
 }
+def buildConfigLiteral = { String value ->
+    String escaped = value.replace("\\", "\\\\").replace("\"", "\\\"")
+    return "\"" + escaped + "\""
+}
+def adsMode = System.getenv("GYRO_ANDROID_ADS_MODE") ?: "disabled"
+def admobAppStoreReady = System.getenv("GYRO_ADMOB_APP_STORE_READY") == "1"
+if (!(adsMode in ["disabled", "test", "live"])) {
+    throw new GradleException("GYRO_ANDROID_ADS_MODE must be disabled, test, or live.")
+}
+def testAdmobAppId = "ca-app-pub-3940256099942544~3347511713"
+def testBannerAdUnitId = "ca-app-pub-3940256099942544/9214589741"
+def testRewardedAdUnitId = "ca-app-pub-3940256099942544/5224354917"
+def admobAppId = adsMode == "live" ? (System.getenv("GYRO_ADMOB_APP_ID") ?: "") : testAdmobAppId
+def bannerAdUnitId = adsMode == "live" ? (System.getenv("GYRO_ADMOB_BANNER_AD_UNIT_ID") ?: "") : (adsMode == "test" ? testBannerAdUnitId : "")
+def rewardedAdUnitId = adsMode == "live" ? (System.getenv("GYRO_ADMOB_REWARDED_AD_UNIT_ID") ?: "") : (adsMode == "test" ? testRewardedAdUnitId : "")
+if (adsMode == "live" && (!(admobAppId ==~ /^ca-app-pub-\d+~\d+$/) ||
+    !(bannerAdUnitId ==~ /^ca-app-pub-\d+\/\d+$/) || !(rewardedAdUnitId ==~ /^ca-app-pub-\d+\/\d+$/))) {
+    throw new GradleException("Live Android ads require a valid GYRO_ADMOB_APP_ID, GYRO_ADMOB_BANNER_AD_UNIT_ID, and GYRO_ADMOB_REWARDED_AD_UNIT_ID.")
+}
+if (adsMode == "live" && !admobAppStoreReady) {
+    throw new GradleException("Live Android ads require GYRO_ADMOB_APP_STORE_READY=1 after the app is listed, linked, and approved for AdMob serving.")
+}
 def origin = System.getenv("GYRO_PUBLIC_ORIGIN") ?: ""
 def parsedOrigin = new URI(origin)
 if (parsedOrigin.scheme != "https" || !parsedOrigin.host || parsedOrigin.userInfo ||
@@ -41,15 +63,20 @@ android {
 
     defaultConfig {
         applicationId "com.gyro.esports"
-        minSdk 23
+        minSdk 24
         targetSdk 35
         versionCode versionCodeValue
         versionName versionNameValue
+        manifestPlaceholders = [gyroAdmobAppId: admobAppId]
         resValue "string", "gyro_url", appUrl
         buildConfigField "String", "FIREBASE_API_KEY", buildConfigString("GYRO_FIREBASE_API_KEY")
         buildConfigField "String", "FIREBASE_APP_ID", buildConfigString("GYRO_FIREBASE_APP_ID")
         buildConfigField "String", "FIREBASE_PROJECT_ID", buildConfigString("GYRO_FIREBASE_PROJECT_ID")
         buildConfigField "String", "FIREBASE_SENDER_ID", buildConfigString("GYRO_FIREBASE_SENDER_ID")
+        buildConfigField "boolean", "GYRO_ANDROID_ADS_ENABLED", String.valueOf(adsMode != "disabled")
+        buildConfigField "boolean", "GYRO_ANDROID_ADS_TEST_MODE", String.valueOf(adsMode == "test")
+        buildConfigField "String", "GYRO_ADMOB_BANNER_AD_UNIT_ID", buildConfigLiteral(bannerAdUnitId)
+        buildConfigField "String", "GYRO_ADMOB_REWARDED_AD_UNIT_ID", buildConfigLiteral(rewardedAdUnitId)
     }
 
     buildFeatures {
@@ -96,4 +123,6 @@ tasks.named("preBuild") {
 
 dependencies {
     implementation "com.google.firebase:firebase-messaging:25.1.0"
+    implementation "com.google.android.gms:play-services-ads:25.5.0"
+    implementation "com.google.android.ump:user-messaging-platform:4.0.0"
 }

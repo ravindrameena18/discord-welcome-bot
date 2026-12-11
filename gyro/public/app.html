@@ -8,8 +8,9 @@
     <link rel="icon" href="/gyro/icon-192.png?v=silver-gr-clear">
     <link rel="apple-touch-icon" href="/gyro/icon-192.png?v=silver-gr-clear">
     <link rel="preload" as="image" href="/gyro/images/gyro-mode-custom.jpg?v=20261211-room-info-header-v1" fetchpriority="low">
-    <link rel="stylesheet" href="/gyro/gyro.css?v=20261211-prize-pool-red-v1">
-    <script src="/gyro/app.js?v=20261211-prize-pool-red-v1" defer></script>
+    <link rel="stylesheet" href="/gyro/gyro.css?v=20261211-ads-v1">
+    <script src="/gyro/app.js?v=20261211-ads-v1" defer></script>
+    <script src="/gyro/ads.js?v=20261211-ad-slots-v1" defer></script>
 </head>
 <body class="player-page is-booting">
     <div class="startup-skeleton" id="startup-skeleton" role="status" aria-label="Loading Gyro" aria-busy="true">
@@ -121,6 +122,15 @@
                     <div class="home-section-heading"><div><span class="home-eyebrow">PICK YOUR PLAYSTYLE</span><h2 id="home-modes-heading" tabindex="-1">Explore game modes</h2></div></div>
                     <div class="home-mode-cards" id="home-mode-cards" role="group" aria-label="Choose a game mode"></div>
                 </section>
+                <section class="gyro-reward-ad" id="gyro-reward-ad" aria-labelledby="gyro-reward-ad-title" hidden>
+                    <div class="gyro-reward-ad-copy">
+                        <span class="home-eyebrow">OPTIONAL VIDEO REWARD</span>
+                        <h2 id="gyro-reward-ad-title">Watch an ad, unlock a profile frame</h2>
+                        <p id="gyro-reward-ad-status">Watch a short video to unlock a cosmetic profile frame on this device. It has no cash or tournament value.</p>
+                    </div>
+                    <button class="button" id="gyro-watch-ad" type="button" disabled>Loading video…</button>
+                    <button class="button secondary gyro-ad-privacy" id="gyro-ad-privacy" type="button" hidden>Ad privacy settings</button>
+                </section>
                 <footer class="social-footer home-community-footer" aria-label="Join Gyro communities">
                     <div><span class="home-eyebrow">PLAY TOGETHER</span><h2>Join the Gyro community</h2></div>
                     <nav class="landing-social-links" aria-label="Gyro social links">
@@ -130,6 +140,10 @@
                         <a class="landing-social social-whatsapp" href="https://chat.whatsapp.com/KO6ybZYXSlf6n3BWP0zw5C?s=cl&amp;p=a&amp;iam=2" target="_blank" rel="noopener noreferrer" aria-label="Join the Gyro WhatsApp community"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 3.5A11.8 11.8 0 0 0 1.9 17.7L.3 23.5l6-1.6a11.8 11.8 0 0 0 14.2-18.4ZM12 21a9.7 9.7 0 0 1-5-1.4l-.4-.2-3.5.9.9-3.4-.2-.4A9.7 9.7 0 1 1 12 21Zm5.3-7.3c-.3-.1-1.6-.8-1.9-.9-.3-.1-.5-.1-.7.2l-.9 1.1c-.2.2-.4.2-.7.1a8 8 0 0 1-2.4-1.5 9 9 0 0 1-1.7-2.1c-.2-.3 0-.5.1-.6l.5-.6.3-.5c.1-.2 0-.4 0-.6l-.9-2.1c-.2-.5-.5-.4-.7-.4h-.6c-.2 0-.6.1-.9.4-.3.3-1.2 1.2-1.2 2.8s1.2 3.2 1.4 3.4c.2.2 2.4 3.6 5.8 5 .8.3 1.4.5 1.9.6.8.2 1.5.2 2 .1.6-.1 1.6-.7 1.8-1.3.2-.6.2-1.1.2-1.3-.1-.1-.3-.2-.6-.3Z"/></svg><span>WhatsApp</span><span class="social-action">Join community <span aria-hidden="true">↗</span></span></a>
                     </nav>
                 </footer>
+                <section class="gyro-banner-ad" id="gyro-banner-ad" aria-label="Advertisement" hidden>
+                    <span class="gyro-ad-label">ADVERTISEMENT</span>
+                    <div class="gyro-banner-slot" id="gyro-banner-slot"></div>
+                </section>
                 </div>
                 <section class="home-mode-view" id="home-mode-view" aria-labelledby="home-mode-heading" hidden>
                     <a class="button secondary home-mode-back" href="#explore">← All game modes</a>

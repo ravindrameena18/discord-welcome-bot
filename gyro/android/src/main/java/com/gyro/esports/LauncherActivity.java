@@ -16,8 +16,24 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.view.Gravity;
+import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.Toast;
+import com.google.android.gms.ads.AdError;
+import com.google.android.gms.ads.AdListener;
+import com.google.android.gms.ads.AdRequest;
+import com.google.android.gms.ads.AdSize;
+import com.google.android.gms.ads.AdView;
+import com.google.android.gms.ads.FullScreenContentCallback;
+import com.google.android.gms.ads.LoadAdError;
+import com.google.android.gms.ads.MobileAds;
+import com.google.android.gms.ads.rewarded.RewardedAd;
+import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback;
+import com.google.android.ump.ConsentInformation;
+import com.google.android.ump.ConsentInformation.PrivacyOptionsRequirementStatus;
+import com.google.android.ump.ConsentRequestParameters;
+import com.google.android.ump.UserMessagingPlatform;
 import com.google.firebase.messaging.FirebaseMessaging;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -31,6 +47,13 @@ public final class LauncherActivity extends Activity {
     private static final long MAX_RETRY_MS = 15000;
     private static volatile LauncherActivity foreground;
     private WebView web;
+    private LinearLayout adContainer;
+    private AdView bannerAd;
+    private RewardedAd rewardedAd;
+    private ConsentInformation consentInformation;
+    private boolean adsInitialized;
+    private boolean bannerRequested;
+    private boolean bannerLoaded;
     private boolean notificationPermissionPending;
     private String pendingPushRequest;
     private Uri retryPage;
@@ -158,7 +181,15 @@ public final class LauncherActivity extends Activity {
             }
         });
         layout.addView(web, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
+        adContainer = new LinearLayout(this);
+        adContainer.setGravity(Gravity.CENTER);
+        adContainer.setBackgroundColor(GYRO_BACKGROUND);
+        adContainer.setVisibility(View.GONE);
+        layout.addView(adContainer, new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        web.addJavascriptInterface(new GyroAdsBridge(), "GyroAndroidAds");
         setContentView(layout);
+        requestAdsConsent();
         maybeRequestNotificationPermission();
         if (getIntent().hasExtra("pushTarget")) navigateFromNotification(getIntent());
         else if (getIntent().getBooleanExtra("showRooms", false)) loadPlayerPage(app + "#rooms");
@@ -166,6 +197,179 @@ public final class LauncherActivity extends Activity {
     }
 
     private android.webkit.ValueCallback<Uri[]> fileCallback;
+
+    private boolean adsEnabled() {
+        return BuildConfig.GYRO_ANDROID_ADS_ENABLED;
+    }
+
+    private void requestAdsConsent() {
+        if (!adsEnabled()) return;
+        try {
+            consentInformation = UserMessagingPlatform.getConsentInformation(this);
+            ConsentRequestParameters parameters = new ConsentRequestParameters.Builder().build();
+            consentInformation.requestConsentInfoUpdate(this, parameters,
+                () -> UserMessagingPlatform.loadAndShowConsentFormIfRequired(this, error -> onConsentUpdated()),
+                error -> onConsentUpdated());
+            if (consentInformation.canRequestAds()) initializeAds();
+        } catch (RuntimeException error) {
+            android.util.Log.w("GyroAds", "Could not collect ad consent", error);
+        }
+    }
+
+    private void onConsentUpdated() {
+        dispatchPrivacyOptionsRequired();
+        if (consentInformation != null && consentInformation.canRequestAds()) initializeAds();
+        else dispatchAdsUnavailable();
+    }
+
+    private void initializeAds() {
+        if (adsInitialized || !adsEnabled() || isDestroyed()) return;
+        adsInitialized = true;
+        MobileAds.initialize(this, status -> runOnUiThread(() -> {
+            if (isDestroyed() || web == null) return;
+            loadBannerAd();
+            loadRewardedAd();
+        }));
+    }
+
+    private void loadBannerAd() {
+        if (!adsEnabled() || consentInformation == null || !consentInformation.canRequestAds() ||
+            !bannerRequested || bannerAd != null || adContainer == null) return;
+        bannerAd = new AdView(this);
+        bannerAd.setAdUnitId(BuildConfig.GYRO_ADMOB_BANNER_AD_UNIT_ID);
+        int widthDp = Math.max(1, Math.round(getResources().getDisplayMetrics().widthPixels /
+            getResources().getDisplayMetrics().density));
+        bannerAd.setAdSize(AdSize.getLargeAnchoredAdaptiveBannerAdSize(this, widthDp));
+        bannerAd.setAdListener(new AdListener() {
+            @Override public void onAdLoaded() {
+                bannerLoaded = true;
+                updateBannerVisibility();
+            }
+
+            @Override public void onAdFailedToLoad(LoadAdError error) {
+                bannerLoaded = false;
+                AdView failedBanner = bannerAd;
+                bannerAd = null;
+                if (failedBanner != null) {
+                    adContainer.removeView(failedBanner);
+                    failedBanner.destroy();
+                }
+                updateBannerVisibility();
+                android.util.Log.w("GyroAds", "Banner failed to load: " + error.getCode());
+                roomHandler.postDelayed(() -> {
+                    if (!bannerRequested || isDestroyed()) return;
+                    loadBannerAd();
+                }, 30000);
+            }
+        });
+        adContainer.addView(bannerAd, new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        bannerAd.loadAd(new AdRequest.Builder().build());
+    }
+
+    private void updateBannerVisibility() {
+        if (adContainer == null) return;
+        adContainer.setVisibility(bannerRequested && bannerLoaded ? View.VISIBLE : View.GONE);
+    }
+
+    private void loadRewardedAd() {
+        if (!adsEnabled() || consentInformation == null || !consentInformation.canRequestAds() ||
+            rewardedAd != null || isDestroyed()) return;
+        RewardedAd.load(this, BuildConfig.GYRO_ADMOB_REWARDED_AD_UNIT_ID,
+            new AdRequest.Builder().build(), new RewardedAdLoadCallback() {
+                @Override public void onAdLoaded(RewardedAd ad) {
+                    rewardedAd = ad;
+                    dispatchAdsReady(true);
+                    ad.setFullScreenContentCallback(new FullScreenContentCallback() {
+                        @Override public void onAdDismissedFullScreenContent() {
+                            rewardedAd = null;
+                            if (web != null && isPlayerPage()) {
+                                web.evaluateJavascript("window.GyroAds&&window.GyroAds.nativeAdClosed()", null);
+                            }
+                            loadRewardedAd();
+                        }
+
+                        @Override public void onAdFailedToShowFullScreenContent(AdError error) {
+                            rewardedAd = null;
+                            dispatchAdsReady(false);
+                            loadRewardedAd();
+                        }
+                    });
+                }
+
+                @Override public void onAdFailedToLoad(LoadAdError error) {
+                    rewardedAd = null;
+                    dispatchAdsReady(false);
+                    android.util.Log.w("GyroAds", "Rewarded ad failed to load: " + error.getCode());
+                    roomHandler.postDelayed(LauncherActivity.this::loadRewardedAd, 30000);
+                }
+            });
+    }
+
+    private void dispatchAdsReady(boolean ready) {
+        if (web == null || !isPlayerPage()) return;
+        web.evaluateJavascript("window.GyroAds&&window.GyroAds.nativeReady(" + ready + ")", null);
+    }
+
+    private void dispatchPrivacyOptionsRequired() {
+        if (web == null || !isPlayerPage() || consentInformation == null) return;
+        boolean required = consentInformation.getPrivacyOptionsRequirementStatus() == PrivacyOptionsRequirementStatus.REQUIRED;
+        web.evaluateJavascript("window.GyroAds&&window.GyroAds.nativePrivacyOptionsRequired(" + required + ")", null);
+    }
+
+    private void dispatchAdsUnavailable() {
+        if (web == null || !isPlayerPage()) return;
+        web.evaluateJavascript("window.GyroAds&&window.GyroAds.nativeConsentUnavailable()", null);
+    }
+
+    private void showRewardedAd() {
+        if (!adsEnabled() || !isPlayerPage() || rewardedAd == null || isFinishing() || isDestroyed()) {
+            dispatchAdsReady(false);
+            return;
+        }
+        RewardedAd ad = rewardedAd;
+        rewardedAd = null;
+        ad.show(this, reward -> {
+            if (web != null && isPlayerPage()) {
+                web.evaluateJavascript("window.GyroAds&&window.GyroAds.nativeRewardEarned()", null);
+            }
+        });
+    }
+
+    private final class GyroAdsBridge {
+        @JavascriptInterface public boolean isEnabled() { return adsEnabled(); }
+
+        @JavascriptInterface public boolean canRequestAds() {
+            return adsEnabled() && consentInformation != null && consentInformation.canRequestAds();
+        }
+
+        @JavascriptInterface public boolean privacyOptionsRequired() {
+            return consentInformation != null && consentInformation.getPrivacyOptionsRequirementStatus() ==
+                PrivacyOptionsRequirementStatus.REQUIRED;
+        }
+
+        @JavascriptInterface public void setBannerVisible(boolean visible) {
+            runOnUiThread(() -> {
+                if (!isPlayerPage()) return;
+                bannerRequested = visible;
+                if (visible) loadBannerAd();
+                updateBannerVisibility();
+            });
+        }
+
+        @JavascriptInterface public void showRewarded() {
+            runOnUiThread(LauncherActivity.this::showRewardedAd);
+        }
+
+        @JavascriptInterface public void openPrivacyOptions() {
+            runOnUiThread(() -> {
+                if (!adsEnabled() || !isPlayerPage()) return;
+                UserMessagingPlatform.showPrivacyOptionsForm(LauncherActivity.this, error -> {
+                    onConsentUpdated();
+                });
+            });
+        }
+    }
 
     private void clearPlayerRetry() {
         roomHandler.removeCallbacks(retryPlayerPage);
@@ -219,6 +423,7 @@ public final class LauncherActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         foreground = this;
+        if (bannerAd != null) bannerAd.resume();
         roomHandler.post(roomPoll);
         schedulePlayerRetry();
     }
@@ -226,6 +431,7 @@ public final class LauncherActivity extends Activity {
     @Override protected void onPause() {
         roomHandler.removeCallbacks(roomPoll);
         roomHandler.removeCallbacks(retryPlayerPage);
+        if (bannerAd != null) bannerAd.pause();
         if (foreground == this) foreground = null;
         super.onPause();
     }
@@ -375,8 +581,11 @@ public final class LauncherActivity extends Activity {
 
     @Override
     protected void onDestroy() {
-        roomHandler.removeCallbacks(roomPoll);
-        roomHandler.removeCallbacks(retryPlayerPage);
+        roomHandler.removeCallbacksAndMessages(null);
+        if (bannerAd != null) {
+            bannerAd.destroy();
+            bannerAd = null;
+        }
         super.onDestroy();
     }
 

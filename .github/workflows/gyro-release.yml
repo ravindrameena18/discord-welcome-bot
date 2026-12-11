@@ -62,6 +62,11 @@ jobs:
           GYRO_FIREBASE_APP_ID: ${{ vars.GYRO_FIREBASE_APP_ID }}
           GYRO_FIREBASE_PROJECT_ID: ${{ vars.GYRO_FIREBASE_PROJECT_ID }}
           GYRO_FIREBASE_SENDER_ID: ${{ vars.GYRO_FIREBASE_SENDER_ID }}
+          GYRO_ANDROID_ADS_MODE: ${{ vars.GYRO_ANDROID_ADS_MODE }}
+          GYRO_ADMOB_APP_STORE_READY: ${{ vars.GYRO_ADMOB_APP_STORE_READY }}
+          GYRO_ADMOB_APP_ID: ${{ vars.GYRO_ADMOB_APP_ID }}
+          GYRO_ADMOB_BANNER_AD_UNIT_ID: ${{ vars.GYRO_ADMOB_BANNER_AD_UNIT_ID }}
+          GYRO_ADMOB_REWARDED_AD_UNIT_ID: ${{ vars.GYRO_ADMOB_REWARDED_AD_UNIT_ID }}
         run: |
           set -euo pipefail
           export GYRO_ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/gyro-signing.keystore"

@@ -623,6 +623,17 @@ input::-webkit-inner-spin-button, input::-webkit-outer-spin-button { -webkit-app
 .home-community-footer{margin-top:.4rem;padding:1.2rem 0 .3rem}
 .home-community-footer>div{margin-bottom:.75rem}
 .home-community-footer .landing-social-links{grid-template-columns:repeat(4,minmax(0,1fr))}
+.gyro-reward-ad{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:.85rem;padding:1rem 1.1rem;border:1px solid #75623c;border-radius:1rem;background:radial-gradient(120% 180% at 0 0,#48371980,transparent 70%),linear-gradient(145deg,#211f1b,#171a24 78%)}
+.gyro-reward-ad[hidden],.gyro-banner-ad[hidden]{display:none}
+.gyro-reward-ad h2{margin:0 0 .3rem;font-size:clamp(1.05rem,2.5vw,1.35rem)}
+.gyro-reward-ad p{margin:0;color:var(--muted);font-size:.82rem;line-height:1.45}
+.gyro-reward-ad .button{min-width:10rem}
+.gyro-ad-privacy{grid-column:2;min-height:2.25rem;padding:.4rem .6rem;font-size:.72rem}
+.gyro-ad-label{display:block;margin-bottom:.35rem;color:var(--muted);font-size:.62rem;font-weight:850;letter-spacing:.12em;text-align:center}
+.gyro-banner-slot{display:flex;justify-content:center;align-items:center;min-height:0;overflow:hidden}
+.gyro-banner-slot iframe{max-width:100%}
+.gyro-banner-ad{padding:.35rem 0 .1rem}
+.gyro-profile-frame-earned{border-color:#ffca65!important;box-shadow:0 0 0 2px #ffca654d,0 0 1.2rem #ffca6538}
 .match-card-compact{gap:.72rem;padding:1rem;border-color:#42475a;background:linear-gradient(145deg,#1d202b,#161821 76%);box-shadow:inset 0 1px #ffffff0a,0 .4rem 1rem #0002}
 .match-title-block{display:grid;gap:.2rem;min-width:0}
 .match-title-block h3{font-size:1.15rem;line-height:1.2}
@@ -692,6 +703,10 @@ input::-webkit-inner-spin-button, input::-webkit-outer-spin-button { -webkit-app
     .home-mode-name{font-size:1.2rem}
     .home-mode-count{font-size:.7rem}
     .home-community-footer .landing-social-links{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .gyro-reward-ad{grid-template-columns:minmax(0,1fr);padding:.9rem}
+    .gyro-reward-ad .button{width:100%}
+    .gyro-ad-privacy{grid-column:auto}
+    .gyro-banner-ad{margin:0 -.35rem}
     .match-card-compact{padding:.85rem}
     .home-tournament-list{grid-template-columns:minmax(0,1fr)}
     .startup-shell{padding-bottom:calc(7.2rem + env(safe-area-inset-bottom,0px))}
