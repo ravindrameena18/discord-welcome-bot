@@ -1367,9 +1367,11 @@ function renderDashboard(next) {
         }
     }
     const profile = next.profile || {};
+    const profileDisplayName = String(profile.displayName || profile.username || next.username || "").trim();
     select("profile-trigger-name").textContent = profile.displayName || profile.username || next.username || "GYRO";
     select("profile-trigger-name").hidden = !next.username;
-    select("profile-view-name").textContent = profile.displayName || profile.username || next.username || "Your Gyro profile";
+    select("profile-view-name").textContent = profileDisplayName || "Your Gyro profile";
+    select("profile-view-avatar").textContent = Array.from(profileDisplayName)[0]?.toLocaleUpperCase() || "G";
     select("profile-view-handle").textContent = next.username
         ? (profile.username ? "@" + profile.username + " · " : "") + (profile.provider === "discord" ? "Discord account" : "Gyro account")
         : "Sign in to manage your account.";
