@@ -11,8 +11,8 @@
     <link rel="preload" as="image" href="/gyro/images/gyro-mode-duo.jpg?v=20261211-room-info-header-v1" fetchpriority="low">
     <link rel="preload" as="image" href="/gyro/images/gyro-mode-squad.jpg?v=20261211-room-info-header-v1" fetchpriority="low">
     <link rel="preload" as="image" href="/gyro/images/gyro-mode-custom.jpg?v=20261211-room-info-header-v1" fetchpriority="low">
-    <link rel="stylesheet" href="/gyro/gyro.css?v=20261211-static-status-cards-v1">
-    <script src="/gyro/app.js?v=20261211-static-status-cards-v1" defer></script>
+    <link rel="stylesheet" href="/gyro/gyro.css?v=20261211-explore-modes-v1">
+    <script src="/gyro/app.js?v=20261211-explore-modes-v1" defer></script>
 </head>
 <body class="player-page is-booting">
     <div class="startup-skeleton" id="startup-skeleton" role="status" aria-label="Loading Gyro" aria-busy="true">
@@ -98,7 +98,7 @@
         <aside class="gyro-push-toast" id="gyro-push-toast" role="status" aria-live="polite" aria-atomic="true" hidden>
             <span class="gyro-push-toast-mark" aria-hidden="true">GR</span>
             <span class="gyro-push-toast-copy"><strong id="gyro-push-title"></strong><span id="gyro-push-body"></span></span>
-            <a class="button secondary" id="gyro-push-open" href="#tournaments">Open</a>
+            <a class="button secondary" id="gyro-push-open" href="#explore">Open</a>
             <button class="button secondary gyro-push-dismiss" id="gyro-push-dismiss" type="button" aria-label="Dismiss notification">×</button>
         </aside>
         <div class="dashboard-views">
@@ -111,7 +111,7 @@
                         <h2 id="home-hero-title">PLAY · COMPETE · WIN</h2>
                         <p>Find your next match and join the arena.</p>
                         <div class="home-hero-actions">
-                            <a class="button home-primary-action" href="#tournaments" id="home-explore-matches">Explore matches</a>
+                            <a class="button home-primary-action" href="#explore" id="home-explore-matches">Explore game modes</a>
                             <button class="button secondary home-guide-action" id="how-to-join" type="button">How to join</button>
                         </div>
                     </div>
@@ -121,8 +121,8 @@
                     <h2 id="home-status-heading" class="sr-only">Tournament status</h2>
                     <div class="home-status-cards" id="home-status-cards"></div>
                 </section>
-                <section class="home-modes-section" aria-labelledby="home-modes-heading">
-                    <div class="home-section-heading"><div><span class="home-eyebrow">PICK YOUR PLAYSTYLE</span><h2 id="home-modes-heading">Explore game modes</h2></div></div>
+                <section class="home-modes-section" id="home-modes-section" aria-labelledby="home-modes-heading">
+                    <div class="home-section-heading"><div><span class="home-eyebrow">PICK YOUR PLAYSTYLE</span><h2 id="home-modes-heading" tabindex="-1">Explore game modes</h2></div></div>
                     <div class="home-mode-cards" id="home-mode-cards" role="group" aria-label="Choose a game mode"></div>
                 </section>
                 <footer class="social-footer home-community-footer" aria-label="Join Gyro communities">
@@ -136,7 +136,7 @@
                 </footer>
                 </div>
                 <section class="home-mode-view" id="home-mode-view" aria-labelledby="home-mode-heading" hidden>
-                    <a class="button secondary home-mode-back" href="#home">← All game modes</a>
+                    <a class="button secondary home-mode-back" href="#explore">← All game modes</a>
                     <header class="home-mode-intro">
                         <span class="home-eyebrow">FIND YOUR NEXT MATCH</span>
                         <h2 id="home-mode-heading" tabindex="-1">Upcoming tournaments</h2>
@@ -144,46 +144,6 @@
                     </header>
                     <div id="home-mode-tournament-list" class="home-tournament-list"></div>
                 </section>
-            </section>
-            <section id="tournaments">
-                <nav class="matches-subnav" aria-label="Match views">
-                    <a href="#tournaments" aria-current="page">Tournaments</a>
-                    <a href="#rooms">Room information</a>
-                </nav>
-                <div class="section-toolbar">
-                    <div><h2>Tournaments</h2><p>Choose a match that fits your mode and entry.</p></div>
-                    <button class="button secondary refresh-button" type="button" id="refresh" aria-label="Refresh matches" title="Refresh matches"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5m10-3a7 7 0 0 0-12-2L4 9m0 6a7 7 0 0 0 12 2l3-3"/></svg><span>Refresh</span></button>
-                </div>
-                <div class="match-status-tabs" id="match-status-tabs" role="tablist" aria-label="Tournament status">
-                    <button type="button" role="tab" id="match-status-upcoming" aria-controls="tournament-list" aria-selected="true" data-match-status="upcoming">Upcoming <span>0</span></button>
-                    <button type="button" role="tab" id="match-status-ongoing" aria-controls="tournament-list" aria-selected="false" data-match-status="ongoing" tabindex="-1">Ongoing <span>0</span></button>
-                    <button type="button" role="tab" id="match-status-closed" aria-controls="tournament-list" aria-selected="false" data-match-status="closed" tabindex="-1">Closed <span>0</span></button>
-                </div>
-                <div class="lobby-intro">
-                    <div><span class="home-eyebrow">MATCH LOBBY</span><h2>Pick your mode</h2></div>
-                    <div class="mode-picker" id="mode-picker" role="group" aria-label="Match mode"></div>
-                </div>
-                <div class="section-toolbar match-filter-toolbar">
-                    <h2 class="sr-only">Filter tournaments</h2>
-                    <div class="tournament-filter">
-                        <span class="tournament-filter-label" id="tournament-filter-label">Show matches</span>
-                        <div class="filter-picker" id="tournament-filter">
-                            <button class="filter-trigger" id="tournament-filter-trigger" type="button"
-                                aria-labelledby="tournament-filter-label tournament-filter-value"
-                                aria-haspopup="listbox" aria-expanded="false" aria-controls="tournament-filter-menu">
-                                <span id="tournament-filter-value">All open matches</span>
-                                <svg aria-hidden="true" viewBox="0 0 16 16"><path d="m3 6 5 5 5-5" /></svg>
-                            </button>
-                            <div class="filter-menu" id="tournament-filter-menu" role="listbox"
-                                aria-labelledby="tournament-filter-label" hidden>
-                                <div class="filter-option" role="option" tabindex="-1" data-value="all" aria-selected="true">All open matches</div>
-                                <div class="filter-option" role="option" tabindex="-1" data-value="free" aria-selected="false">Free entry</div>
-                                <div class="filter-option" role="option" tabindex="-1" data-value="joined" aria-selected="false">My entries</div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                <div id="tournament-list" role="tabpanel" aria-labelledby="match-status-upcoming"><p role="status">Loading tournaments…</p></div>
             </section>
             <section class="panel player-profile-view" id="profile-view" hidden>
                 <header class="player-profile-heading">

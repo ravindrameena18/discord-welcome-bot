@@ -59,9 +59,6 @@ let lastLeaderboardRefreshAt = 0;
 let leaderboardRequestVersion = 0;
 let referralPromptHandled = false;
 let referralPromptContinuation = null;
-let selectedMode = "";
-let tournamentFilter = "all";
-let tournamentStatusFilter = "upcoming";
 let communityView = "leaderboard";
 let leaderboardPeriod = "daily";
 const homeModeOptions = [["Solo", "solo", "1 player"], ["Duo", "duo", "2 players"], ["Squad", "squad", "4 players"], ["Custom", "custom", "Other modes"]];
@@ -149,26 +146,28 @@ function inspectDashboardSounds(next) {
 function showSection() {
     const route = location.hash || "#home";
     const modeRoute = homeModeRoutes.has(route);
-    const requestedRoute = modeRoute ? "#home" : route;
-    const supportedRoute = requestedRoute === "#tournaments" || sectionLinks.some(link => link.hash === requestedRoute);
+    const exploreRoute = route === "#explore" || route === "#tournaments";
+    const requestedRoute = modeRoute || exploreRoute ? "#home" : route;
+    const supportedRoute = sectionLinks.some(link => link.hash === requestedRoute);
     const viewRoute = supportedRoute ? requestedRoute : "#home";
-    const primaryRoute = viewRoute === "#tournaments" ? "#home" : viewRoute;
-    const active = sectionLinks.find(link => link.hash === primaryRoute)
+    const active = sectionLinks.find(link => link.hash === viewRoute)
         || sectionLinks.find(link => link.hash === "#home") || sectionLinks[0];
     for (const link of sectionLinks) {
         select(link.hash.slice(1)).hidden = link.hash !== viewRoute;
         if (link === active) link.setAttribute("aria-current", "page");
         else link.removeAttribute("aria-current");
     }
-    select("tournaments").hidden = viewRoute !== "#tournaments";
-    for (const link of document.querySelectorAll(".matches-subnav a")) {
-        if (link.hash === viewRoute) link.setAttribute("aria-current", "page");
-        else link.removeAttribute("aria-current");
-    }
     if (active.hash === "#home" && viewRoute === "#home" && dashboard) renderHome(dashboard.tournaments);
     if (modeRoute) {
         window.scrollTo(0, 0);
         requestAnimationFrame(() => select("home-mode-heading").focus({ preventScroll: true }));
+    }
+    if (exploreRoute) {
+        requestAnimationFrame(() => {
+            const heading = select("home-modes-heading");
+            heading.focus({ preventScroll: true });
+            heading.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+        });
     }
     if (active.hash === "#announcements") {
         showCommunityView(communityView);
@@ -247,7 +246,7 @@ function showGyroPush(notification) {
     const tournament = type === "tournament_created" || type === "campaign_announcement" || entryDecision;
     select("gyro-push-title").textContent = String(notification.title || title).slice(0, 100);
     select("gyro-push-body").textContent = String(notification.body || body).slice(0, 180);
-    select("gyro-push-open").href = type === "room_ready" ? "#rooms" : tournament ? "#tournaments" : "#wallet";
+    select("gyro-push-open").href = type === "room_ready" ? "#rooms" : tournament ? "#explore" : "#wallet";
     const toast = select("gyro-push-toast");
     toast.hidden = false;
     clearTimeout(pushToastTimer);
@@ -287,7 +286,7 @@ function renderPlayerNotifications() {
             const button = element("button", undefined, "notification-item" + (item.isRead ? "" : " is-unread"));
             button.type = "button";
             button.dataset.notificationId = item.id;
-            button.dataset.notificationTarget = ["wallet", "tournaments", "rooms"].includes(item.target) ? item.target : "tournaments";
+            button.dataset.notificationTarget = ["wallet", "rooms"].includes(item.target) ? item.target : "explore";
             button.setAttribute("role", "listitem");
             const icon = item.type.includes("deposit") || item.type.includes("referral_reward") || item.type.includes("campaign_reward") || item.type.includes("tournament_win") ? "₹"
                 : item.type.includes("withdrawal") ? "↗"
@@ -1189,30 +1188,6 @@ function tournamentBucketSignature(tournaments) {
     return tournaments.map(match => `${match.id}:${tournamentBucket(match)}`).join("|");
 }
 
-function renderStatusTabs(tournaments) {
-    const counts = tournamentCounts(tournaments);
-    select("tournament-list").setAttribute("aria-labelledby", "match-status-" + tournamentStatusFilter);
-    for (const tab of select("match-status-tabs").querySelectorAll("[data-match-status]")) {
-        const status = tab.dataset.matchStatus;
-        tab.querySelector("span").textContent = String(counts[status] || 0);
-        const selected = status === tournamentStatusFilter;
-        tab.setAttribute("aria-selected", String(selected));
-        tab.tabIndex = selected ? 0 : -1;
-    }
-}
-
-function goToMatches(status = "upcoming", mode = "") {
-    tournamentStatusFilter = status;
-    selectedMode = mode;
-    if (location.hash !== "#tournaments") location.hash = "#tournaments";
-    showSection();
-    if (dashboard) {
-        renderStatusTabs(dashboard.tournaments);
-        renderModes(dashboard.tournaments);
-        renderTournaments(dashboard.tournaments);
-    }
-}
-
 function renderHomeStatusCards(tournaments) {
     const counts = tournamentCounts(tournaments);
     const statusInfo = [
@@ -1348,9 +1323,6 @@ function renderDashboard(next) {
     select("wallet-shortcut").hidden = !next.username;
     select("wallet-shortcut-value").textContent = money.format(next.totalBalance ?? next.balance);
     renderHome(next.tournaments);
-    renderStatusTabs(next.tournaments);
-    renderModes(next.tournaments);
-    renderTournaments(next.tournaments);
     lastTournamentBucketSignature = tournamentBucketSignature(next.tournaments);
     const activity = next.activity.map(item => {
         const kind = { deposit: "Deposit", tournament_entry: "Entry fee", tournament_win: "Prize", withdrawal: "Withdrawal", referral_reward: "Locked referral bonus", campaign_reward: "Campaign code bonus" }[item.kind];
@@ -1367,57 +1339,6 @@ function renderDashboard(next) {
     }
 }
 
-function renderModes(tournaments) {
-    const counts = new Map([["Solo", 0], ["Duo", 0], ["Squad", 0], ["Custom", 0]]);
-    let statusCount = 0;
-    for (const match of tournaments) {
-        if (tournamentBucket(match) !== tournamentStatusFilter) continue;
-        statusCount++;
-        const mode = tournamentModeCategory(match);
-        counts.set(mode, (counts.get(mode) || 0) + 1);
-    }
-    if (!counts.has(selectedMode)) selectedMode = "";
-    const picker = select("mode-picker");
-    const modes = [["", statusCount], ...counts];
-    picker.replaceChildren(...modes.map(([mode, count]) => {
-        const choice = button(mode || "All modes", () => {
-            selectedMode = mode;
-            for (const control of picker.children) {
-                control.setAttribute("aria-pressed", String(control === choice));
-            }
-            renderTournaments(tournaments);
-        }, "secondary mode-choice");
-        choice.setAttribute("aria-pressed", String(mode === selectedMode));
-        choice.append(element("span", String(count), "mode-count"));
-        return choice;
-    }));
-}
-
-function renderTournaments(tournaments) {
-    const filter = tournamentFilter;
-    const visible = tournaments.filter(match => {
-        if (tournamentBucket(match) !== tournamentStatusFilter) return false;
-        if (!matchesMode(match, selectedMode)) return false;
-        if (filter === "free") return match.entryType !== "paid";
-        if (filter === "joined") return Boolean(match.entry);
-        return true;
-    });
-    const now = Date.now();
-    const sorted = visible.sort((left, right) => {
-        const difference = new Date(left.startsAt) - new Date(right.startsAt);
-        if (tournamentStatusFilter === "closed") return -difference;
-        const priority = Number(joinable(right)) - Number(joinable(left));
-        if (priority) return priority;
-        const leftStarted = new Date(left.startsAt).getTime() <= now;
-        const rightStarted = new Date(right.startsAt).getTime() <= now;
-        return Number(leftStarted) - Number(rightStarted) || (leftStarted ? -difference : difference);
-    });
-    const empty = filter === "joined" && !dashboard?.username
-        ? "Sign in to see your entries."
-        : `No ${tournamentStatusFilter} matches for this selection.`;
-    select("tournament-list").replaceChildren(...(sorted.length ? sorted.map(matchCard) : [element("p", empty)]));
-}
-
 function refreshDashboard({ reuse = false } = {}) {
     if (reuse && dashboardRequest) return dashboardRequest;
     const sequence = ++refreshSequence;
@@ -1429,7 +1350,7 @@ function refreshDashboard({ reuse = false } = {}) {
     }).catch(error => {
         if (sequence !== refreshSequence) return;
         if (!dashboard) {
-            select("tournament-list").replaceChildren(element("p", error.message));
+            message("feedback", error.message);
             clearTimeout(startupRetryTimer);
             startupRetryTimer = setTimeout(() => {
                 startupRetryTimer = null;
@@ -1460,17 +1381,8 @@ dialog.addEventListener("cancel", event => {
 select("add-funds").addEventListener("click", depositDialog);
 select("referral").addEventListener("click", referralDialog);
 select("withdraw").addEventListener("click", withdrawalDialog);
-select("refresh").addEventListener("click", () => {
-    message("feedback", "");
-    refreshDashboard();
-    if (location.hash === "#announcements") {
-        if (communityView === "leaderboard") loadLeaderboard(leaderboardPeriod);
-        else refreshPayouts();
-    }
-});
 select("account").addEventListener("click", () => authDialog());
 select("profile-view-sign-in").addEventListener("click", () => authDialog());
-select("home-explore-matches").addEventListener("click", () => goToMatches());
 select("how-to-join").addEventListener("click", () => {
     const content = element("div", undefined, "stack how-to-join-content");
     const steps = element("ol");
@@ -1483,92 +1395,8 @@ select("how-to-join").addEventListener("click", () => {
     content.append(steps, element("p", "A rejected paid entry returns its entry fee to your wallet."));
     showDialog("How to join a tournament", content);
 });
-const matchStatusTabs = select("match-status-tabs");
-matchStatusTabs.addEventListener("click", event => {
-    const tab = event.target.closest("[data-match-status]");
-    if (!tab) return;
-    tournamentStatusFilter = tab.dataset.matchStatus;
-    renderStatusTabs(dashboard?.tournaments || []);
-    if (dashboard) {
-        renderModes(dashboard.tournaments);
-        renderTournaments(dashboard.tournaments);
-    }
-});
-matchStatusTabs.addEventListener("keydown", event => {
-    const tabs = [...matchStatusTabs.querySelectorAll("[data-match-status]")];
-    const current = tabs.indexOf(document.activeElement);
-    if (current < 0) return;
-    let next = current;
-    if (event.key === "ArrowRight") next = (current + 1) % tabs.length;
-    else if (event.key === "ArrowLeft") next = (current - 1 + tabs.length) % tabs.length;
-    else if (event.key === "Home") next = 0;
-    else if (event.key === "End") next = tabs.length - 1;
-    else return;
-    event.preventDefault();
-    tabs[next].focus();
-    tabs[next].click();
-});
 select("enter-referral-code").addEventListener("click", () => signupReferralDialog());
 select("redeem-campaign-code").addEventListener("click", campaignCodeDialog);
-const tournamentFilterPicker = select("tournament-filter");
-const tournamentFilterTrigger = select("tournament-filter-trigger");
-const tournamentFilterMenu = select("tournament-filter-menu");
-const tournamentFilterOptions = [...tournamentFilterMenu.querySelectorAll('[role="option"]')];
-
-function closeTournamentFilter({ restoreFocus = false } = {}) {
-    tournamentFilterMenu.hidden = true;
-    tournamentFilterTrigger.setAttribute("aria-expanded", "false");
-    if (restoreFocus) tournamentFilterTrigger.focus();
-}
-
-function openTournamentFilter() {
-    tournamentFilterMenu.hidden = false;
-    tournamentFilterTrigger.setAttribute("aria-expanded", "true");
-    tournamentFilterOptions.find(option => option.dataset.value === tournamentFilter)?.focus();
-}
-
-function chooseTournamentFilter(option) {
-    tournamentFilter = option.dataset.value;
-    select("tournament-filter-value").textContent = option.textContent;
-    for (const item of tournamentFilterOptions) item.setAttribute("aria-selected", String(item === option));
-    closeTournamentFilter({ restoreFocus: true });
-    if (dashboard) renderTournaments(dashboard.tournaments);
-}
-
-tournamentFilterTrigger.addEventListener("click", () => {
-    if (tournamentFilterMenu.hidden) openTournamentFilter();
-    else closeTournamentFilter();
-});
-tournamentFilterTrigger.addEventListener("keydown", event => {
-    if (!["ArrowDown", "ArrowUp", "Enter", " "].includes(event.key)) return;
-    event.preventDefault();
-    openTournamentFilter();
-});
-tournamentFilterMenu.addEventListener("click", event => {
-    const option = event.target.closest('[role="option"]');
-    if (option) chooseTournamentFilter(option);
-});
-tournamentFilterMenu.addEventListener("keydown", event => {
-    const current = tournamentFilterOptions.indexOf(document.activeElement);
-    let next = current;
-    if (event.key === "Escape") {
-        event.preventDefault();
-        closeTournamentFilter({ restoreFocus: true });
-    } else if (event.key === "ArrowDown") next = (current + 1) % tournamentFilterOptions.length;
-    else if (event.key === "ArrowUp") next = (current - 1 + tournamentFilterOptions.length) % tournamentFilterOptions.length;
-    else if (event.key === "Home") next = 0;
-    else if (event.key === "End") next = tournamentFilterOptions.length - 1;
-    else if (event.key === "Enter" || event.key === " ") {
-        event.preventDefault();
-        if (current >= 0) chooseTournamentFilter(tournamentFilterOptions[current]);
-        return;
-    } else return;
-    event.preventDefault();
-    tournamentFilterOptions[next]?.focus();
-});
-document.addEventListener("click", event => {
-    if (!tournamentFilterMenu.hidden && !tournamentFilterPicker.contains(event.target)) closeTournamentFilter();
-});
 select("sign-out").addEventListener("click", async () => {
     select("sign-out").disabled = true;
     try {
@@ -1767,9 +1595,6 @@ setInterval(() => {
     const now = Date.now();
     if (dashboard && tournamentBucketSignature(dashboard.tournaments) !== lastTournamentBucketSignature) {
         renderHome(dashboard.tournaments);
-        renderStatusTabs(dashboard.tournaments);
-        renderModes(dashboard.tournaments);
-        renderTournaments(dashboard.tournaments);
         lastTournamentBucketSignature = tournamentBucketSignature(dashboard.tournaments);
     }
     if (location.hash === "#rooms" || now - lastDashboardRefreshAt >= 30000) {
