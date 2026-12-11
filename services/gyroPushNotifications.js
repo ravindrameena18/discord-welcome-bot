@@ -310,15 +310,20 @@ async function dispatch(subscriptions, event) {
 async function notifyUser(userId, type, details) {
     const event = notificationEvent(type, details);
     if (!userId || !event) return { stored: false, eligible: 0, delivered: 0 };
+    let stored = false;
     try {
-        const stored = await persistNotification({ guildId: details?.guildId, audience: "player", recipientId: userId, event });
+        stored = await persistNotification({ guildId: details?.guildId, audience: "player", recipientId: userId, event });
+    } catch (error) {
+        console.warn("Gyro player notification could not be stored.", safeCode(error));
+    }
+    try {
         const subscriptions = await GyroPushSubscription.find({ userId, expiresAt: { $gt: new Date() } })
             .select("+token +endpoint +p256dh +auth").lean();
         const delivery = await dispatch(subscriptions, event);
         return { stored, ...delivery };
     } catch (error) {
         console.warn("Gyro player notification could not be sent.", safeCode(error));
-        return { stored: false, eligible: 0, delivered: 0 };
+        return { stored, eligible: 0, delivered: 0 };
     }
 }
 

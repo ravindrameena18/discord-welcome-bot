@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const $ = selector => document.querySelector(selector);
-  const state = { view: "overview", period: "today", kind: "all", paymentPeriod: "last90", paymentPage: 1, playersPage: 1, query: "", action: null, adminRole: null, campaignTab: "notify" };
+  const state = { view: "overview", period: "today", kind: "all", paymentPeriod: "last90", paymentPage: 1, playersPage: 1, query: "", action: null, adminRole: null, campaignTab: "notify", campaignAudience: "all", campaignRecipients: new Map(), campaignSearchResults: [], campaignSearchQuery: "", campaignSearchTimer: null, campaignSearchSequence: 0, campaignSearchLoading: false };
   const notificationInbox = { items: [], unreadCount: 0, filter: "all", page: 1, hasMore: false, open: false, loading: false, pendingRefresh: null };
   let lastNotificationRefreshAt = 0;
   const viewTitles = { overview: "Overview", players: "Players", roster: "Tournament Roster", payments: "Payments", security: "Security & blocks", audit: "Audit log", campaigns: "Campaigns" };
@@ -227,6 +227,99 @@
       </section>`;
   }
 
+  function renderCampaignPlayerResults() {
+    const root = $("#campaign-player-results");
+    if (!root) return;
+    if (!state.campaignSearchQuery) {
+      root.innerHTML = `<div class="campaign-picker-empty">Type a player name, username, or handle to search.</div>`;
+      return;
+    }
+    if (state.campaignSearchLoading) {
+      root.innerHTML = `<div class="campaign-picker-empty">Searching players…</div>`;
+      return;
+    }
+    const matches = state.campaignSearchResults;
+    const available = matches.filter(player => !state.campaignRecipients.has(String(player.id)));
+    if (!matches.length) {
+      root.innerHTML = `<div class="campaign-picker-empty">No matching Gyro accounts.</div>`;
+      return;
+    }
+    if (!available.length) {
+      root.innerHTML = `<div class="campaign-picker-empty">These players are already selected.</div>`;
+      return;
+    }
+    root.innerHTML = available.map(player => {
+      const name = player.name || player.username || "Gyro player";
+      const handle = player.handle || player.username || "";
+      const username = player.username && player.username !== handle ? player.username : "";
+      const detail = [handle ? "@" + handle : "", username ? "username: " + username : ""].filter(Boolean).join(" · ");
+      return `<button class="campaign-player-option" type="button" role="option" aria-selected="false" data-campaign-player-add="${escapeHtml(player.id)}" ${state.campaignRecipients.size >= 100 ? "disabled" : ""}><span><strong>${escapeHtml(name)}</strong><small>${escapeHtml(detail)}</small></span><span class="campaign-player-add-label">Add</span></button>`;
+    }).join("");
+  }
+
+  function renderCampaignRecipientPicker() {
+    const picker = $("#campaign-recipient-picker");
+    if (!picker) return;
+    picker.hidden = state.campaignAudience !== "selected";
+    const recipients = [...state.campaignRecipients.values()];
+    const chips = $("#campaign-recipient-chips");
+    if (chips) chips.innerHTML = recipients.map(player => {
+      const name = player.name || player.username || "Gyro player";
+      const handle = player.handle || player.username || "";
+      return `<span class="campaign-recipient-chip"><span>${escapeHtml(name)}${handle ? ` · @${escapeHtml(handle)}` : ""}</span><button type="button" data-campaign-recipient-remove="${escapeHtml(player.id)}" aria-label="Remove ${escapeHtml(name)}">×</button></span>`;
+    }).join("");
+    const count = $("#campaign-recipient-count");
+    if (count) count.textContent = recipients.length + " / 100 selected";
+    const submit = $("#campaign-notify-submit");
+    if (submit) {
+      submit.textContent = state.campaignAudience === "all"
+        ? "Send to all players"
+        : "Send to " + recipients.length + " selected player" + (recipients.length === 1 ? "" : "s");
+      submit.disabled = state.campaignAudience === "selected" && recipients.length === 0;
+    }
+    renderCampaignPlayerResults();
+  }
+
+  function scheduleCampaignPlayerSearch(value, delay = 250) {
+    if (state.campaignSearchTimer) window.clearTimeout(state.campaignSearchTimer);
+    state.campaignSearchSequence += 1;
+    const sequence = state.campaignSearchSequence;
+    const query = String(value || "").trim().slice(0, 80);
+    state.campaignSearchQuery = query;
+    state.campaignSearchResults = [];
+    state.campaignSearchLoading = Boolean(query);
+    renderCampaignPlayerResults();
+    if (!query) return;
+    state.campaignSearchTimer = window.setTimeout(async () => {
+      try {
+        const result = await api("/campaigns/players?q=" + encodeURIComponent(query));
+        if (sequence !== state.campaignSearchSequence) return;
+        state.campaignSearchResults = result.players || [];
+      } catch (error) {
+        if (sequence === state.campaignSearchSequence && $("#login-panel").hidden) {
+          showMessage(error.message || "Players could not be searched.");
+        }
+      } finally {
+        if (sequence === state.campaignSearchSequence) {
+          state.campaignSearchLoading = false;
+          state.campaignSearchTimer = null;
+          renderCampaignPlayerResults();
+        }
+      }
+    }, delay);
+  }
+
+  function addCampaignRecipient(id) {
+    const player = state.campaignSearchResults.find(item => String(item.id) === String(id));
+    if (!player || state.campaignRecipients.has(String(player.id))) return;
+    if (state.campaignRecipients.size >= 100) {
+      showMessage("Select up to 100 players per notification.");
+      return;
+    }
+    state.campaignRecipients.set(String(player.id), player);
+    renderCampaignRecipientPicker();
+  }
+
   async function renderCampaigns() {
     const root = $("#view-root");
     const notifyActive = state.campaignTab === "notify";
@@ -240,7 +333,18 @@
         <form id="campaign-notify-form" class="campaign-form">
           <label class="field">Notification title<input name="title" maxlength="100" required placeholder="Example: Weekend tournament is live"></label>
           <label class="field">Message<textarea name="body" rows="4" maxlength="240" required placeholder="Write the update. Emojis are supported."></textarea><span class="field-hint">Up to 240 characters. Shown in the app inbox and push alert.</span></label>
-          <button class="button primary" type="submit">Send to all players</button>
+          <fieldset class="campaign-audience"><legend>Send to</legend>
+            <label class="campaign-audience-choice"><input type="radio" name="audience" value="all" checked><span>All players</span></label>
+            <label class="campaign-audience-choice"><input type="radio" name="audience" value="selected"><span>Selected players</span></label>
+          </fieldset>
+          <div class="campaign-recipient-picker" id="campaign-recipient-picker" ${state.campaignAudience === "selected" ? "" : "hidden"}>
+            <label class="field" for="campaign-player-search">Find players<input id="campaign-player-search" type="search" maxlength="80" autocomplete="off" aria-controls="campaign-player-results" aria-autocomplete="list" placeholder="Search by name, username, or handle"></label>
+            <div class="campaign-picker-note">Select up to 100 Gyro accounts. Device pop-ups depend on each player’s notification settings.</div>
+            <div class="campaign-player-results" id="campaign-player-results" role="listbox" aria-label="Matching Gyro players"><div class="campaign-picker-empty">Type a player name, username, or handle to search.</div></div>
+            <div class="campaign-recipient-chips" id="campaign-recipient-chips" role="list" aria-label="Selected players"></div>
+            <div class="campaign-recipient-count" id="campaign-recipient-count">0 / 100 selected</div>
+          </div>
+          <button class="button primary" id="campaign-notify-submit" type="submit">Send to all players</button>
         </form>
         <section class="panel campaign-history-panel">
           <div class="panel-head"><div><div class="panel-title">Sent notification history</div><div class="panel-sub">Remove a campaign message from player inboxes. Device notifications already delivered cannot be recalled.</div></div><button class="button small" type="button" id="campaign-notifications-refresh">Refresh</button></div>
@@ -263,6 +367,9 @@
           <div id="campaign-codes-table" class="table-scroll"><div class="empty">Loading codes…</div></div>
         </section>
       </section>`;
+    const audienceFields = $("#campaign-notify-form")?.elements?.audience;
+    if (audienceFields) audienceFields.value = state.campaignAudience;
+    renderCampaignRecipientPicker();
     if (!notifyActive) await loadCampaignCodes();
     else await loadCampaignNotifications();
   }
@@ -274,7 +381,7 @@
     const data = await api("/campaigns/notifications");
     const notifications = data.notifications || [];
     if (!notifications.length) { root.innerHTML = `<div class="empty">No campaign notifications sent yet.</div>`; return; }
-    root.innerHTML = `<table><thead><tr><th>Sent</th><th>Title and message</th><th>Action</th></tr></thead><tbody>${notifications.map(item => `<tr><td>${escapeHtml(date(item.createdAt))}</td><td><strong>${escapeHtml(item.title)}</strong><div class="campaign-history-body">${escapeHtml(item.body)}</div></td><td><button class="button small danger" type="button" data-campaign-notification-delete="${escapeHtml(item.id)}">Delete</button></td></tr>`).join("")}</tbody></table>`;
+    root.innerHTML = `<table><thead><tr><th>Sent</th><th>Title and message</th><th>Action</th></tr></thead><tbody>${notifications.map(item => `<tr><td>${escapeHtml(date(item.createdAt))}</td><td><span class="campaign-history-audience">${item.audience === "selected" ? "Selected · " + escapeHtml(item.recipientCount) + " players" : "All players"}</span><strong>${escapeHtml(item.title)}</strong><div class="campaign-history-body">${escapeHtml(item.body)}</div></td><td><button class="button small danger" type="button" data-campaign-notification-delete="${escapeHtml(item.id)}">Delete</button></td></tr>`).join("")}</tbody></table>`;
   }
 
   async function loadCampaignCodes() {
@@ -317,12 +424,43 @@
     const submit = form.querySelector('[type="submit"]');
     submit.disabled = true;
     try {
-      const payload = Object.fromEntries(new FormData(form));
+      const fields = new FormData(form);
+      const payload = {
+        title: fields.get("title"),
+        body: fields.get("body"),
+        audience: state.campaignAudience
+      };
+      if (state.campaignAudience === "selected") {
+        payload.recipientIds = [...state.campaignRecipients.keys()];
+        if (!payload.recipientIds.length) {
+          showMessage("Select at least one player to send this notification.");
+          return;
+        }
+      }
       const result = await api("/campaigns/notify", { method: "POST", body: payload });
-      form.reset();
-      showMessage(result.message, "success");
+      if (result.partial) {
+        const retryIds = new Set(result.retryRecipientIds || []);
+        state.campaignRecipients = new Map([...state.campaignRecipients].filter(([id]) => retryIds.has(id)));
+      }
+      if (!result.partial || !state.campaignRecipients.size) {
+        form.reset();
+        state.campaignAudience = "all";
+        state.campaignRecipients.clear();
+      }
+      state.campaignSearchSequence += 1;
+      if (state.campaignSearchTimer) window.clearTimeout(state.campaignSearchTimer);
+      state.campaignSearchTimer = null;
+      state.campaignSearchResults = [];
+      state.campaignSearchQuery = "";
+      state.campaignSearchLoading = false;
+      const searchInput = $("#campaign-player-search");
+      if (searchInput) searchInput.value = "";
+      showMessage(result.message, result.partial ? "error" : "success");
       await loadCampaignNotifications();
-    } finally { submit.disabled = false; }
+    } finally {
+      if (submit.isConnected) renderCampaignRecipientPicker();
+      else submit.disabled = false;
+    }
   }
 
   async function submitCampaignCode(form) {
@@ -620,6 +758,13 @@
       state.playersPage = 1;
       return safeLoad(() => loadPlayers(1));
     }
+    const addCampaignPlayer = event.target.closest("[data-campaign-player-add]");
+    if (addCampaignPlayer) return addCampaignRecipient(addCampaignPlayer.dataset.campaignPlayerAdd);
+    const removeCampaignPlayer = event.target.closest("[data-campaign-recipient-remove]");
+    if (removeCampaignPlayer) {
+      state.campaignRecipients.delete(removeCampaignPlayer.dataset.campaignRecipientRemove);
+      return renderCampaignRecipientPicker();
+    }
     const nav = event.target.closest("[data-view]");
     if (nav) return setView(nav.dataset.view);
     const campaignTab = event.target.closest("[data-campaign-tab]");
@@ -664,10 +809,17 @@
     if (event.target.closest("[data-close-dialog]")) $("#action-dialog").close();
     if (event.target.closest("[data-close-player]")) $("#player-dialog").close();
   });
+  document.addEventListener("input", event => {
+    if (event.target.id === "campaign-player-search") scheduleCampaignPlayerSearch(event.target.value);
+  });
   document.addEventListener("change", event => {
     if (event.target.id === "overview-period") { state.period = event.target.value; safeLoad(renderOverview); }
     if (event.target.id === "payment-kind") { state.kind = event.target.value; state.paymentPage = 1; safeLoad(renderPayments); }
     if (event.target.id === "payment-period") { state.paymentPeriod = event.target.value; state.paymentPage = 1; safeLoad(renderPayments); }
+    if (event.target.name === "audience" && event.target.closest("#campaign-notify-form")) {
+      state.campaignAudience = event.target.value;
+      renderCampaignRecipientPicker();
+    }
   });
   document.addEventListener("submit", event => {
     if (event.target.id === "action-form") {
@@ -684,6 +836,10 @@
     }
   });
   document.addEventListener("keydown", event => {
+    if (event.key === "Enter" && event.target.id === "campaign-player-search") {
+      event.preventDefault();
+      scheduleCampaignPlayerSearch(event.target.value, 0);
+    }
     if (event.key === "Enter" && event.target.id === "player-search") {
       event.preventDefault();
       $("#player-search-button").click();

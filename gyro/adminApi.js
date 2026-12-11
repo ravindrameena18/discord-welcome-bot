@@ -128,6 +128,21 @@ function mountAdminApi(api, guildId, client) {
         res.sendStatus(204);
     });
 
+    router.get("/campaigns/players", ownerOnly, readLimit, async (req, res) => {
+        const query = typeof req.query.q === "string" ? req.query.q.trim().slice(0, 80) : "";
+        if (!query) return res.json({ players: [] });
+        const regex = new RegExp(escapeRegex(query), "i");
+        const accounts = await Account.find({ $or: [
+            { displayName: regex }, { username: regex }, { handle: regex }
+        ] }).select("_id displayName username handle").sort({ displayName: 1, username: 1 }).limit(20).lean();
+        res.json({ players: accounts.map(account => ({
+            id: String(account._id),
+            name: account.displayName || account.username || "Gyro player",
+            username: account.username,
+            handle: account.handle || account.username || null
+        })) });
+    });
+
     router.post("/campaigns/notify", ownerOnly, writeLimit, async (req, res) => {
         const clean = value => typeof value === "string"
             ? value.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, " ").replace(/[ \t]+/g, " ").trim()
@@ -136,31 +151,122 @@ function mountAdminApi(api, guildId, client) {
         const body = clean(req.body?.body);
         if (!title || title.length > 100) return res.status(400).json({ error: "Enter a notification title between 1 and 100 characters." });
         if (!body || body.length > 240) return res.status(400).json({ error: "Enter a message between 1 and 240 characters." });
+        const audience = req.body?.audience ?? "all";
+        if (!["all", "selected"].includes(audience)) {
+            return res.status(400).json({ error: "Choose all players or selected players." });
+        }
+
         const id = randomBytes(16).toString("hex");
-        await notifyAllPlayers("campaign_announcement", { id, guildId, title, body });
-        await writeAdminAudit(req.gyroAdmin, "campaign.notification.send", id, null, { title, length: body.length });
-        res.status(201).json({ message: "Notification sent to Gyro players.", id });
+        if (audience === "all") {
+            await notifyAllPlayers("campaign_announcement", { id, guildId, title, body });
+            await writeAdminAudit(req.gyroAdmin, "campaign.notification.send", id, null, {
+                title, length: body.length, audience
+            });
+            return res.status(201).json({ message: "Notification sent to Gyro players.", id, audience });
+        }
+
+        const recipientIds = req.body?.recipientIds;
+        if (!Array.isArray(recipientIds) || recipientIds.length < 1 || recipientIds.length > 100 ||
+            !recipientIds.every(userId => typeof userId === "string" && /^[a-zA-Z0-9_-]{1,80}$/.test(userId)) ||
+            new Set(recipientIds).size !== recipientIds.length) {
+            return res.status(400).json({ error: "Select 1–100 different Gyro players." });
+        }
+        const accounts = await Account.find({ _id: { $in: recipientIds } }).select("_id").lean();
+        if (accounts.length !== recipientIds.length) {
+            return res.status(400).json({ error: "One or more selected players could not be found. Search and select them again." });
+        }
+
+        const deliveries = [];
+        for (let offset = 0; offset < recipientIds.length; offset += 10) {
+            const batch = recipientIds.slice(offset, offset + 10);
+            deliveries.push(...await Promise.all(batch.map(async userId => ({
+                userId,
+                ...await notifyUser(userId, "campaign_announcement", {
+                    id: "admin-campaign:" + id, guildId, title, body
+                })
+            }))));
+        }
+        const savedCount = deliveries.filter(delivery => delivery.stored).length;
+        const pushOnlyCount = deliveries.filter(delivery => !delivery.stored && delivery.delivered > 0).length;
+        const retryRecipientIds = deliveries
+            .filter(delivery => !delivery.stored && delivery.delivered < 1)
+            .map(delivery => delivery.userId);
+        const partial = savedCount !== recipientIds.length;
+        const message = partial
+            ? "Saved in " + savedCount + " of " + recipientIds.length + " player inboxes. " +
+                (pushOnlyCount ? "A device pop-up was delivered to " + pushOnlyCount + " additional player" + (pushOnlyCount === 1 ? ". " : "s. ") : "") +
+                (retryRecipientIds.length ? "Only players with neither an inbox copy nor a delivered pop-up remain selected for retry." : "No recipients remain selected for retry.")
+            : "Notification saved for " + savedCount + " selected players. Device pop-ups depend on each player's notification settings.";
+        await writeAdminAudit(req.gyroAdmin, "campaign.notification.send", id, null, {
+            title, length: body.length, audience, recipientCount: recipientIds.length, savedCount,
+            pushOnlyCount, retryCount: retryRecipientIds.length
+        });
+        return res.status(partial ? 207 : 201).json({
+            message, id, audience, recipientCount: recipientIds.length, savedCount, partial, retryRecipientIds
+        });
     });
 
     router.get("/campaigns/notifications", ownerOnly, readLimit, async (req, res) => {
-        const notifications = await GyroNotification.find({
-            guildId, audience: "player", recipientId: "*", type: "campaign_announcement"
-        }).select("title body createdAt").sort({ createdAt: -1, _id: -1 }).limit(50).lean();
-        res.json({ notifications: notifications.map(item => ({
-            id: String(item._id), title: item.title, body: item.body, createdAt: item.createdAt
-        })) });
+        const selectedEventPattern = "^campaign_announcement:admin-campaign:[a-f0-9]{32}$";
+        const [broadcasts, selected] = await Promise.all([
+            GyroNotification.find({
+                guildId, audience: "player", recipientId: "*", type: "campaign_announcement"
+            }).select("title body createdAt").sort({ createdAt: -1, _id: -1 }).limit(50).lean(),
+            GyroNotification.aggregate([
+                { $match: {
+                    guildId, audience: "player", type: "campaign_announcement",
+                    eventKey: { $regex: selectedEventPattern }
+                } },
+                { $group: {
+                    _id: "$eventKey",
+                    title: { $first: "$title" },
+                    body: { $first: "$body" },
+                    createdAt: { $max: "$createdAt" },
+                    recipientIds: { $addToSet: "$recipientId" }
+                } },
+                { $sort: { createdAt: -1 } },
+                { $limit: 50 }
+            ])
+        ]);
+        const selectedEventPrefix = "campaign_announcement:admin-campaign:";
+        const notifications = broadcasts.map(item => ({
+            id: String(item._id), title: item.title, body: item.body, createdAt: item.createdAt,
+            audience: "all", recipientCount: null
+        })).concat(selected.map(item => ({
+            id: item._id.slice(selectedEventPrefix.length),
+            title: item.title, body: item.body, createdAt: item.createdAt,
+            audience: "selected", recipientCount: item.recipientIds.length
+        }))).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).slice(0, 50);
+        res.json({ notifications });
     });
 
     router.delete("/campaigns/notifications/:id", ownerOnly, writeLimit, async (req, res) => {
-        if (!/^[a-f0-9]{24}$/i.test(req.params.id)) return res.sendStatus(404);
-        const deleted = await GyroNotification.findOneAndDelete({
-            _id: req.params.id, guildId, audience: "player", recipientId: "*", type: "campaign_announcement"
-        }).select("title").lean();
-        if (!deleted) return res.status(404).json({ error: "This campaign notification was not found." });
-        await writeAdminAudit(req.gyroAdmin, "campaign.notification.delete", req.params.id, null, { title: deleted.title });
+        const id = req.params.id;
+        if (/^[a-f0-9]{24}$/i.test(id)) {
+            const deleted = await GyroNotification.findOneAndDelete({
+                _id: id, guildId, audience: "player", recipientId: "*", type: "campaign_announcement"
+            }).select("title").lean();
+            if (!deleted) return res.status(404).json({ error: "This campaign notification was not found." });
+            await writeAdminAudit(req.gyroAdmin, "campaign.notification.delete", id, null, {
+                title: deleted.title, audience: "all"
+            });
+        } else if (/^[a-f0-9]{32}$/i.test(id)) {
+            const eventKey = "campaign_announcement:admin-campaign:" + id.toLowerCase();
+            const existing = await GyroNotification.findOne({
+                guildId, audience: "player", type: "campaign_announcement", eventKey
+            }).select("title").lean();
+            if (!existing) return res.status(404).json({ error: "This campaign notification was not found." });
+            const deleted = await GyroNotification.deleteMany({
+                guildId, audience: "player", type: "campaign_announcement", eventKey
+            });
+            await writeAdminAudit(req.gyroAdmin, "campaign.notification.delete", id, null, {
+                title: existing.title, audience: "selected", recipientCount: deleted.deletedCount
+            });
+        } else {
+            return res.sendStatus(404);
+        }
         res.json({ message: "Notification removed from player inboxes. Device pop-ups already delivered cannot be recalled." });
     });
-
     router.get("/campaigns/codes", ownerOnly, readLimit, async (req, res) => {
         const codes = await GyroCampaignCode.find({ guildId }).sort({ createdAt: -1 }).limit(100).lean();
         res.json({ codes: codes.map(code => ({
