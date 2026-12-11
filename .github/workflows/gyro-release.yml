@@ -62,7 +62,7 @@ jobs:
           GYRO_FIREBASE_APP_ID: ${{ vars.GYRO_FIREBASE_APP_ID }}
           GYRO_FIREBASE_PROJECT_ID: ${{ vars.GYRO_FIREBASE_PROJECT_ID }}
           GYRO_FIREBASE_SENDER_ID: ${{ vars.GYRO_FIREBASE_SENDER_ID }}
-          GYRO_ANDROID_ADS_MODE: ${{ vars.GYRO_ANDROID_ADS_MODE }}
+          GYRO_ANDROID_ADS_MODE: ${{ vars.GYRO_ANDROID_ADS_MODE || 'test' }}
           GYRO_ADMOB_APP_STORE_READY: ${{ vars.GYRO_ADMOB_APP_STORE_READY }}
           GYRO_ADMOB_APP_ID: ${{ vars.GYRO_ADMOB_APP_ID }}
           GYRO_ADMOB_BANNER_AD_UNIT_ID: ${{ vars.GYRO_ADMOB_BANNER_AD_UNIT_ID }}
@@ -88,10 +88,11 @@ jobs:
           disable-animations: true
           script: bash gyro/android/smoke-test.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always() && !cancelled()
         with:
           name: gyro-android
           path: Gyro-Android.apk
-          if-no-files-found: error
+          if-no-files-found: warn
   windows:
     if: github.ref_type == 'tag' && github.event_name == 'push'
     runs-on: windows-latest

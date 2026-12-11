@@ -1,6 +1,5 @@
 (() => {
     const androidAds = window.GyroAndroidAds;
-    const isGyroWindows = navigator.userAgent.includes("GyroWindows");
     const card = document.getElementById("gyro-reward-ad");
     const watchButton = document.getElementById("gyro-watch-ad");
     const status = document.getElementById("gyro-reward-ad-status");
@@ -210,7 +209,7 @@
             if (status) status.textContent = "Ad consent is being checked. Gyro remains fully usable while ads are unavailable.";
         }
         androidAds.setBannerVisible(false);
-    } else if (isGyroWindows) {
+    } else if (!androidAds) {
         void setupDesktopAds();
     }
 

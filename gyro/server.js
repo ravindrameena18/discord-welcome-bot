@@ -158,7 +158,6 @@ function mountGyro(app, client) {
         next();
     });
     api.get("/ad-config", (req, res) => {
-        if (!(req.get("user-agent") || "").includes("GyroWindows")) return res.status(404).end();
         res.json(desktopAdConfig());
     });
     api.use((req, res, next) => {

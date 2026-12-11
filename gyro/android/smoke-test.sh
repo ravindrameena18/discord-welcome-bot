@@ -24,15 +24,16 @@ for attempt in {1..25}; do
             # The permission dialog is owned by Android's permission controller.
             # UIAutomator bounds are logical coordinates and tapping them directly
             # is unreliable across emulator densities. Verify the prompt appeared,
-            # then grant it through the emulator shell and dismiss the dialog.
+            # then grant it through the emulator shell and restart the player cleanly.
             adb shell pm grant "$package" android.permission.POST_NOTIFICATIONS
-            adb shell input keyevent KEYCODE_BACK
-            adb shell am start -W -n "$package/.LauncherActivity"
+            adb shell input keyevent KEYCODE_HOME
+            adb shell am force-stop "$package"
+            adb shell am start -S -W -n "$package/.LauncherActivity"
             permission_prompt_seen=true
-            echo "Gyro requested notification permission on first open; granted in emulator and returned to the player page."
+            echo "Gyro requested notification permission on first open; granted in emulator and relaunched the player page."
         fi
         if [[ "$permission_prompt_seen" == true ]] &&
-            grep -q 'Player app' gyro-window.xml && grep -q 'Room information' gyro-window.xml; then
+            grep -q 'Explore game modes' gyro-window.xml && grep -q 'Room info' gyro-window.xml; then
             permissions="$(adb shell dumpsys package "$package")"
             if [[ "$permissions" != *"android.permission.POST_NOTIFICATIONS: granted=true"* ]]; then
                 echo "Android did not grant the requested notification permission."
