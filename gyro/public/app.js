@@ -32,7 +32,7 @@ const money = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR
 const date = new Intl.DateTimeFormat("en-IN", {
     dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata"
 });
-const prizeLabels = { perKill: "Per kill", first: "1st", second: "2nd", third: "3rd" };
+const prizeLabels = { perKill: "Per kill", pool: "Prize pool" };
 let dashboard;
 const dashboardSounds = {
     notification: new Audio("/gyro/audio/notification.mp3"),
@@ -66,13 +66,13 @@ let leaderboardPeriod = "daily";
 const homeModeOptions = [
     ["Full Map", "full-map", "Battle royale", "squad"],
     ["Lone Wolf", "lone-wolf", "1 vs 1", "solo"],
-    ["Clash Squad", "clash-squad", "Round-based", "custom"],
     ["2 vs 2", "2-vs-2", "2 players", "duo"],
-    ["4 vs 4", "4-vs-4", "4 players", "squad"],
     ["Custom", "custom", "Other modes", "custom"]
 ];
 const homeModeRoutes = new Map(homeModeOptions.map(([name, slug]) => ["#mode-" + slug, name]));
 const homeModeNames = new Map(homeModeOptions.map(([name]) => [name.toLowerCase(), name]));
+homeModeNames.set("clash squad", "Clash Squad");
+homeModeNames.set("4 vs 4", "4 vs 4");
 const fullMapFormats = ["Solo", "Duo", "Squad"];
 const sectionLinks = [...document.querySelectorAll(".app-nav a")];
 
@@ -1138,7 +1138,11 @@ function matchCard(match) {
     progress.append(progressValue);
     seatSummary.append(seatLabel, progress);
     article.append(seatSummary);
-    const prizes = Object.entries(prizeLabels).filter(([key]) => match.prizes?.[key] != null);
+    const legacyPrizeLabels = { first: "1st", second: "2nd", third: "3rd" };
+    const displayedPrizeLabels = match.prizes?.pool != null
+        ? Object.entries(prizeLabels)
+        : [...Object.entries(prizeLabels), ...Object.entries(legacyPrizeLabels)];
+    const prizes = displayedPrizeLabels.filter(([key]) => match.prizes?.[key] != null);
     if (prizes.length) {
         const prizeList = element("div", undefined, "match-prizes");
         prizeList.append(element("strong", "Prizes"));

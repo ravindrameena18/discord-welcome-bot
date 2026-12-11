@@ -25,7 +25,7 @@ const {
     playerDetailsFields
 } = require("../services/tournamentPlayerDetails");
 
-const { prizeField, labels } = require("../services/tournamentPrizes");
+const { prizeField, labels, optionNames } = require("../services/tournamentPrizes");
 const { FULL_MAP_FORMATS, GAME_TYPES, resolveTournamentGameModes } = require("../services/tournamentGameModes");
 
 function amountText(amount) {
@@ -265,7 +265,11 @@ async function handleTournamentCreate(interaction) {
     }
     const prizes = {};
     for (const key of Object.keys(labels)) {
-        prizes[key] = options.getInteger(key === "perKill" ? "per-kill" : key, true);
+        const amount = options.getInteger(optionNames[key]);
+        if (amount == null) {
+            return interaction.reply({ content: "Reopen /tournament-create to load the Prize pool field.", flags: MessageFlags.Ephemeral });
+        }
+        prizes[key] = amount;
     }
     const fee = options.getInteger("entry-fee", true);
     const selectedGameType = options.getString("game-type");

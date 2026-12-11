@@ -280,6 +280,7 @@ h1 { font-size: clamp(2.7rem, 7vw, 6.2rem); line-height: .99; letter-spacing: -.
 .match-prizes strong { margin-right: .1rem; font-size: .78rem; letter-spacing: .04em; text-transform: uppercase; }
 .match-prizes .prize-chip { display: inline-flex; align-items: center; min-height: 1.5rem; padding: 0; border: 0; border-radius: 0; background: transparent; color: #e9e4f6; font-size: .83rem; font-weight: 800; font-variant-numeric: tabular-nums; box-shadow: none; }
 .match-prizes .prize-perKill { color: #8fd7ec; }
+.match-prizes .prize-pool { color: #ffda85; }
 .match-prizes .prize-first { color: #ffda85; }
 .match-prizes .prize-second { color: #d4dce9; }
 .match-prizes .prize-third { color: #e9aa83; }

@@ -1,5 +1,5 @@
 const { PermissionsBitField, SlashCommandBuilder } = require("discord.js");
-const { labels } = require("../services/tournamentPrizes");
+const { labels, optionNames } = require("../services/tournamentPrizes");
 const { GAME_TYPES, PLAYER_FORMATS } = require("../services/tournamentGameModes");
 const { handleTournamentCreate } = require("../events/tournamentInteractions");
 
@@ -19,8 +19,10 @@ const data = new SlashCommandBuilder()
     .addIntegerOption(o => o.setName("entry-fee").setDescription("Entry in rupees (0 for free)").setMinValue(0).setMaxValue(100000).setRequired(true));
 
 for (const [key, label] of Object.entries(labels)) {
-    data.addIntegerOption(o => o.setName(key === "perKill" ? "per-kill" : key)
-        .setDescription(label + " prize in rupees (0 for no prize)").setRequired(true)
+    data.addIntegerOption(o => o.setName(optionNames[key])
+        .setDescription(key === "pool"
+            ? "Total prize pool in rupees (0 if there is no prize pool)"
+            : label + " prize in rupees (0 for no prize)").setRequired(true)
         .setMinValue(0).setMaxValue(999999999));
 }
 
