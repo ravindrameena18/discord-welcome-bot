@@ -95,6 +95,10 @@
             if (desktopConfig.privacyOptionsAvailable) privacyButton.hidden = false;
             await loadGpt();
             window.googletag.cmd.push(() => {
+                // GPT creatives must render in a cross-domain SafeFrame when
+                // the page uses a strict CSP, otherwise creative scripts can
+                // inherit the app's policy and leave a blank ad slot.
+                window.googletag.setConfig({ safeFrame: { forceSafeFrame: true } });
                 const mapping = window.googletag.sizeMapping()
                     .addSize([900, 0], [[728, 90], [468, 60], [300, 250]])
                     .addSize([0, 0], [[320, 50], [300, 50]])
