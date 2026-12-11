@@ -62,9 +62,10 @@ let referralPromptContinuation = null;
 let selectedMode = "";
 let tournamentFilter = "all";
 let tournamentStatusFilter = "upcoming";
-let homeModeFilter = "";
 let communityView = "leaderboard";
 let leaderboardPeriod = "daily";
+const homeModeOptions = [["Solo", "solo", "1 player"], ["Duo", "duo", "2 players"], ["Squad", "squad", "4 players"], ["Custom", "custom", "Other modes"]];
+const homeModeRoutes = new Map(homeModeOptions.map(([name, slug]) => ["#mode-" + slug, name]));
 const sectionLinks = [...document.querySelectorAll(".app-nav a")];
 
 function unlockDashboardSounds() {
@@ -147,7 +148,9 @@ function inspectDashboardSounds(next) {
 
 function showSection() {
     const route = location.hash || "#home";
-    const active = sectionLinks.find(link => link.hash === route)
+    const modeRoute = homeModeRoutes.has(route);
+    const sectionRoute = modeRoute ? "#home" : route;
+    const active = sectionLinks.find(link => link.hash === sectionRoute)
         || (route === "#rooms" ? sectionLinks.find(link => link.hash === "#tournaments") : null)
         || sectionLinks.find(link => link.hash === "#home") || sectionLinks[0];
     for (const link of sectionLinks) {
@@ -160,6 +163,11 @@ function showSection() {
     for (const link of document.querySelectorAll(".matches-subnav a")) {
         if (link.hash === route) link.setAttribute("aria-current", "page");
         else link.removeAttribute("aria-current");
+    }
+    if (active.hash === "#home" && dashboard) renderHome(dashboard.tournaments);
+    if (modeRoute) {
+        window.scrollTo(0, 0);
+        requestAnimationFrame(() => select("home-mode-heading").focus({ preventScroll: true }));
     }
     if (active.hash === "#announcements") {
         showCommunityView(communityView);
@@ -1220,20 +1228,36 @@ function renderHomeStatusCards(tournaments) {
 }
 
 function renderHomeModes(tournaments) {
-    const modeInfo = [["Solo", "solo", "1 player"], ["Duo", "duo", "2 players"], ["Squad", "squad", "4 players"], ["Custom", "custom", "Other modes"]];
-    select("home-mode-cards").replaceChildren(...modeInfo.map(([name, slug, detail]) => {
+    select("home-mode-cards").replaceChildren(...homeModeOptions.map(([name, slug, detail]) => {
         const count = tournaments.filter(match => tournamentBucket(match) === "upcoming" && matchesMode(match, name)).length;
-        const card = button("", () => {
-            homeModeFilter = homeModeFilter === name ? "" : name;
-            renderHome(tournaments);
-            select("home-mode-" + slug).focus();
-        }, "home-mode-card home-mode-" + slug);
+        const card = element("a", undefined, "home-mode-card home-mode-" + slug);
+        card.href = "#mode-" + slug;
         card.id = "home-mode-" + slug;
-        card.setAttribute("aria-pressed", String(homeModeFilter === name));
         card.setAttribute("aria-label", `${name}, ${count} upcoming ${count === 1 ? "match" : "matches"}`);
-        card.append(element("span", detail, "home-mode-detail"), element("strong", name, "home-mode-name"), element("span", count + (count === 1 ? " match" : " matches"), "home-mode-count"));
+        const image = element("img");
+        image.src = "/gyro/images/gyro-mode-" + slug + ".jpg";
+        image.alt = "";
+        image.loading = "eager";
+        image.decoding = "async";
+        image.className = "home-mode-card-image";
+        const copy = element("span", undefined, "home-mode-card-copy");
+        copy.append(element("span", detail, "home-mode-detail"), element("strong", name, "home-mode-name"), element("span", count + (count === 1 ? " match" : " matches"), "home-mode-count"));
+        card.append(image, copy);
         return card;
     }));
+}
+
+function renderHomeModeMatches(tournaments, mode) {
+    const matches = tournaments
+        .filter(match => tournamentBucket(match) === "upcoming")
+        .filter(match => matchesMode(match, mode))
+        .sort((a, b) => new Date(a.startsAt) - new Date(b.startsAt));
+    select("home-mode-heading").textContent = "Upcoming " + mode + " tournaments";
+    select("home-mode-summary").textContent = matches.length + " upcoming " + mode + (matches.length === 1 ? " match" : " matches") + " open for entry.";
+    select("home-mode-tournament-list").replaceChildren(...(matches.length
+        ? matches.map(matchCard)
+        : [element("p", "No upcoming " + mode + " tournaments right now. Check another mode or come back soon.", "home-empty-state")]));
+    select("home-mode-view-all").setAttribute("aria-label", "View all " + mode + " matches");
 }
 
 function renderHome(tournaments) {
@@ -1241,18 +1265,10 @@ function renderHome(tournaments) {
     select("home-welcome").textContent = welcome ? "Welcome back, " + welcome : "Welcome to GYRO ESPORTS";
     renderHomeStatusCards(tournaments);
     renderHomeModes(tournaments);
-    const homeUpcomingHeading = select("home-upcoming-heading");
-    homeUpcomingHeading.textContent = homeModeFilter ? "Upcoming " + homeModeFilter + " tournaments" : "Upcoming tournaments";
-    const upcoming = tournaments
-        .filter(match => tournamentBucket(match) === "upcoming")
-        .filter(match => matchesMode(match, homeModeFilter))
-        .sort((a, b) => new Date(a.startsAt) - new Date(b.startsAt))
-        .slice(0, 2);
-    select("home-tournament-list").replaceChildren(...(upcoming.length
-        ? upcoming.map(matchCard)
-        : [element("p", homeModeFilter
-            ? "No upcoming " + homeModeFilter + " tournaments right now. Check another mode or view all matches."
-            : "No upcoming tournaments right now. Check back soon or browse other matches.", "home-empty-state")]));
+    const mode = homeModeRoutes.get(location.hash || "");
+    select("home-overview").hidden = Boolean(mode);
+    select("home-mode-view").hidden = !mode;
+    if (mode) renderHomeModeMatches(tournaments, mode);
 }
 
 function renderDashboard(next) {
@@ -1458,9 +1474,9 @@ select("account").addEventListener("click", () => authDialog());
 select("profile-view-sign-in").addEventListener("click", () => authDialog());
 select("profile-view-history").addEventListener("click", () => select("room-history").click());
 select("home-explore-matches").addEventListener("click", () => goToMatches());
-select("home-view-all").addEventListener("click", event => {
+select("home-mode-view-all").addEventListener("click", event => {
     event.preventDefault();
-    goToMatches("upcoming", homeModeFilter);
+    goToMatches("upcoming", homeModeRoutes.get(location.hash || "") || "");
 });
 select("how-to-join").addEventListener("click", () => {
     const content = element("div", undefined, "stack how-to-join-content");

@@ -7,8 +7,8 @@
     <title>Gyro | Player app</title>
     <link rel="icon" href="/gyro/icon-192.png?v=silver-gr-clear">
     <link rel="apple-touch-icon" href="/gyro/icon-192.png?v=silver-gr-clear">
-    <link rel="stylesheet" href="/gyro/gyro.css?v=20261211-home-mode-filter-v1">
-    <script src="/gyro/app.js?v=20261211-home-mode-filter-v1" defer></script>
+    <link rel="stylesheet" href="/gyro/gyro.css?v=20261211-home-mode-drill-in-v1">
+    <script src="/gyro/app.js?v=20261211-home-mode-drill-in-v1" defer></script>
 </head>
 <body class="player-page is-booting">
     <div class="startup-skeleton" id="startup-skeleton" role="status" aria-label="Loading Gyro" aria-busy="true">
@@ -24,7 +24,6 @@
                     <i class="skeleton-block startup-home-banner"></i>
                     <div class="startup-status-cards"><i class="skeleton-block"></i><i class="skeleton-block"></i><i class="skeleton-block"></i></div>
                     <div class="startup-mode-cards"><i class="skeleton-block"></i><i class="skeleton-block"></i><i class="skeleton-block"></i><i class="skeleton-block"></i></div>
-                    <article class="startup-match"><div class="startup-match-head"><i class="skeleton-block startup-line"></i><i class="skeleton-block startup-price"></i></div><div class="startup-details"><i class="skeleton-block"></i><i class="skeleton-block"></i></div><i class="skeleton-block startup-join"></i></article>
                 </section>
             </main>
         </div>
@@ -131,6 +130,7 @@
         </aside>
         <div class="dashboard-views">
             <section class="home-view" id="home">
+                <div class="home-overview" id="home-overview">
                 <section class="home-hero" aria-labelledby="home-hero-title">
                     <div class="home-hero-copy">
                         <span class="home-eyebrow">GYRO ESPORTS</span>
@@ -150,11 +150,7 @@
                 </section>
                 <section class="home-modes-section" aria-labelledby="home-modes-heading">
                     <div class="home-section-heading"><div><span class="home-eyebrow">PICK YOUR PLAYSTYLE</span><h2 id="home-modes-heading">Explore game modes</h2></div></div>
-                    <div class="home-mode-cards" id="home-mode-cards" role="group" aria-label="Filter upcoming matches by game mode"></div>
-                </section>
-                <section class="home-upcoming-section" aria-labelledby="home-upcoming-heading">
-                    <div class="home-section-heading"><div><span class="home-eyebrow">FIND YOUR NEXT MATCH</span><h2 id="home-upcoming-heading">Upcoming tournaments</h2></div><a href="#tournaments" id="home-view-all">View all <span aria-hidden="true">↗</span></a></div>
-                    <div id="home-tournament-list" class="home-tournament-list"><p role="status">Loading tournaments…</p></div>
+                    <div class="home-mode-cards" id="home-mode-cards" role="group" aria-label="Choose a game mode"></div>
                 </section>
                 <footer class="social-footer home-community-footer" aria-label="Join Gyro communities">
                     <div><span class="home-eyebrow">PLAY TOGETHER</span><h2>Join the Gyro community</h2></div>
@@ -165,6 +161,17 @@
                         <a class="landing-social social-whatsapp" href="https://chat.whatsapp.com/KO6ybZYXSlf6n3BWP0zw5C?s=cl&amp;p=a&amp;iam=2" target="_blank" rel="noopener noreferrer" aria-label="Join the Gyro WhatsApp community"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 3.5A11.8 11.8 0 0 0 1.9 17.7L.3 23.5l6-1.6a11.8 11.8 0 0 0 14.2-18.4ZM12 21a9.7 9.7 0 0 1-5-1.4l-.4-.2-3.5.9.9-3.4-.2-.4A9.7 9.7 0 1 1 12 21Zm5.3-7.3c-.3-.1-1.6-.8-1.9-.9-.3-.1-.5-.1-.7.2l-.9 1.1c-.2.2-.4.2-.7.1a8 8 0 0 1-2.4-1.5 9 9 0 0 1-1.7-2.1c-.2-.3 0-.5.1-.6l.5-.6.3-.5c.1-.2 0-.4 0-.6l-.9-2.1c-.2-.5-.5-.4-.7-.4h-.6c-.2 0-.6.1-.9.4-.3.3-1.2 1.2-1.2 2.8s1.2 3.2 1.4 3.4c.2.2 2.4 3.6 5.8 5 .8.3 1.4.5 1.9.6.8.2 1.5.2 2 .1.6-.1 1.6-.7 1.8-1.3.2-.6.2-1.1.2-1.3-.1-.1-.3-.2-.6-.3Z"/></svg><span>WhatsApp</span><span class="social-action">Join community <span aria-hidden="true">↗</span></span></a>
                     </nav>
                 </footer>
+                </div>
+                <section class="home-mode-view" id="home-mode-view" aria-labelledby="home-mode-heading" hidden>
+                    <a class="button secondary home-mode-back" href="#home">← All game modes</a>
+                    <header class="home-mode-intro">
+                        <span class="home-eyebrow">FIND YOUR NEXT MATCH</span>
+                        <h2 id="home-mode-heading" tabindex="-1">Upcoming tournaments</h2>
+                        <p id="home-mode-summary"></p>
+                    </header>
+                    <div id="home-mode-tournament-list" class="home-tournament-list"></div>
+                    <a class="button secondary home-mode-view-all" href="#tournaments" id="home-mode-view-all">See all matches</a>
+                </section>
             </section>
             <section id="tournaments">
                 <nav class="matches-subnav" aria-label="Match views">

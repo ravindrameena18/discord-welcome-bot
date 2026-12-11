@@ -11,7 +11,7 @@
 - Modify `gyro/public/app.js` for route switching, Home rendering, mode/status navigation, compact cards, and the join guide.
 - Modify `gyro/public/gyro.css` for the banner, image cards, match cards, and responsive navigation.
 - Modify the asset cache versions in `gyro/public/app.html`.
-- Add `gyro/public/images/gyro-home-banner.png` and `gyro/public/images/gyro-mode-cards.png`.
+- Add `gyro/public/images/gyro-home-banner.png` and compressed per-mode images for Solo, Duo, Squad, and Custom.
 
 ### Task 1: Add the Home and Matches structure
 

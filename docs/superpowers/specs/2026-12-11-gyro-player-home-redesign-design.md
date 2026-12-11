@@ -15,8 +15,8 @@ Make the Gyro player app feel like a mobile esports platform while preserving th
 
 - Home opens by default and shows an original Black & Gold hero image with a short welcome message and actions to browse matches or read a compact “How to join” guide.
 - Show Upcoming, Ongoing, and Closed counts as direct links into the corresponding Matches filter.
-- Show image cards for Solo, Duo, Squad, and Custom. Selecting a card highlights it and filters the upcoming tournament preview in place; “View all” carries the selected filter to Matches. Custom groups all non-standard mode labels. The generated artwork is original and contains no brand or game logos.
-- Keep one “View all” action with the upcoming preview; remove the duplicate link beside the mode heading. Show the next two matching open tournaments as compact previews on Home, followed by existing community links.
+- Show image cards for Solo, Duo, Squad, and Custom. Selecting a card opens a separate mode view with every upcoming tournament for that mode and a clear link back to all game modes. “See all matches” carries the selected filter into Matches. Custom groups all non-standard mode labels. The generated artwork is original and contains no brand or game logos.
+- Keep the Home overview focused on the hero, match-status counts, game modes, and community links. Use separate compressed image files for each mode card so the images load quickly.
 - Matches keeps the existing mode/free-entry/my-entry filters and adds visible status tabs. Tournament cards prioritize map, mode, start time, entry fee, seat availability, prize details, and an obvious join action. Put the long tournament ID inside a collapsed details row with a copy action.
 - Use five accessible bottom-navigation items: Home, Matches, Rankings, Wallet, and Profile. Keep Rooms as a Matches sub-view.
 - Preserve the manual refresh action as a small, labelled control; the dashboard already refreshes automatically every 30 seconds.
@@ -24,7 +24,7 @@ Make the Gyro player app feel like a mobile esports platform while preserving th
 ## Assets
 
 - `gyro/public/images/gyro-home-banner.png`: original arena banner, black/gold, character on the right, empty dark copy space on the left; no text or logos.
-- `gyro/public/images/gyro-mode-cards.png`: original three-panel artwork for Solo, Duo, and Squad; no text or logos.
+- `gyro/public/images/gyro-mode-solo.jpg`, `gyro/public/images/gyro-mode-duo.jpg`, and `gyro/public/images/gyro-mode-squad.jpg`: original per-mode artwork, resized and compressed for mobile; no text or logos.
 - `gyro/public/images/gyro-mode-custom.jpg`: original matching art for the Custom filter, resized and compressed for mobile; no text or logos.
 
 ## Out of Scope
