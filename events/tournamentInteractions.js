@@ -14,6 +14,7 @@ const { randomUUID } = require("node:crypto");
 const config = require("../config/config.json");
 const Tournament = require("../models/Tournament");
 const { notifyAllPlayers, notifyUser, notifyAdmins } = require("../services/gyroPushNotifications");
+const { effectiveTournamentStatus } = require("../services/tournamentLifecycle");
 const Wallet = require("../models/Wallet");
 const WalletTransaction = require("../models/WalletTransaction");
 const { Account } = require("../models/GyroAccount");
@@ -64,23 +65,25 @@ function codeField(value) {
 
 function buildTournamentEmbed(tournament) {
     const timestamp = Math.floor(tournament.startsAt.getTime() / 1000);
-    const startsAtField = tournament.startsAt.getTime() <= Date.now() ? "Started" : "Starts";
     const seats = activeSeatCount(tournament);
-    const status = tournament.status === "closed" ? "RSVP closed" : "RSVP open";
+    const lifecycleStatus = effectiveTournamentStatus(tournament);
+    const status = lifecycleStatus === "ongoing"
+        ? "RSVP closed · Match ongoing"
+        : lifecycleStatus === "closed" ? "Tournament complete" : "RSVP open";
     const entryText = tournament.entryType === "paid" ? "₹" + tournament.entryFee : "Free";
     const description = tournament.entryType === "paid"
         ? "Press **Join Now** to enter your Gaming ID and UID and request a seat. The entry fee is held from your wallet balance and refunded if staff rejects your request. Staff approval is required; RSVPs stay open until staff closes them."
         : "Press **Join Now** to enter your Gaming ID and UID and request a free seat. Staff approval is required. RSVPs stay open until staff closes them; custom-room details are sent privately to approved players.";
 
     return new EmbedBuilder()
-        .setColor(tournament.status === "closed" ? "Grey" : "Blue")
+        .setColor(lifecycleStatus === "open" ? "Blue" : lifecycleStatus === "ongoing" ? "Gold" : "Grey")
         .setTitle("🏆 " + tournament.name)
         .setDescription(description)
         .addFields(
             prizeField(tournament),
             { name: "Map", value: tournament.map, inline: true },
             { name: "Mode", value: tournament.mode, inline: true },
-            { name: startsAtField, value: "<t:" + timestamp + ":F> (entered in IST)", inline: false },
+            { name: "Scheduled time", value: "<t:" + timestamp + ":F> (entered in IST)", inline: false },
             { name: "Seats reserved", value: seats + " / " + tournament.capacity, inline: true },
             { name: "Registration", value: status, inline: true },
             { name: "Entry", value: entryText, inline: true }
@@ -485,6 +488,9 @@ async function handleTournamentReview(interaction, tournamentId, userId, decisio
     const originalParticipant = original?.participants.find(entry => entry.userId === userId && entry.reviewMessageId === interaction.message.id);
     if (!originalParticipant || originalParticipant.reviewMessageId !== interaction.message.id) {
         return interaction.reply({ content: "This RSVP review message is no longer active.", flags: MessageFlags.Ephemeral });
+    }
+    if (decision === "approve" && original.status !== "open") {
+        return interaction.reply({ content: "The tournament roster is locked after RSVPs close. Reject this pending request to release any held entry fee.", flags: MessageFlags.Ephemeral });
     }
     if (decision === "approve" && original.entryType === "paid" && !originalParticipant.walletTransactionId) {
         return interaction.reply({

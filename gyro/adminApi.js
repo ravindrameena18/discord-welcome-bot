@@ -6,6 +6,7 @@ const Session = require("../models/GyroAccount").Session;
 const Wallet = require("../models/Wallet");
 const WalletTransaction = require("../models/WalletTransaction");
 const Tournament = require("../models/Tournament");
+const { effectiveTournamentStatus } = require("../services/tournamentLifecycle");
 const IpBlock = require("../models/GyroIpBlock");
 const PlayerBlock = require("../models/GyroPlayerBlock");
 const GyroPushSubscription = require("../models/GyroPushSubscription");
@@ -393,7 +394,7 @@ function mountAdminApi(api, guildId, client) {
         }
 
         const tournament = await Tournament.findOne({ _id: tournamentId, guildId })
-            .select("name status startsAt participants.userId participants.gameName participants.gameUid participants.status")
+            .select("name status completedAt startsAt participants.userId participants.gameName participants.gameUid participants.status")
             .lean();
         if (!tournament) return res.status(404).json({ error: "No tournament was found for that ID." });
 
@@ -416,7 +417,7 @@ function mountAdminApi(api, guildId, client) {
 
         await writeAdminAudit(req.gyroAdmin, "tournament.roster.view", tournamentId, null, { playerCount: players.length });
         res.json({
-            tournament: { id: tournamentId, name: tournament.name, status: tournament.status, startsAt: tournament.startsAt },
+            tournament: { id: tournamentId, name: tournament.name, status: effectiveTournamentStatus(tournament), startsAt: tournament.startsAt },
             players
         });
     });

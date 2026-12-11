@@ -6,7 +6,7 @@ const { refreshTournamentPost } = require("../events/tournamentInteractions");
 module.exports = {
     data: new SlashCommandBuilder()
         .setName("tournament-close")
-        .setDescription("Close RSVPs and lock the tournament roster")
+        .setDescription("Close RSVPs and move the tournament to ongoing")
         .setDefaultMemberPermissions(PermissionsBitField.Flags.ManageGuild)
         .addStringOption(option => option
             .setName("tournament-id")
@@ -26,7 +26,7 @@ module.exports = {
         const id = interaction.options.getString("tournament-id", true).trim();
         const tournament = await Tournament.findOneAndUpdate(
             { _id: id, guildId: interaction.guildId, status: "open" },
-            { $set: { status: "closed" } },
+            { $set: { status: "ongoing" } },
             { new: true }
         );
 
@@ -35,6 +35,6 @@ module.exports = {
         }
 
         await refreshTournamentPost(interaction.client, tournament);
-        return interaction.editReply("RSVPs are closed and the roster is locked. You can now send room details to approved players.");
+        return interaction.editReply("RSVPs are closed and the tournament is now Ongoing. You can send room details to approved players; after all prizes are distributed, use /add to finish it.");
     }
 };

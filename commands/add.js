@@ -6,6 +6,8 @@ const config = require("../config/config.json");
 const { creditWallet, withWalletTransaction } = require("../services/wallet");
 const { Account } = require("../models/GyroAccount");
 const { notifyUser } = require("../services/gyroPushNotifications");
+const { refreshTournamentPost } = require("../events/tournamentInteractions");
+const { incompleteTournamentFilter, incompleteTournamentStatusFilters } = require("../services/tournamentLifecycle");
 
 async function publishProofs(guild, tournament) {
     const pending = { guildId: guild.id, tournamentId: tournament.id, kind: "tournament_win", status: "paid", proofBatch: { $exists: true }, proofPosted: false };
@@ -47,19 +49,28 @@ function authorized(i) {
 function roster(t) {
     return t.participants.filter(p => p.status === "approved").sort((a,b) => (a.slotNumber || 0) - (b.slotNumber || 0));
 }
+function awardButton(action, label, id, pageIndex, owner, style = ButtonStyle.Secondary) {
+    return new ButtonBuilder()
+        .setStyle(style)
+        .setLabel(label)
+        .setCustomId(["award", action, id, pageIndex, owner].join(":"));
+}
 async function page(i,t,pageIndex,notice = "") {
     const players = roster(t);
     const slice = players.slice(pageIndex*5,pageIndex*5+5);
-    if (!slice.length) return i.editReply({content:"No approved players on this page.", components:[]});
+    if (!slice.length) {
+        const finish = new ActionRowBuilder().addComponents(awardButton("finish", "Finish tournament", t.id, pageIndex, i.user.id, ButtonStyle.Success));
+        return i.editReply({content:[notice,"No approved players to credit. You can finish this tournament when its results are final."].filter(Boolean).join("\n"), components:[finish]});
+    }
     const paid = await Ledger.find({guildId:i.guildId,tournamentId:t.id,kind:"tournament_win",userId:{$in:slice.map(p=>p.userId)}}).lean();
     const appIds = slice.filter(player=>player.userId.startsWith("gyro_")).map(player=>player.userId);
     const accounts = appIds.length ? await Account.find({_id:{$in:appIds}}).select("_id handle username displayName").lean() : [];
     const accountById = new Map(accounts.map(account=>[account._id,account]));
-    const button = (action,label,n) => new ButtonBuilder().setStyle(ButtonStyle.Secondary).setLabel(label).setCustomId(["award",action,t.id,n,i.user.id].join(":"));
     const buttons = [];
-    if(pageIndex>0) buttons.push(button("page","Previous",pageIndex-1));
-    buttons.push(button("edit","Enter winnings",pageIndex));
-    if((pageIndex+1)*5<players.length) buttons.push(button("page","Next",pageIndex+1));
+    if(pageIndex>0) buttons.push(awardButton("page","Previous",t.id,pageIndex-1,i.user.id));
+    buttons.push(awardButton("edit","Enter winnings",t.id,pageIndex,i.user.id));
+    if((pageIndex+1)*5<players.length) buttons.push(awardButton("page","Next",t.id,pageIndex+1,i.user.id));
+    buttons.push(awardButton("finish","Finish tournament",t.id,pageIndex,i.user.id,ButtonStyle.Success));
     const lines = slice.map(p => {
         const win = paid.find(w=>w.userId===p.userId);
         const account = accountById.get(p.userId);
@@ -78,15 +89,37 @@ module.exports = {
         if(!authorized(i)) return i.reply({...privateReply,content:"Use the admin commands channel as an administrator."});
         await i.deferReply(privateReply);
         const id=i.options.getString("room-id",true).trim();
-        const matches=await Tournament.find({guildId:i.guildId,status:"closed",$or:[{_id:id},{roomLookup:createHash("sha256").update(id).digest("hex")},{"roomCredentials.roomId":id}]}).limit(2);
-        if(matches.length!==1) return i.editReply(matches.length ? "This room ID was reused. Use the tournament ID." : "Closed tournament not found. Try its tournament ID.");
+        const matches=await Tournament.find({guildId:i.guildId,$and:[{$or:incompleteTournamentStatusFilters()},{$or:[{_id:id},{roomLookup:createHash("sha256").update(id).digest("hex")},{"roomCredentials.roomId":id}]}]}).limit(2);
+        if(matches.length!==1) return i.editReply(matches.length ? "This room ID was reused. Use the tournament ID." : "Ongoing tournament not found, or its prizes were already finalized. Try its tournament ID.");
         const tournament = matches[0];
         return page(i,tournament,0,await proofNotice(i.guild,tournament));
     },
     async interact(i) {
         const [,action,id,n,owner]=i.customId.split(":");
         if(!authorized(i)||owner!==i.user.id) return i.reply({...privateReply,content:"Open your own /add command as an administrator."});
-        const filter={_id:id,guildId:i.guildId,status:"closed"};
+        const filter=incompleteTournamentFilter(id,i.guildId);
+        if(action==="finish") {
+            const tournament=await Tournament.findOne(filter);
+            if(!tournament) return i.reply({...privateReply,content:"Tournament no longer available for payout or completion."});
+            const buttons=new ActionRowBuilder().addComponents(
+                awardButton("complete","Confirm finished",id,Number(n),owner,ButtonStyle.Danger),
+                awardButton("cancel","Cancel",id,Number(n),owner)
+            );
+            return i.update({content:"Finish **"+tournament.name+"**? Confirm only after all prizes have been distributed. This changes its status to Closed and does not move any money.",components:[buttons],allowedMentions:{parse:[]}});
+        }
+        if(action==="complete") {
+            await i.deferUpdate();
+            const tournament=await Tournament.findOneAndUpdate(filter,{$set:{status:"closed",completedAt:new Date(),completedBy:i.user.id}},{new:true});
+            if(!tournament) return i.editReply({content:"Tournament was already completed or is no longer available.",components:[]});
+            await refreshTournamentPost(i.client,tournament);
+            return i.editReply({content:"**"+tournament.name+"** is now Closed. Prizes were not changed by this action.",components:[]});
+        }
+        if(action==="cancel") {
+            await i.deferUpdate();
+            const tournament=await Tournament.findOne(filter);
+            if(!tournament) return i.editReply({content:"Tournament no longer available.",components:[]});
+            return page(i,tournament,Number(n),"Tournament finish cancelled.");
+        }
         if(action==="edit"){
             const t=await Tournament.findOne(filter);
             if(!t) return i.reply({...privateReply,content:"Tournament no longer available."});

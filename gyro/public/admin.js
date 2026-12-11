@@ -197,8 +197,9 @@
     history.replaceState({}, "", url.pathname + url.hash);
   }
   function statusPill(status) {
-    const className = status === "approved" || status === "paid" ? "green" : status === "rejected" ? "red" : status === "review" ? "blue" : "";
-    return `<span class="pill ${className}">${escapeHtml(status || "unknown")}</span>`;
+    const className = status === "approved" || status === "paid" || status === "closed" ? "green" : status === "rejected" ? "red" : status === "review" || status === "ongoing" ? "blue" : "";
+    const label = { open: "Upcoming", ongoing: "Ongoing", closed: "Closed" }[status] || status || "unknown";
+    return `<span class="pill ${className}">${escapeHtml(label)}</span>`;
   }
 
   async function renderOverview() {

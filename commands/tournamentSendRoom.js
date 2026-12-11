@@ -4,6 +4,7 @@ const Tournament = require("../models/Tournament");
 const { playerDetailsFields } = require("../services/tournamentPlayerDetails");
 const { notifyUser } = require("../services/gyroPushNotifications");
 const { ROOM_CREDENTIAL_TTL_MS, scheduleRoomCredentialExpiry } = require("../services/roomCredentialExpiry");
+const { effectiveTournamentStatus } = require("../services/tournamentLifecycle");
 
 module.exports = {
     data: new SlashCommandBuilder()
@@ -45,7 +46,7 @@ module.exports = {
 
         const tournament = await Tournament.findOne({ _id: tournamentId, guildId: interaction.guildId });
         if (!tournament) return interaction.editReply("Tournament not found in this server.");
-        if (tournament.status !== "closed") {
+        if (effectiveTournamentStatus(tournament) !== "ongoing") {
             return interaction.editReply("Close RSVPs first with /tournament-close so the roster is locked.");
         }
 

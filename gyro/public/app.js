@@ -1153,17 +1153,20 @@ function matchCard(match) {
     }
     if (joinable(match) && (!match.entry || match.entry.status === "rejected")) {
         article.append(button(match.entry ? "Request again" : "Join tournament", () => joinDialog(match), "match-action"));
-    } else if (match.status === "closed") {
-        article.append(element("p", "Entries closed"));
+    } else if (bucket === "ongoing") {
+        article.append(element("p", "Entries closed · Match in progress"));
+    } else if (bucket === "closed") {
+        article.append(element("p", "Tournament completed"));
     } else if (!joinable(match)) {
         article.append(element("p", "All seats reserved"));
     }
     return article;
 }
 
-function tournamentBucket(match, now = Date.now()) {
-    if (match.status !== "open") return "closed";
-    return new Date(match.startsAt).getTime() <= now ? "ongoing" : "upcoming";
+function tournamentBucket(match) {
+    if (match.status === "ongoing") return "ongoing";
+    if (match.status === "closed") return "closed";
+    return "upcoming";
 }
 
 const standardTournamentModes = new Map([["solo", "Solo"], ["duo", "Duo"], ["squad", "Squad"]]);
@@ -1600,7 +1603,7 @@ select("room-history").addEventListener("click", () => {
     if (!history.length) {
         content.append(element("p", "You do not have any room entries yet."));
     } else {
-        const statuses = { pending: "Awaiting approval", approved: "Approved · RSVP open", closed: "Approved · RSVP closed", rejected: "Not approved" };
+        const statuses = { pending: "Awaiting approval", approved: "Approved · RSVP open", ongoing: "Approved · Match ongoing", closed: "Approved · Tournament completed", rejected: "Not approved" };
         for (const match of history) {
             const card = element("article", undefined, "match-history-item");
             card.append(element("h3", match.name));

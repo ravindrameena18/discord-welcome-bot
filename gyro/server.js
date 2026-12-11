@@ -3,6 +3,7 @@ const multer = require("multer");
 const path = require("node:path");
 const { randomUUID } = require("node:crypto");
 const Tournament = require("../models/Tournament");
+const { effectiveTournamentStatus } = require("../services/tournamentLifecycle");
 const Wallet = require("../models/Wallet");
 const WalletTransaction = require("../models/WalletTransaction");
 const GyroCampaignCode = require("../models/GyroCampaignCode");
@@ -55,13 +56,14 @@ function leaderboardPeriodStart(period, now = new Date()) {
 
 function tournamentView(tournament, userId) {
     const { _id: id, name, map, mode, entryType, entryFee, prizes, startsAt, capacity, status, participants, roomCredentials } = tournament;
+    const lifecycleStatus = effectiveTournamentStatus(tournament);
     const entry = userId && participants.findLast(player => player.userId === userId);
     const room = entry?.status === "approved" && roomCredentials?.recipientIds.includes(userId) &&
         !roomCredentialsExpired(roomCredentials)
         ? { id: roomCredentials.roomId, password: roomCredentials.password, expiresAt: new Date(+roomCredentials.sentAt + ROOM_CREDENTIAL_TTL_MS) }
         : null;
     return {
-        id, name, map, mode, entryType, entryFee, prizes, startsAt, capacity, status, room,
+        id, name, map, mode, entryType, entryFee, prizes, startsAt, capacity, status: lifecycleStatus, room,
         reserved: participants.filter(active).length,
         entry: entry ? {
             status: entry.status,
@@ -115,8 +117,9 @@ function mountGyro(app, client) {
         const user = req.gyroUser;
         const referral = user ? await consumeReferralPrompt(guildId, user._id) : { canApply: false, showPrompt: false };
         const visibility = [{ startsAt: { $gte: new Date(Date.now() - 7 * 86400000) } }];
+        visibility.push({ status: "ongoing" }, { status: "closed", completedAt: null });
         if (user) visibility.push({ participants: { $elemMatch: { userId: user._id, status: { $in: ["pending", "approved"] } } } });
-        const tournamentFields = "name map mode entryType entryFee prizes startsAt capacity status participants.status";
+        const tournamentFields = "name map mode entryType entryFee prizes startsAt capacity status completedAt participants.status";
         const privateFields = " participants.userId participants.gameName participants.gameUid participants.slotNumber participants.reviewedAt participants.joinedAt participants.reviewMessageId roomCredentials";
         const fields = tournamentFields + (user ? privateFields : "");
         const [openTournaments, recentTournaments, wallet, activity] = await Promise.all([
@@ -132,7 +135,7 @@ function mountGyro(app, client) {
         const matchHistory = user ? await Tournament.find({
             guildId,
             participants: { $elemMatch: { userId: user._id } }
-        }).select("_id name startsAt status entryType entryFee participants.userId participants.status")
+        }).select("_id name startsAt status completedAt entryType entryFee participants.userId participants.status")
             .sort({ startsAt: -1 }).limit(100).lean() : [];
         res.json({
             username: user ? (user.handle || user.username) : null, provider: user?.provider || null, discordSignIn,
@@ -148,8 +151,9 @@ function mountGyro(app, client) {
             activity: activity.map(({ _id, ...item }) => ({ id: _id, ...item })),
             matchHistory: matchHistory.map(tournament => {
                 const entry = tournament.participants.find(player => player.userId === user._id);
-                const status = entry?.status === "approved" && tournament.status === "closed"
-                    ? "closed"
+                const lifecycleStatus = effectiveTournamentStatus(tournament);
+                const status = entry?.status === "approved" && ["ongoing", "closed"].includes(lifecycleStatus)
+                    ? lifecycleStatus
                     : entry?.status || "unknown";
                 return {
                     tournamentId: tournament._id,
