@@ -49,11 +49,11 @@
 
 **Interfaces:**
 - Consume `effectiveTournamentStatus` and `incompleteTournamentFilter` from Task 1.
-- After at least one prize is credited, the final roster page exposes a `Finish tournament` button with a confirmation step. Confirmation changes the tournament to `closed`, records `completedAt` and `completedBy`, refreshes its Discord announcement, and leaves the wallet unchanged.
+- The final roster page exposes a `Finish tournament` button with a confirmation step. Confirmation changes the tournament to `closed`, records `completedAt` and `completedBy`, refreshes its Discord announcement, and leaves the wallet unchanged.
 
 - [ ] Change `/tournament-close` from `open` to `ongoing` and update its response.
 - [ ] Allow room delivery only for ongoing or legacy incomplete tournaments.
-- [ ] Allow `/add` only for ongoing or legacy incomplete tournaments and expose completion on the final page only after a prize was credited.
+- [ ] Allow `/add` only for ongoing or legacy incomplete tournaments and expose confirmed completion on the final roster page.
 - [ ] Preserve duplicate-credit prevention and payout-proof behavior.
 
 ### Task 3: Effective status on player and admin surfaces
