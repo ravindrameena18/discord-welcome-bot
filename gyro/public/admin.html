@@ -7,7 +7,7 @@
   <title>Gyro Esports · Admin</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="admin.css?v=20261211-deposit-bonus-v1">
-  <script src="admin.js?v=20261212-visits-v1" defer></script>
+  <script src="admin.js?v=20261212-periods-v1" defer></script>
 </head>
 <body>
   <main id="login-panel" class="login-panel" hidden>
@@ -52,6 +52,15 @@
     </section>
   </div>
 
+  <dialog id="range-dialog" class="action-dialog" aria-labelledby="range-title">
+    <form id="range-form">
+      <div class="dialog-head"><h2 id="range-title">Customize date range</h2></div>
+      <p class="muted">Both dates are included. Times follow India Standard Time.</p>
+      <label class="field">Start date<input name="from" type="date" required min="0001-01-01" max="9999-12-31"></label>
+      <label class="field">End date<input name="to" type="date" required min="0001-01-01" max="9999-12-31"></label>
+      <div class="dialog-actions"><button type="button" class="button subtle" id="range-cancel">Cancel</button><button type="submit" class="button primary">Apply</button></div>
+    </form>
+  </dialog>
   <dialog id="action-dialog" class="action-dialog">
     <form id="action-form" method="dialog">
       <div class="dialog-head"><div><p class="eyebrow">CONFIRM ADMIN ACTION</p><h2 id="dialog-title">Review request</h2></div><button type="button" class="icon-button" data-close-dialog aria-label="Close">×</button></div>

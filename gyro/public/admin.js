@@ -31,9 +31,52 @@
       ? { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }
       : { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", year: "numeric" });
   }
+  const customRanges = {};
   function periodSelect(value, id) {
-    return `<select class="select" id="${id}" aria-label="Date range"><option value="today" ${value === "today" ? "selected" : ""}>Today</option><option value="last7" ${value === "last7" ? "selected" : ""}>Last 7 days</option><option value="last30" ${value === "last30" ? "selected" : ""}>Last 30 days</option><option value="last90" ${value === "last90" ? "selected" : ""}>Last 90 days</option></select>`;
+    const options = { today: "Today", last7: "Last 7 days", last30: "Last 30 days", last90: "Last 90 days", lifetime: "Lifetime", custom: "Customize" };
+    const range = customRanges[id];
+    const edit = value === "custom" ? `<button type="button" class="button subtle" data-edit-range="${id}">Edit dates · ${escapeHtml(range.from)} – ${escapeHtml(range.to)}</button>` : "";
+    return `<select class="select" id="${id}" aria-label="Date range">${Object.entries(options).map(([key, label]) => `<option value="${key}" ${value === key ? "selected" : ""}>${label}</option>`).join("")}</select>${edit}`;
   }
+  function periodParams(id, period) {
+    return { period, ...(period === "custom" ? customRanges[id] : {}) };
+  }
+  function applyPeriod(id, value) {
+    if (id === "payment-period") {
+      state.paymentPeriod = value;
+      state.paymentPage = 1;
+      safeLoad(renderPayments);
+    } else {
+      state.period = value;
+      safeLoad(renderOverview);
+    }
+  }
+  function editDates(id) {
+    const dialog = $("#range-dialog");
+    const form = $("#range-form");
+    const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
+    const { from, to } = form.elements;
+    from.value = customRanges[id]?.from || today;
+    to.value = customRanges[id]?.to || today;
+    to.setCustomValidity("");
+    to.oninput = from.oninput = () => to.setCustomValidity("");
+    form.onsubmit = event => {
+      event.preventDefault();
+      if (from.valueAsNumber > to.valueAsNumber) {
+        to.setCustomValidity("End date must be on or after start date.");
+        return to.reportValidity();
+      }
+      customRanges[id] = { from: from.value, to: to.value };
+      dialog.close();
+      applyPeriod(id, "custom");
+    };
+    dialog.showModal();
+  }
+  $("#range-cancel").onclick = () => $("#range-dialog").close();
+  document.addEventListener("click", event => {
+    const button = event.target.closest("[data-edit-range]");
+    if (button) editDates(button.dataset.editRange);
+  });
   function pageHead(title, description, controls = "") {
     return `<div class="page-head"><div><h1>${escapeHtml(title)}</h1><p>${escapeHtml(description)}</p></div><div class="controls">${controls}</div></div>`;
   }
@@ -224,8 +267,10 @@
   async function renderOverview() {
     const root = $("#view-root");
     root.innerHTML = pageHead("Overview", "Live Gyro accounts and wallet activity.", periodSelect(state.period, "overview-period")) + `<div id="overview-content">${overviewSkeleton()}</div>`;
-    const data = await api("/overview?period=" + encodeURIComponent(state.period));
-    $("#overview-content").innerHTML = `
+    const target = $("#overview-content");
+    const data = await api("/overview?" + new URLSearchParams(periodParams("overview-period", state.period)));
+    if (!target.isConnected) return;
+    target.innerHTML = `
       <div class="kpis">
         ${kpi("Players", data.playersTotal.toLocaleString("en-IN"), `${data.joined} joined in this range`, "P")}
         ${kpi("Verified email", data.verifiedEmails.toLocaleString("en-IN"), "Gyro accounts", "✓")}
@@ -240,7 +285,7 @@
         ${kpi("Duplicate UTRs", data.duplicateReferences, "Matching deposit references", "!")}
         ${kpi("Reviewed today", data.reviewedToday, "Payment decisions", "✓")}
         ${kpi("Joined in range", data.joined, "Gyro account creation dates", "+")}
-        ${kpi("Date range", state.period === "today" ? "Today" : state.period.replace("last", "Last ") + " days", "India Standard Time", "◷")}
+        ${kpi("Date range", state.period === "custom" ? "Custom" : data.periodLabel, state.period === "custom" ? data.periodLabel + " · IST" : "India Standard Time", "◷")}
       </div>
       ${kpi("Website visitors today", data.visitors?.today ?? "—", "Yesterday: " + (data.visitors?.yesterday ?? "—") + " · Unique browsers on the download page · IST", "◎", true)}
       <section class="panel"><div class="panel-head"><div><div class="panel-title">What this dashboard records</div><div class="panel-sub">Only data present in Gyro’s server records is shown.</div></div></div>
@@ -622,8 +667,10 @@
     const kindOptions = `<select id="payment-kind" class="select" aria-label="Payment type"><option value="all" ${state.kind === "all" ? "selected" : ""}>All requests</option><option value="deposit" ${state.kind === "deposit" ? "selected" : ""}>Deposits</option><option value="withdrawal" ${state.kind === "withdrawal" ? "selected" : ""}>Withdrawals</option></select>`;
     root.innerHTML = pageHead(readOnly ? "Payments · read only" : "Payment review", readOnly ? "View deposits, withdrawals, UTRs and UPI IDs. Only the server owner can approve, reject, or mark requests paid." : "Review UTRs and withdrawal UPI IDs. Payouts are sent manually outside Gyro.", `${kindOptions}${periodSelect(state.paymentPeriod, "payment-period")}`) + `<div id="payment-summary" class="kpis admin-skeleton" role="status" aria-label="Loading payment summary" aria-busy="true">${Array.from({ length: 4 }, () => metricSkeleton()).join("")}</div><section class="panel"><div class="panel-head"><div><div class="panel-title">Payment requests</div><div class="panel-sub">${readOnly ? "Read-only access · payment decisions are reserved for the server owner." : "Only pending requests can be reviewed. Every decision needs a reason and confirmation."}</div></div><div id="payment-count" class="muted"></div></div><div id="payments-table" class="table-scroll">${tableSkeleton(8, 5)}</div><div id="payments-pagination" class="panel-head"></div></section>
       <div class="small-note"><strong>Withdrawal safety:</strong> “Mark paid” only records that you have already sent the money yourself. This dashboard never sends a bank or UPI transfer.</div>`;
-    const query = new URLSearchParams({ kind: state.kind, period: state.paymentPeriod, page: String(state.paymentPage) });
+    const query = new URLSearchParams({ kind: state.kind, ...periodParams("payment-period", state.paymentPeriod), page: String(state.paymentPage) });
+    const target = $("#payment-summary");
     const data = await api("/payments?" + query.toString());
+    if (!target.isConnected) return;
     const rows = data.payments;
     const summary = data.summary;
     $("#payment-summary").removeAttribute("role");
@@ -632,8 +679,8 @@
     $("#payment-summary").innerHTML = `
       ${kpi("Pending deposits", summary.pendingDeposits.toLocaleString("en-IN"), "Waiting for review", "↓", true)}
       ${kpi("Pending withdrawals", summary.pendingWithdrawals.toLocaleString("en-IN"), "Waiting for review", "↑", true)}
-      ${paymentTotalKpi("Deposits received", currency(summary.deposits.amount), summary.deposits.count, "approved", summary.periodLabel, "settlement-kpi--deposit")}
-      ${paymentTotalKpi("Withdrawals paid", currency(summary.withdrawals.amount), summary.withdrawals.count, "paid", summary.periodLabel, "settlement-kpi--withdrawal")}`;
+      ${paymentTotalKpi("Deposits received", currency(summary.deposits.amount), summary.deposits.count, "approved", state.paymentPeriod === "custom" ? "Custom" : summary.periodLabel, "settlement-kpi--deposit")}
+      ${paymentTotalKpi("Withdrawals paid", currency(summary.withdrawals.amount), summary.withdrawals.count, "paid", state.paymentPeriod === "custom" ? "Custom" : summary.periodLabel, "settlement-kpi--withdrawal")}`;
     $("#payment-count").textContent = `${data.total.toLocaleString("en-IN")} requests`;
     $("#payments-table").innerHTML = rows.length ? `<table><thead><tr><th>Request</th><th>Type</th><th>Player</th><th>Amount</th><th>UTR / UPI ID</th><th>Submitted</th><th>Status</th><th>Action</th></tr></thead><tbody>${rows.map(payment => {
       let actions = "—";
@@ -834,9 +881,13 @@
     if (event.target.id === "campaign-player-search") scheduleCampaignPlayerSearch(event.target.value);
   });
   document.addEventListener("change", event => {
-    if (event.target.id === "overview-period") { state.period = event.target.value; safeLoad(renderOverview); }
+    const { id, value } = event.target;
+    if (id === "overview-period" || id === "payment-period") {
+      if (value !== "custom") return applyPeriod(id, value);
+      event.target.value = id === "payment-period" ? state.paymentPeriod : state.period;
+      return editDates(id);
+    }
     if (event.target.id === "payment-kind") { state.kind = event.target.value; state.paymentPage = 1; safeLoad(renderPayments); }
-    if (event.target.id === "payment-period") { state.paymentPeriod = event.target.value; state.paymentPage = 1; safeLoad(renderPayments); }
     if (event.target.name === "audience" && event.target.closest("#campaign-notify-form")) {
       state.campaignAudience = event.target.value;
       renderCampaignRecipientPicker();

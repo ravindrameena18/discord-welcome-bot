@@ -27,6 +27,24 @@ const allowedKinds = new Set(["all", "deposit", "withdrawal"]);
 const playerPageSize = 50;
 const auditPageSize = 100;
 
+function dateRange(period, query, now = new Date()) {
+    if (period === "lifetime") return { start: new Date(-8640000000000000), end: now, label: "Lifetime" };
+    if (period !== "custom") {
+        const start = periodStart(period, now);
+        return start && { start, end: now, label: period === "today" ? "Today" : "Last " + period.slice(4) + " days" };
+    }
+    function midnight(value) {
+        if (typeof value !== "string" || !/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(value) || value.startsWith("0000")) return NaN;
+        const date = new Date(value + "T00:00:00Z");
+        if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== value) return NaN;
+        return date.getTime() - IST_OFFSET_MS;
+    }
+    const from = midnight(query.from);
+    const to = midnight(query.to);
+    if (!(from <= to)) return null;
+    return { start: new Date(from), end: new Date(to + 86400000 - 1), label: query.from + " – " + query.to };
+}
+
 function periodStart(period, now = new Date()) {
     if (!allowedPeriods.has(period)) return null;
     const indiaNow = new Date(now.getTime() + IST_OFFSET_MS);
@@ -328,11 +346,12 @@ function mountAdminApi(api, guildId, client) {
 
     router.get("/overview", authenticated, readLimit, async (req, res) => {
         const period = req.query.period || "today";
-        const start = periodStart(period);
-        if (!start) return res.status(400).json({ error: "Choose today, last7, last30 or last90." });
+        const range = dateRange(period, req.query);
+        if (!range) return res.status(400).json({ error: "Choose a valid date range in chronological order." });
+        const { start, end, label: periodLabel } = range;
         const now = new Date();
         const todayStart = periodStart("today", now);
-        const match = { guildId, kind: { $in: ["deposit", "withdrawal"] }, createdAt: { $gte: start, $lte: now } };
+        const match = { guildId, kind: { $in: ["deposit", "withdrawal"] }, createdAt: { $gte: start, $lte: end } };
         const [payments, waitingDeposits, waitingWithdrawals, duplicateRows, accountIds, walletIds, transactionIds, tournamentIds, verifiedEmails, joined, reviewedToday, visitors] = await Promise.all([
             WalletTransaction.aggregate([
                 { $match: match },
@@ -351,7 +370,7 @@ function mountAdminApi(api, guildId, client) {
             WalletTransaction.distinct("userId", { guildId }),
             Tournament.distinct("participants.userId", { guildId }),
             Account.countDocuments({ emailVerifiedAt: { $type: "date" } }),
-            Account.countDocuments({ createdAt: { $gte: start, $lte: now } }),
+            Account.countDocuments({ createdAt: { $gte: start, $lte: end } }),
             WalletTransaction.countDocuments({ guildId, reviewedAt: { $gte: todayStart, $lte: now } }),
             visitorCounts(now).catch(() => null)
         ]);
@@ -366,7 +385,7 @@ function mountAdminApi(api, guildId, client) {
             }
         }
         res.json({
-            period,
+            period, periodLabel,
             playersTotal,
             verifiedEmails,
             joined,
@@ -660,19 +679,18 @@ function mountAdminApi(api, guildId, client) {
         const period = req.query.period || "last90";
         const page = pageNumber(req.query.page);
         const limit = 50;
-        const start = periodStart(period);
+        const range = dateRange(period, req.query);
         if (!allowedKinds.has(kind)) return res.status(400).json({ error: "Choose all, deposit or withdrawal." });
-        if (!start) return res.status(400).json({ error: "Choose today, last7, last30 or last90." });
-        const now = new Date();
-        const periodLabel = { today: "Today", last7: "Last 7 days", last30: "Last 30 days", last90: "Last 90 days" }[period];
-        const filter = { guildId, kind: kind === "all" ? { $in: ["deposit", "withdrawal"] } : kind, createdAt: { $gte: start, $lte: now } };
+        if (!range) return res.status(400).json({ error: "Choose a valid date range in chronological order." });
+        const { start, end, label: periodLabel } = range;
+        const filter = { guildId, kind: kind === "all" ? { $in: ["deposit", "withdrawal"] } : kind, createdAt: { $gte: start, $lte: end } };
         const depositInPeriod = { $and: [
             { $eq: ["$kind", "deposit"] }, { $eq: ["$status", "approved"] },
-            { $gte: ["$reviewedAt", start] }, { $lte: ["$reviewedAt", now] }
+            { $gte: ["$reviewedAt", start] }, { $lte: ["$reviewedAt", end] }
         ] };
         const withdrawalInPeriod = { $and: [
             { $eq: ["$kind", "withdrawal"] }, { $eq: ["$status", "paid"] },
-            { $gte: ["$reviewedAt", start] }, { $lte: ["$reviewedAt", now] }
+            { $gte: ["$reviewedAt", start] }, { $lte: ["$reviewedAt", end] }
         ] };
         const [transactions, total, summaryRows] = await Promise.all([WalletTransaction.find(filter)
             .select("_id kind userId amount payerName paymentReference upiId proofUrl status createdAt reviewedAt reviewedBy reviewReason")
@@ -837,4 +855,4 @@ function mountIpBlockEnforcement(api, guildId) {
     });
 }
 
-module.exports = { mountAdminApi, mountIpBlockEnforcement, periodStart };
+module.exports = { mountAdminApi, mountIpBlockEnforcement, periodStart, dateRange };
