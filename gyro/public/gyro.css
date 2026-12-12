@@ -722,3 +722,14 @@ input::-webkit-inner-spin-button, input::-webkit-outer-spin-button { -webkit-app
     .home-status-card,.home-mode-card,.home-mode-card::before{transition:none}
     .home-status-card:hover,.home-mode-card:hover{transform:none}
 }
+
+.demo-banner{background:linear-gradient(105deg,#10232f 40%,transparent),url(/gyro/images/gyro-mode-custom.jpg) right 35%/55% auto no-repeat #10232f;border:1px solid #407983;padding:1rem;border-radius:1rem;color:#b2f6ff;font-size:.85rem}
+.demo-banner h2,.gyro-sponsor h2{font-size:1.2rem;margin:.25rem 0}
+#demo-ad{padding:0;border:none;background:#090b10;color:white;width:100%;height:100dvh;max-width:none;max-height:none;border-radius:0}
+body:has(#demo-ad[open]){overflow:hidden}
+#demo-close{position:absolute;top:1rem;right:1rem;z-index:1;font-size:1.5rem;min-width:44px}
+#demo-full:not([hidden]){display:flex;flex-direction:column;justify-content:end;min-height:100%;padding:10vh 8vw;background:linear-gradient(transparent 15%,#080910 95%),url(/gyro/images/gyro-mode-squad.jpg) center 30%/cover}
+#demo-full h2{font-size:clamp(3rem,11vw,7rem);line-height:1;margin:.4em 0}
+#demo-continue{max-width:380px;margin-top:1rem}
+#demo-reward{text-align:center;padding:4rem 1rem 1rem}
+#demo-reward video{display:block;width:100%;height:65dvh;margin:1rem auto}
