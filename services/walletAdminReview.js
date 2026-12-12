@@ -8,6 +8,8 @@ const {
 const { writeAdminAudit } = require("../gyro/adminAuth");
 const { notifyUser, notifyAdmins } = require("./gyroPushNotifications");
 const { depositOfferBonus } = require("./depositOffer");
+const { safeProofUrl } = require("./paymentProof");
+const { normalizePaymentReference } = require("./paymentReference");
 
 function reviewStatus(kind, decision) {
     if (kind === "deposit" && decision === "approve") return "approved";
@@ -40,7 +42,9 @@ async function reviewWalletRequest({
             status: "pending"
         }).session(session);
         if (!pending || (reviewMessageId && pending.reviewMessageId !== reviewMessageId)) return null;
-        if (kind === "deposit" && decision === "approve" && !pending.paymentReference) return null;
+        if (decision !== "reject" && !pending.reviewMessageId) return null;
+        if (kind === "deposit" && decision === "approve" &&
+            (!normalizePaymentReference(pending.paymentReference) || !safeProofUrl(pending.proofUrl))) return null;
 
         const now = new Date();
         const bonusAmount = kind === "deposit" && nextStatus === "approved"

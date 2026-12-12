@@ -196,7 +196,9 @@ async function handleVerificationButton(interaction) {
             });
 
             const logChannel = await interaction.client.channels.fetch(config.APPROVAL_LOG_CHANNEL_ID);
-            if (!logChannel?.isTextBased()) throw new Error("Approval logs channel is not available.");
+            if (!logChannel?.isTextBased() || logChannel.guildId !== interaction.guildId) {
+                throw new Error("Approval logs channel is not available.");
+            }
 
             const logMessage = await logChannel.send({
                 embeds: [buildApprovalEmbed(request)],
@@ -207,7 +209,7 @@ async function handleVerificationButton(interaction) {
             await request.save();
         } catch (error) {
             if (request) await VerificationRequest.deleteOne({ requestId }).catch(() => null);
-            console.error("VERIFICATION REQUEST FAILED:", error);
+            console.error("VERIFICATION REQUEST FAILED:", error?.code || error?.name);
             return editVerificationReply(interaction, {
                 content: "❌ There was a problem sending the verification request. Please check the staff logs channel and bot permissions.",
                 components: privatePanel ? buildSelectionComponents(selected) : []
@@ -221,7 +223,7 @@ async function handleVerificationButton(interaction) {
             components: []
         });
     } catch (error) {
-        console.error("VERIFICATION ROLE ASSIGNMENT FAILED:", error);
+        console.error("VERIFICATION ROLE ASSIGNMENT FAILED:", error?.code || error?.name);
         return editVerificationReply(interaction, {
             content: "❌ Verification could not be completed. Please ask staff to check the bot permissions and try again.",
             components: privatePanel ? buildSelectionComponents(selected) : []
@@ -238,7 +240,13 @@ async function handleApprovalAction(interaction) {
     }
 
     const [, action, requestId, category] = interaction.customId.split(":");
-    const request = await VerificationRequest.findOne({ requestId });
+    if (!interaction.guildId || interaction.channelId !== config.APPROVAL_LOG_CHANNEL_ID || !interaction.message?.id ||
+        !["approve", "reject"].includes(action) || !Object.hasOwn(gameLabels, category)) {
+        return interaction.reply({ content: "Use the original verification message in the staff channel.", ephemeral: true });
+    }
+    const request = await VerificationRequest.findOne({
+        requestId, guildId: interaction.guildId, channelId: interaction.channelId, messageId: interaction.message.id
+    });
 
     if (!request || !request.selected.includes(category)) {
         return interaction.reply({ content: "❌ This verification request could not be found.", ephemeral: true });
@@ -316,6 +324,9 @@ module.exports = {
 
             if (interaction.isButton() && interaction.customId.startsWith("verification:select:")) {
                 const category = interaction.customId.split(":")[2];
+                if (!interaction.guildId || !Object.hasOwn(gameLabels, category)) {
+                    return interaction.reply({ content: "Invalid verification category.", ephemeral: true });
+                }
                 const selected = pendingSelections.get(selectionKey(interaction)) || [];
                 const nextSelection = selected.includes(category)
                     ? selected.filter(value => value !== category)
@@ -340,11 +351,11 @@ module.exports = {
             }
 
             if (interaction.isButton() && interaction.customId === "verify") {
-                return handleVerificationButton(interaction);
+                return await handleVerificationButton(interaction);
             }
 
             if (interaction.isButton() && interaction.customId.startsWith("verification:")) {
-                return handleApprovalAction(interaction);
+                return await handleApprovalAction(interaction);
             }
 
             if (interaction.isChatInputCommand()) {
@@ -359,7 +370,7 @@ module.exports = {
                 else await interaction.respond([]);
             }
         } catch (err) {
-            console.error("INTERACTION ERROR:", interaction.id, interaction.customId, err);
+            console.error("INTERACTION ERROR:", interaction.id, err?.code || err?.name || "Error");
             if (interaction.isAutocomplete()) {
                 await interaction.respond([]).catch(() => null);
                 return;

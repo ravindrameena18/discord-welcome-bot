@@ -74,6 +74,7 @@ test("verify button acknowledges before role, database, and staff-log work", asy
     interaction.client = {
         channels: {
             fetch: async () => ({
+                guildId,
                 isTextBased: () => true,
                 send: async () => {
                     interaction.calls.push(["staffLogSend"]);

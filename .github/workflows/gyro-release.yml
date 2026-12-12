@@ -109,9 +109,7 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '24'
-      - name: Build the Windows demo installer
-        env:
-          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - name: Prepare the Windows build
         shell: bash
         run: |
           set -euo pipefail
@@ -121,27 +119,56 @@ jobs:
             if (origin.protocol !== "https:" || origin.username || origin.password ||
                 origin.pathname !== "/" || origin.search || origin.hash) throw Error("Set the public Gyro HTTPS origin.");
             if (!/^gyro-v[0-9]+\.[0-9]+\.[0-9]+$/.test(process.env.GITHUB_REF_NAME)) throw Error("Use a gyro-vX.Y.Z tag.");
-            fs.writeFileSync("config.json", JSON.stringify({ origin: origin.origin, manualUpdates: false }));
+            fs.writeFileSync("config.json", JSON.stringify({ origin: origin.origin, signedUpdates: false }));
           '
           npm ci
           npm version "${GITHUB_REF_NAME#gyro-v}" --no-git-tag-version --allow-same-version
+      - name: Build Windows installer
+        id: installer
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+          WIN_CSC_LINK: ${{ secrets.GYRO_WINDOWS_CSC_LINK }}
+          WIN_CSC_KEY_PASSWORD: ${{ secrets.GYRO_WINDOWS_CSC_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -n "$WIN_CSC_LINK" || -n "$WIN_CSC_KEY_PASSWORD" ]]; then
+            : "${WIN_CSC_LINK:?Missing Windows certificate}"
+            : "${WIN_CSC_KEY_PASSWORD:?Missing Windows certificate password}"
+            node -e 'const c = require("./config.json"); c.signedUpdates = true; require("node:fs").writeFileSync("config.json", JSON.stringify(c));'
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Building a manual-install Windows demo without an update feed."
+            npm pkg set build.win.forceCodeSigning=false --json
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+          fi
           npm run build
-      - name: Verify Windows installer exists
+      - name: Verify Windows installer and stage release files
+        env:
+          SIGNED: ${{ steps.installer.outputs.signed }}
         shell: pwsh
         run: |
           if ((Get-Item -LiteralPath 'dist/Gyro-Windows.exe' -ErrorAction Stop).Length -le 0) {
             throw 'Windows installer is empty'
           }
+          New-Item -ItemType Directory -Path 'verified' -ErrorAction Stop
+          Copy-Item -LiteralPath 'dist/Gyro-Windows.exe' -Destination 'verified/'
+          if ($env:SIGNED -eq 'false') { exit 0 }
+          $signature = Get-AuthenticodeSignature -LiteralPath 'dist/Gyro-Windows.exe'
+          if ($signature.Status -ne 'Valid') { throw 'Invalid Windows installer signature' }
+          $config = Get-Content -LiteralPath 'dist/win-unpacked/resources/app-update.yml' -Raw -ErrorAction Stop
+          if ($config -notmatch '(?m)^publisherName:\s*\r?\n[ \t]*-[ \t]+\S') {
+            throw 'Missing Windows updater publisher'
+          }
           $manifest = Get-Content -LiteralPath 'dist/latest.yml' -Raw -ErrorAction Stop
           if ($manifest -notmatch '(?m)^version: \d+\.\d+\.\d+$' -or $manifest -notmatch '(?m)^path: Gyro-Windows\.exe$' -or $manifest -notmatch '(?m)^sha512: .+') {
             throw 'Windows auto-update manifest is missing its version, installer path, or checksum'
           }
+          Copy-Item -LiteralPath 'dist/latest.yml' -Destination 'verified/'
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: gyro-windows
-          path: |
-            gyro/desktop/dist/Gyro-Windows.exe
-            gyro/desktop/dist/latest.yml
+          path: gyro/desktop/verified/
           if-no-files-found: error
   release:
     needs: [android, windows]
@@ -166,19 +193,22 @@ jobs:
           if [[ "$ANDROID_RESULT" != success ]]; then
             gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease --latest=false \
               release/Gyro-Windows.exe --title "Gyro Windows demo $GITHUB_REF_NAME" \
-              --notes "Unsigned Windows x64 demo installer. Auto-update metadata is published with stable releases."
+              --notes "Windows x64 preview for manual installation."
             exit 0
           fi
           test -s release/Gyro-Android.apk
-          test -s release/latest.yml
-          notes="Download Gyro-Android.apk for Android or Gyro-Windows.exe for Windows x64. Android APK updates are manual: download the latest APK from the Gyro website and confirm installation in Android. Windows downloads updates automatically over HTTPS and offers an install action. Web app: ${GYRO_PUBLIC_ORIGIN%/}/gyro/"
-          if [[ "$GITHUB_REF_NAME" == gyro-v1.2.15 ]]; then
-            notes+=" Existing Windows installs need one manual install of this version to enable future auto-updates."
+          assets=(release/Gyro-Android.apk release/Gyro-Windows.exe)
+          notes="Download Gyro-Android.apk for Android or Gyro-Windows.exe for Windows x64. Android APK updates are manual. Web app: ${GYRO_PUBLIC_ORIGIN%/}/gyro/"
+          if [[ -s release/latest.yml ]]; then
+            assets+=(release/latest.yml)
+            notes+=" Signed Windows updates are enabled. Users of unsigned builds should install this release manually."
+          else
+            notes+=" This Windows demo is unsigned and requires manual updates."
           fi
           if [[ "$GITHUB_REF_NAME" == gyro-v1.2.29 ]]; then
             notes+=" Existing Android installs need one manual install of this version to enable future APK updates."
           fi
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
-            release/Gyro-Android.apk release/Gyro-Windows.exe release/latest.yml \
+            "${assets[@]}" \
             --title "Gyro Esports $GITHUB_REF_NAME" \
             --notes "$notes"

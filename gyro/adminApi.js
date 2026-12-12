@@ -1,5 +1,4 @@
 const express = require("express");
-const { isIP } = require("node:net");
 const { randomBytes } = require("node:crypto");
 const Account = require("../models/GyroAccount").Account;
 const Session = require("../models/GyroAccount").Session;
@@ -12,9 +11,10 @@ const PlayerBlock = require("../models/GyroPlayerBlock");
 const GyroPushSubscription = require("../models/GyroPushSubscription");
 const GyroNotification = require("../models/GyroNotification");
 const GyroCampaignCode = require("../models/GyroCampaignCode");
-const { clientIp } = require("../services/clientIp");
+const { clientIp, normalizeIp } = require("../services/clientIp");
 const { requireAdmin, requireOwner, revokeAdminSession, writeAdminAudit } = require("./adminAuth");
 const { reviewStatus, reviewWalletRequest } = require("../services/walletAdminReview");
+const { safeProofUrl } = require("../services/paymentProof");
 const { withWalletTransaction } = require("../services/wallet");
 const { limitRequests } = require("./auth");
 const GyroPlayerIp = require("../models/GyroPlayerIp");
@@ -62,16 +62,6 @@ function pageNumber(value) {
 function safeNumber(value) {
     const parsed = Number(value || 0);
     return Number.isFinite(parsed) ? parsed : 0;
-}
-
-function safeProofUrl(value) {
-    if (typeof value !== "string") return null;
-    try {
-        const url = new URL(value);
-        return url.protocol === "https:" && url.hostname.endsWith(".discordapp.com") ? url.toString() : null;
-    } catch {
-        return null;
-    }
 }
 
 function mountAdminApi(api, guildId, client) {
@@ -732,10 +722,13 @@ function mountAdminApi(api, guildId, client) {
         if (req.body?.confirmed !== true) return res.status(400).json({ error: "Confirm the payment decision before continuing." });
         if (reason.length < 5 || reason.length > 300) return res.status(400).json({ error: "Enter a reason from 5 to 300 characters." });
         const original = await WalletTransaction.findOne({ _id: id, guildId, kind: { $in: ["deposit", "withdrawal"] } })
-            .select("kind status paymentReference").lean();
+            .select("kind status paymentReference proofUrl reviewMessageId").lean();
         if (!original) return res.sendStatus(404);
         if (original.status !== "pending") return res.status(409).json({ error: "This payment request has already been reviewed." });
         if (!reviewStatus(original.kind, decision)) return res.status(400).json({ error: "That decision does not apply to this payment type." });
+        if (decision !== "reject" && (!original.reviewMessageId || (original.kind === "deposit" && !safeProofUrl(original.proofUrl)))) {
+            return res.status(409).json({ error: "The staff review record is incomplete. Refresh before approving this payment." });
+        }
         if (original.kind === "deposit" && decision === "approve" && !original.paymentReference) {
             return res.status(409).json({ error: "This deposit has no UTR reference. Do not approve it until the player submits a UTR." });
         }
@@ -745,6 +738,7 @@ function mountAdminApi(api, guildId, client) {
             kind: original.kind,
             decision,
             reviewedBy: req.gyroAdmin.id,
+            reviewMessageId: original.reviewMessageId,
             reason,
             admin: req.gyroAdmin
         });
@@ -771,12 +765,12 @@ function mountAdminApi(api, guildId, client) {
     });
 
     router.post("/ip-blocks", ownerOnly, writeLimit, async (req, res) => {
-        const ip = typeof req.body?.ip === "string" ? req.body.ip.trim() : "";
+        const ip = normalizeIp(req.body?.ip);
         const reason = typeof req.body?.reason === "string" ? req.body.reason.trim() : "";
         const durationMs = { "1d": 86400000, "7d": 7 * 86400000, "30d": 30 * 86400000 }[req.body?.duration];
-        if (isIP(ip) === 0) return res.status(400).json({ error: "Enter one valid IPv4 or IPv6 address." });
+        if (!ip) return res.status(400).json({ error: "Enter one valid IPv4 or IPv6 address." });
         if (reason.length < 5 || reason.length > 178) return res.status(400).json({ error: "Enter a message from 5 to 178 characters so it fits in the player notification." });
-        if (!durationMs) return res.status(400).json({ error: "Choose a 1, 7 or 30 day block." });
+        if (!Number.isSafeInteger(durationMs)) return res.status(400).json({ error: "Choose a 1, 7 or 30 day block." });
         const createdAt = new Date();
         const expiresAt = new Date(createdAt.getTime() + durationMs);
         const durationLabel = { "1d": "1 day", "7d": "7 days", "30d": "30 days" }[req.body?.duration];
@@ -803,12 +797,12 @@ function mountAdminApi(api, guildId, client) {
     });
 
     router.delete("/ip-blocks/:ip", ownerOnly, writeLimit, async (req, res) => {
-        const ip = req.params.ip;
+        const ip = normalizeIp(req.params.ip);
         const reason = typeof req.body?.reason === "string" ? req.body.reason.trim() : "";
-        if (isIP(ip) === 0) return res.status(400).json({ error: "Enter a valid IPv4 or IPv6 address." });
+        if (!ip) return res.status(400).json({ error: "Enter a valid IPv4 or IPv6 address." });
         if (reason.length < 5 || reason.length > 300) return res.status(400).json({ error: "Enter a reason from 5 to 300 characters." });
         const removed = await withWalletTransaction(async session => {
-            const block = await IpBlock.findOneAndDelete({ guildId, ip }).session(session);
+            const block = await IpBlock.findOneAndDelete({ guildId, ip: { $in: [ip, req.params.ip] } }).session(session);
             if (block) await writeAdminAudit(req.gyroAdmin, "ip.unblock", ip, reason, null, session);
             return block;
         });

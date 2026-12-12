@@ -204,7 +204,7 @@ function parseIstDateTime(value) {
 
 async function createTournamentAnnouncement(interaction, details, entryType, entryFee) {
     const infoChannel = await interaction.client.channels.fetch(config.TOURNAMENT_INFO_CHANNEL_ID).catch(() => null);
-    if (!infoChannel?.isTextBased()) {
+    if (!infoChannel?.isTextBased() || infoChannel.guildId !== interaction.guildId) {
         return { error: "The tournament-info channel is unavailable or not text-based." };
     }
 
@@ -357,7 +357,7 @@ async function submitTournamentJoin(client, tournament, userId, gameName, gameUi
     }
 
     const staffChannel = await client.channels.fetch(config.TOURNAMENT_STAFF_CHANNEL_ID).catch(() => null);
-    if (!staffChannel?.isTextBased()) {
+    if (!staffChannel?.isTextBased() || staffChannel.guildId !== guildId) {
         return reply("Staff review is unavailable right now. Please try again later.");
     }
 
@@ -367,6 +367,8 @@ async function submitTournamentJoin(client, tournament, userId, gameName, gameUi
         _id: tournamentId,
         guildId,
         status: "open",
+        entryType: tournament.entryType,
+        entryFee: tournament.entryFee,
         participants: { $not: { $elemMatch: { userId, status: { $in: ["pending", "approved"] } } } },
         $expr: {
             $lt: [
@@ -448,41 +450,44 @@ async function submitTournamentJoin(client, tournament, userId, gameName, gameUi
         return reply("All tournament seats are currently reserved.");
     }
 
-    const updatedTournament = await Tournament.findOne({ _id: tournamentId, guildId });
-    const participant = [...updatedTournament.participants].reverse().find(entry => entry.userId === userId && entry.status === "pending");
     let reviewMessage = null;
     try {
+        const updatedTournament = await Tournament.findOne({ _id: tournamentId, guildId, status: "open" });
+        const participant = updatedTournament?.participants.find(entry =>
+            entry.userId === userId && entry.status === "pending" && entry.walletTransactionId === walletTransactionId);
+        if (!participant) throw new Error("Tournament reservation no longer available.");
         reviewMessage = await staffChannel.send({
             embeds: [buildReviewEmbed(updatedTournament, participant, undefined, await reviewAccount(participant))],
             components: buildReviewComponents(updatedTournament, participant),
             allowedMentions: { parse: [] }
         });
-        await Tournament.updateOne(
-            { _id: tournamentId, participants: { $elemMatch: {
+        const linked = await Tournament.updateOne(
+            { _id: tournamentId, guildId, status: "open", participants: { $elemMatch: {
                 userId,
                 status: "pending",
+                reviewMessageId: null,
                 walletTransactionId
             } } },
             { $set: { "participants.$.reviewMessageId": reviewMessage.id } }
         );
+        if (linked.modifiedCount !== 1) throw new Error("Tournament review could not be linked.");
     } catch (error) {
         if (reviewMessage) await reviewMessage.delete().catch(() => null);
         await withWalletTransaction(async session => {
             const removed = await Tournament.updateOne(
-                { _id: tournamentId, participants: { $elemMatch: { userId, status: "pending" } } },
-                { $pull: { participants: { userId, status: "pending" } } },
+                { _id: tournamentId, guildId, participants: { $elemMatch: { userId, status: "pending", walletTransactionId, joinedAt: now } } },
+                { $pull: { participants: { userId, status: "pending", walletTransactionId, joinedAt: now } } },
                 { session }
             );
             if (removed.modifiedCount === 1 && walletTransactionId) {
                 const rejected = await WalletTransaction.updateOne(
-                    { _id: walletTransactionId, status: "pending" },
+                    { _id: walletTransactionId, guildId, userId, tournamentId, kind: "tournament_entry", status: "pending" },
                     { $set: { status: "rejected" } },
                     { session }
                 );
-                if (rejected.modifiedCount === 1) {
-                    const entry = await WalletTransaction.findById(walletTransactionId).session(session);
-                    if (entry) await refundTournamentEntryWallet(session, guildId, userId, entry);
-                }
+                if (rejected.modifiedCount !== 1) throw new Error("Could not release the held tournament fee.");
+                const entry = await WalletTransaction.findById(walletTransactionId).session(session);
+                await refundTournamentEntryWallet(session, guildId, userId, entry);
             }
         });
         await refreshTournamentPost(client, await Tournament.findOne({ _id: tournamentId }));
@@ -527,9 +532,11 @@ async function handleTournamentReview(interaction, tournamentId, userId, decisio
             const updated = await Tournament.findOneAndUpdate({
                 _id: tournamentId,
                 guildId: interaction.guildId,
+                ...(status === "approved" ? { status: "open", entryType: original.entryType, entryFee: original.entryFee } : {}),
                 participants: { $elemMatch: {
                     userId,
                     status: "pending",
+                    walletTransactionId: originalParticipant.walletTransactionId ?? null,
                     reviewMessageId: interaction.message.id
                 } }
             }, {
@@ -570,6 +577,8 @@ async function handleTournamentReview(interaction, tournamentId, userId, decisio
                     _id: participant.walletTransactionId,
                     guildId: interaction.guildId,
                     userId,
+                    tournamentId,
+                    ...(status === "approved" ? { amount: updated.entryFee } : {}),
                     kind: "tournament_entry",
                     status: "pending"
                 }, {
@@ -581,7 +590,7 @@ async function handleTournamentReview(interaction, tournamentId, userId, decisio
 
                 if (status === "rejected") {
                     const entry = await WalletTransaction.findById(participant.walletTransactionId).session(session);
-                    if (entry) await refundTournamentEntryWallet(session, interaction.guildId, userId, entry);
+                    await refundTournamentEntryWallet(session, interaction.guildId, userId, entry);
                 }
             }
 

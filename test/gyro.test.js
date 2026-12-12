@@ -38,6 +38,7 @@ test("credential rate limiting follows the IP across session changes", async t =
 });
 
 test("Gyro pages load and wallet and room routes require authorization", async t => {
+    t.mock.method(require("../models/GyroIpBlock"), "exists", async () => null);
     const oldGuild = process.env.GUILD_ID;
     process.env.GUILD_ID = "local-test-guild";
     t.after(() => {
@@ -49,8 +50,13 @@ test("Gyro pages load and wallet and room routes require authorization", async t
     const host = await serve(t, app);
     const page = await fetch(host + "/gyro/app.html");
     assert.equal(page.status, 200);
-    assert.match(await page.text(), /id="tournament-filter"/);
+    assert.match(await page.text(), /id="home-modes-section"/);
     assert.match(page.headers.get("content-security-policy"), /frame-ancestors 'none'/);
+    const android = await fetch(host + "/gyro/app.html", { headers: { "User-Agent": "GyroAndroid" } });
+    const policy = android.headers.get("content-security-policy");
+    assert.match(policy, /frame-src 'none'/);
+    assert.doesNotMatch(policy, /unsafe-eval|unsafe-inline/);
+    assert.match(android.headers.get("vary"), /User-Agent/i);
     const rooms = await fetch(host + "/gyro/api/room-alerts");
     assert.equal(rooms.status, 401);
     assert.equal(rooms.headers.get("cache-control"), "no-store");
@@ -125,7 +131,15 @@ test("signup verifies email, rejects duplicate identities, and supports mobile l
         }
         return realFetch(url, options);
     });
-    t.mock.method(EmailVerification, "findOneAndUpdate", async ({ email }, { $set }) => {
+    t.mock.method(require("../models/GyroPlayerBlock"), "exists", async () => null);
+    t.mock.method(require("../models/GyroPushSubscription"), "deleteMany", async () => ({}));
+    t.mock.method(EmailVerification, "findOneAndUpdate", ({ email, attempts }, { $set, $inc }) => {
+        if ($inc) return { lean: async () => {
+            const row = challenges.get(email);
+            if (!row || row.verifiedAt || row.attempts >= attempts.$lt) return null;
+            row.attempts += $inc.attempts;
+            return { ...row };
+        } };
         const challenge = { _id: email, email, ...$set };
         challenges.set(email, challenge);
         return challenge;
@@ -150,7 +164,7 @@ test("signup verifies email, rejects duplicate identities, and supports mobile l
     const findAccount = filter => [...accounts.values()].find(account =>
         filter.phone?.$in?.includes(account.phone) || account.email === filter.email);
     t.mock.method(Account, "exists", async filter => findAccount(filter) ? { _id: findAccount(filter)._id } : null);
-    t.mock.method(Account, "findOne", filter => ({ lean: async () => findAccount(filter) }));
+    t.mock.method(Account, "findOne", filter => ({ select() { return this; }, lean: async () => findAccount(filter) }));
     t.mock.method(Session, "create", async data => { session = data; });
     t.mock.method(Session, "findOne", ({ _id }) => ({ lean: async () => session?._id === _id ? session : null }));
     t.mock.method(Account, "findById", id => ({ select: () => ({ lean: async () => [...accounts.values()].find(account => account._id === id) }) }));
@@ -180,6 +194,8 @@ test("signup verifies email, rejects duplicate identities, and supports mobile l
     assert.equal((await post("/auth/email-otp/request", { email: signup.email, identifier: signup.identifier })).status, 200);
     const verified = await post("/auth/email-otp/verify", { email: signup.email, code: codes.get(signup.email) });
     assert.equal(verified.status, 200);
+    assert.equal(challenges.get(signup.email).attempts, 1);
+    assert.equal((await post("/auth/email-otp/verify", { email: signup.email, code: codes.get(signup.email) })).status, 400);
     signup.emailVerificationToken = (await verified.json()).verificationToken;
     assert.equal((await post("/auth/register", { ...signup, confirmPassword: "different" })).status, 400);
     const registered = await post("/auth/register", signup);
@@ -211,9 +227,45 @@ test("signup verifies email, rejects duplicate identities, and supports mobile l
     const cookie = login.headers.get("set-cookie").split(";")[0];
     assert.equal((await post("/logout", {}, { Cookie: cookie })).status, 204);
     assert.equal(session, null);
+    const email = "limit@example.test";
+    assert.equal((await post("/auth/email-otp/request", { email })).status, 200);
+    const wrongCode = codes.get(email) === "000000" ? "111111" : "000000";
+    const attempts = await Promise.all(Array.from({ length: 6 }, () => post("/auth/email-otp/verify", { email, code: wrongCode })));
+    assert.ok(attempts.every(response => response.status === 400));
+    assert.equal(challenges.get(email).attempts, 5);
+    assert.equal((await post("/auth/email-otp/verify", { email, code: codes.get(email) })).status, 400);
+});
+
+test("wallet rejects invalid amounts and inconsistent refunds before writing", async t => {
+    const { creditWallet, debitWallet, refundTournamentEntryWallet } = require("../services/wallet");
+    const writes = t.mock.method(Wallet, "updateOne", async () => assert.fail("Unexpected wallet mutation"));
+    for (const invalid of [0, -1, NaN, Infinity, 1.2, Number.MAX_SAFE_INTEGER + 1]) {
+        await assert.rejects(creditWallet(null, "guild", "user", invalid), RangeError);
+        await assert.rejects(debitWallet(null, "guild", "user", invalid), RangeError);
+    }
+    const entry = { guildId: "guild", userId: "user", kind: "tournament_entry", amount: 10, cashAmount: 8, bonusAmount: 3 };
+    await assert.rejects(refundTournamentEntryWallet(null, "guild", "user", entry), /held amount/);
+    await assert.rejects(refundTournamentEntryWallet(null, "guild", "other", entry), /recipient/);
+    assert.equal(writes.mock.callCount(), 0);
+});
+
+test("payment proof downloads enforce origin, redirect policy and streamed byte limit", async t => {
+    const { downloadProof } = require("../services/paymentProof");
+    const url = "https://cdn.discordapp.com/attachments/123/456/receipt.png";
+    const request = t.mock.method(globalThis, "fetch", async (target, options) => {
+        assert.equal(target, url);
+        assert.equal(options.redirect, "error");
+        return new Response(new Uint8Array(8));
+    });
+    assert.equal(await downloadProof("https://example.test/attachments/123/456/file.png", 10), null);
+    assert.equal(request.mock.callCount(), 0);
+    assert.equal(await downloadProof(url, 7), null);
+    assert.equal((await downloadProof(url, 8)).length, 8);
 });
 
 test("dashboard projection omits private guest fields and only returns current room credentials to the recipient", async t => {
+    t.mock.method(require("../models/GyroIpBlock"), "exists", async () => null);
+    t.mock.method(require("../models/GyroPlayerBlock"), "exists", async () => null);
     const oldGuild = process.env.GUILD_ID;
     process.env.GUILD_ID = "local-test-guild";
     t.after(() => {

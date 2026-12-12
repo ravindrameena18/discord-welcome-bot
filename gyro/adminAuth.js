@@ -76,8 +76,15 @@ async function resolveAdminRole(client, guildId, userId, force = false) {
 }
 
 function clearGuildOwnerCache(guildId) {
-    if (guildId) ownerCache.delete(guildId);
-    else ownerCache.clear();
+    if (!guildId) {
+        ownerCache.clear();
+        adminRoleCache.clear();
+        return;
+    }
+    ownerCache.delete(guildId);
+    for (const key of adminRoleCache.keys()) {
+        if (key.startsWith(guildId + ":")) adminRoleCache.delete(key);
+    }
 }
 
 async function createAdminSession(req, res, { guildId, ownerId, ownerName }) {
@@ -109,7 +116,8 @@ async function authenticateAdmin(client, guildId, req, res) {
     }
     let role;
     try {
-        role = await resolveAdminRole(client, guildId, session.ownerId);
+        const writing = !["GET", "HEAD"].includes(req.method);
+        role = await resolveAdminRole(client, guildId, session.ownerId, writing);
     } catch {
         res.status(503).json({ error: "Could not verify Discord admin access. Try again shortly." });
         return null;

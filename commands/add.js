@@ -111,7 +111,10 @@ module.exports = {
         }
         if(action==="complete") {
             await i.deferUpdate();
-            const tournament=await Tournament.findOneAndUpdate(filter,{$set:{status:"closed",completedAt:new Date(),completedBy:i.user.id}},{new:true});
+            const tournament=await Tournament.findOneAndUpdate(filter,{
+                $set:{status:"closed",completedAt:new Date(),completedBy:i.user.id},
+                $unset:{roomCredentials:1}
+            },{new:true});
             if(!tournament) return i.editReply({content:"Tournament was already completed or is no longer available.",components:[]});
             await refreshTournamentPost(i.client,tournament);
             return i.editReply({content:"**"+tournament.name+"** is now Closed. Prizes were not changed by this action.",components:[]});

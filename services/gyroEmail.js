@@ -29,6 +29,7 @@ function providerError(code) {
 
 async function getAccessToken({ clientId, clientSecret, refreshToken }) {
     const response = await fetch("https://oauth2.googleapis.com/token", {
+        redirect: "error",
         method: "POST",
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
         body: new URLSearchParams({
@@ -67,6 +68,7 @@ async function sendGyroEmailVerificationCode(email, code) {
     const accessToken = await getAccessToken(settings);
     const user = encodeURIComponent(settings.user);
     const response = await fetch(`https://gmail.googleapis.com/gmail/v1/users/${user}/messages/send`, {
+        redirect: "error",
         method: "POST",
         headers: {
             Authorization: `Bearer ${accessToken}`,

@@ -1,4 +1,14 @@
 const select = id => document.getElementById(id);
+if (window.GyroPushChannel?.postMessage) {
+    const channel = window.GyroPushChannel;
+    channel.onmessage = event => {
+        const { id, token, error } = JSON.parse(event.data);
+        window.gyroPush?.nativeTokenResult(id, token, error);
+    };
+    window.GyroAndroidPush = {
+        requestToken: (id, promptPermission) => channel.postMessage(JSON.stringify({ id, promptPermission }))
+    };
+}
 if (window.gyroUpdate && select("desktop-updates")) {
     const renderUpdate = state => {
         const states = {
@@ -219,10 +229,14 @@ async function api(endpoint, options = {}) {
         headers["Content-Type"] = "application/json";
         options.body = JSON.stringify(options.body);
     }
-    const response = await fetch("/gyro/api" + endpoint, { ...options, headers });
+    const response = await fetch("/gyro/api" + endpoint, { ...options, headers, redirect: "error" });
     if (response.status === 204) return null;
     const data = await response.json().catch(() => null);
     if (!response.ok || !data) {
+        if (dashboard?.username && ((response.status === 401 && !endpoint.startsWith("/auth/")) ||
+            ["ACCOUNT_BLOCKED", "IP_BLOCKED"].includes(data?.code))) {
+            clearPlayerSession();
+        }
         throw Object.assign(new Error(data?.error || "Gyro could not connect. Try again."), { code: data?.code });
     }
     return data;
@@ -348,6 +362,7 @@ function renderPlayerNotificationSkeleton() {
 
 async function refreshPlayerNotifications({ page = 1, append = false, countOnly = false } = {}) {
     if (!dashboard?.username) return;
+    const identity = notificationInbox.identity;
     if (notificationInbox.loading) {
         notificationInbox.pendingRefresh = { page, append, countOnly };
         return;
@@ -358,6 +373,7 @@ async function refreshPlayerNotifications({ page = 1, append = false, countOnly 
         const requestedFilter = !countOnly && notificationInbox.filter === "unread" ? "unread" : "all";
         const unread = requestedFilter === "unread" ? "&unread=1" : "";
         const result = await api(`/notifications?limit=30&page=${countOnly ? 1 : page}${unread}`);
+        if (notificationInbox.identity !== identity) return;
         lastNotificationCountAt = Date.now();
         notificationInbox.unreadCount = result.unreadCount;
         notificationInbox.page = countOnly ? 1 : page;
@@ -377,7 +393,7 @@ async function refreshPlayerNotifications({ page = 1, append = false, countOnly 
         }
         updatePlayerNotificationBadge();
     } catch (error) {
-        if (!countOnly || notificationInbox.open) {
+        if (notificationInbox.identity === identity && (!countOnly || notificationInbox.open)) {
             const list = select("notification-list");
             list.setAttribute("aria-busy", "false");
             list.replaceChildren(element("p", error.message || "Notifications could not be loaded.", "notification-empty"));
@@ -1126,10 +1142,16 @@ function withdrawalDialog() {
     showDialog("Withdraw funds", content);
 }
 
-function roomCredential(label, value, matchName) {
+let roomExpiryTimer;
+
+function roomCredential(label, value, matchName, expiresAt) {
     const row = element("div", undefined, "room-credential");
     const valueNode = element("code", "••••••••", "room-secret");
     const reveal = button("Show", () => {
+        if (!(Date.parse(expiresAt) > Date.now())) {
+            renderRooms(dashboard);
+            return;
+        }
         const visible = reveal.getAttribute("aria-pressed") !== "true";
         reveal.setAttribute("aria-pressed", String(visible));
         reveal.textContent = visible ? "Hide" : "Show";
@@ -1143,6 +1165,22 @@ function roomCredential(label, value, matchName) {
 }
 
 function renderRooms(next) {
+    clearTimeout(roomExpiryTimer);
+    const now = Date.now();
+    let earliest = Infinity;
+    for (const match of next.tournaments) {
+        if (!match.room) continue;
+        const deadline = Date.parse(match.room.expiresAt);
+        if (deadline > now && match.entry?.status === "approved") {
+            earliest = Math.min(earliest, deadline);
+        } else {
+            match.room = null;
+            dashboardSnapshot = JSON.stringify(next);
+        }
+    }
+    if (Number.isFinite(earliest)) {
+        roomExpiryTimer = setTimeout(() => renderRooms(dashboard), earliest - now);
+    }
     const available = next.tournaments.filter(match => match.entry?.status === "approved" && match.room);
     const roomCard = match => {
         const card = element("article", undefined, "room-card");
@@ -1150,8 +1188,8 @@ function renderRooms(next) {
         const player = element("p", "In-game name · " + (match.entry.gameName || "—") + "  •  Gaming UID · " + (match.entry.gameUid || "—"), "room-player");
         card.append(player);
         const details = element("div", undefined, "room-credentials");
-        details.append(roomCredential("Room ID", match.room.id, match.name));
-        details.append(roomCredential("Password", match.room.password, match.name));
+        details.append(roomCredential("Room ID", match.room.id, match.name, match.room.expiresAt));
+        details.append(roomCredential("Password", match.room.password, match.name, match.room.expiresAt));
         card.append(details);
         return card;
     };
@@ -1403,6 +1441,8 @@ function renderDashboard(next) {
         notificationInbox.updatedAt = 0;
         notificationInbox.allUpdatedAt = 0;
         notificationInbox.open = false;
+        notificationInbox.pendingRefresh = null;
+        select("notification-list").replaceChildren();
         lastNotificationCountAt = 0;
         select("notification-panel").hidden = true;
         select("notification-bell").setAttribute("aria-expanded", "false");
@@ -1483,6 +1523,17 @@ function renderDashboard(next) {
     queueInitialDepositOffer();
 }
 
+function clearPlayerSession() {
+    clearTimeout(mobileDiscordTimer);
+    try { sessionStorage.removeItem("gyro-discord-login"); } catch { /* Storage may be disabled. */ }
+    refreshSequence++;
+    dashboardRequest = null;
+    if (dialog.open) dialog.close();
+    select("dialog-body").replaceChildren();
+    select("dialog-error").textContent = "";
+    renderDashboard({ username: null, balance: 0, payment: null, activity: [], tournaments: [] });
+}
+
 function refreshDashboard({ reuse = false } = {}) {
     if (reuse && dashboardRequest) return dashboardRequest;
     const sequence = ++refreshSequence;
@@ -1548,7 +1599,7 @@ select("sign-out").addEventListener("click", async () => {
     select("sign-out").disabled = true;
     try {
         await api("/logout", { method: "POST" });
-        renderDashboard({ username: null, balance: 0, payment: null, activity: [], tournaments: [] });
+        clearPlayerSession();
         select("account").focus();
         message("feedback", "Signed out.");
         await refreshDashboard();
@@ -1728,6 +1779,7 @@ showSection();
 if (navigator.userAgent.includes("GyroExternalOAuth")) finishMobileDiscord();
 window.addEventListener("hashchange", showSection);
 document.addEventListener("visibilitychange", () => {
+    if (dashboard) renderRooms(dashboard);
     if (!document.hidden && navigator.userAgent.includes("GyroExternalOAuth")) finishMobileDiscord();
     if (!document.hidden && !dialog.open) {
         refreshDashboard({ reuse: true });

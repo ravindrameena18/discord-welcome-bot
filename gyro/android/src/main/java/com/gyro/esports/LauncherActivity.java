@@ -10,7 +10,12 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.webkit.CookieManager;
-import android.webkit.JavascriptInterface;
+import androidx.webkit.WebMessageCompat;
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
+import java.util.Collections;
+import org.json.JSONException;
+import org.json.JSONObject;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -57,6 +62,7 @@ public final class LauncherActivity extends Activity {
     private boolean bannerLoaded;
     private boolean notificationPermissionPending;
     private String pendingPushRequest;
+    private androidx.webkit.JavaScriptReplyProxy pushReply;
     private Uri retryPage;
     private long retryDelayMillis = FIRST_RETRY_MS;
     private final Handler roomHandler = new Handler(Looper.getMainLooper());
@@ -120,19 +126,23 @@ public final class LauncherActivity extends Activity {
         web.getSettings().setUserAgentString(web.getSettings().getUserAgentString() + " GyroAndroid GyroExternalOAuth");
         web.getSettings().setAllowFileAccess(false);
         web.getSettings().setAllowContentAccess(false);
-        web.addJavascriptInterface(new GyroPushBridge(), "GyroAndroidPush");
+        web.getSettings().setMixedContentMode(android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        installPlayerChannels(app);
         CookieManager cookies = CookieManager.getInstance();
         cookies.setAcceptCookie(true);
         cookies.setAcceptThirdPartyCookies(web, false);
         web.setWebChromeClient(new android.webkit.WebChromeClient() {
             @Override
             public boolean onShowFileChooser(WebView view, android.webkit.ValueCallback<Uri[]> callback, FileChooserParams params) {
-                if (fileCallback != null) fileCallback.onReceiveValue(null);
+                if (!isPlayerPage() || fileCallback != null || params.getMode() != FileChooserParams.MODE_OPEN) return false;
                 fileCallback = callback;
                 try {
-                    startActivityForResult(params.createIntent(), 11);
+                    Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                        .addCategory(Intent.CATEGORY_OPENABLE).setType("image/*")
+                        .putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"image/png", "image/jpeg", "image/webp"});
+                    startActivityForResult(picker, 11);
                     return true;
-                } catch (android.content.ActivityNotFoundException error) {
+                } catch (android.content.ActivityNotFoundException | SecurityException error) {
                     fileCallback = null;
                     callback.onReceiveValue(null);
                     return true;
@@ -140,6 +150,11 @@ public final class LauncherActivity extends Activity {
             }
         });
         web.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
+                cancelPageRequests();
+            }
+
             @Override
             public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
                 if (!request.isForMainFrame() || !isPlayerPage(request.getUrl())) return;
@@ -170,14 +185,15 @@ public final class LauncherActivity extends Activity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri url = request.getUrl();
-                if (!"https".equals(url.getScheme())) return true;
-                String host = url.getHost();
-                boolean mobileLogin = app.getHost().equals(host) &&
-                    url.getPath() != null && url.getPath().startsWith("/gyro/api/auth/discord/mobile/open/");
-                if (!mobileLogin && app.getHost().equals(host) && app.getPort() == url.getPort()) {
-                    if (request.isForMainFrame() && isPlayerPage(url)) clearPlayerRetry();
+                if (!request.isForMainFrame() || !"https".equals(url.getScheme()) ||
+                    url.getHost() == null || url.getEncodedUserInfo() != null) return true;
+                if (isPlayerPage(url)) {
+                    clearPlayerRetry();
                     return false;
                 }
+                boolean mobileLogin = app.getEncodedAuthority().equalsIgnoreCase(url.getEncodedAuthority()) &&
+                    url.getEncodedPath() != null && url.getEncodedPath().matches("/gyro/api/auth/discord/mobile/open/[a-f0-9]{64}");
+                if (!isPlayerPage() || (!request.hasGesture() && !mobileLogin)) return true;
                 try {
                     startActivity(new Intent(Intent.ACTION_VIEW, url));
                 } catch (android.content.ActivityNotFoundException ignored) {
@@ -196,16 +212,29 @@ public final class LauncherActivity extends Activity {
             FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         layout.addView(webLayer, new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
-        web.addJavascriptInterface(new GyroAdsBridge(), "GyroAndroidAds");
         setContentView(layout);
-        requestAdsConsent();
-        maybeRequestNotificationPermission();
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            requestAdsConsent();
+            maybeRequestNotificationPermission();
+        }
         if (getIntent().hasExtra("pushTarget")) navigateFromNotification(getIntent());
         else if (getIntent().getBooleanExtra("showRooms", false)) loadPlayerPage(app + "#rooms");
         else if (savedInstanceState == null || web.restoreState(savedInstanceState) == null) loadPlayerPage(app.toString());
     }
 
     private android.webkit.ValueCallback<Uri[]> fileCallback;
+
+    private void cancelPageRequests() {
+        pendingPushRequest = null;
+        pushReply = null;
+        bannerRequested = false;
+        if (adContainer != null) adContainer.setVisibility(View.GONE);
+        if (fileCallback != null) {
+            android.webkit.ValueCallback<Uri[]> callback = fileCallback;
+            fileCallback = null;
+            callback.onReceiveValue(null);
+        }
+    }
 
     private boolean adsEnabled() {
         return BuildConfig.GYRO_ANDROID_ADS_ENABLED;
@@ -227,8 +256,21 @@ public final class LauncherActivity extends Activity {
 
     private void onConsentUpdated() {
         dispatchPrivacyOptionsRequired();
-        if (consentInformation != null && consentInformation.canRequestAds()) initializeAds();
-        else dispatchAdsUnavailable();
+        if (canRequestAds()) {
+            initializeAds();
+        } else {
+            rewardedAd = null;
+            adsInitialized = false;
+            bannerLoaded = false;
+            adContainer.setVisibility(View.GONE);
+            if (bannerAd != null) {
+                adContainer.removeView(bannerAd);
+                bannerAd.destroy();
+                bannerAd = null;
+            }
+            dispatchNativeBannerReady(false);
+            dispatchAdsUnavailable();
+        }
     }
 
     private void initializeAds() {
@@ -250,14 +292,17 @@ public final class LauncherActivity extends Activity {
             getResources().getDisplayMetrics().density));
         AdSize adSize = AdSize.getLargeAnchoredAdaptiveBannerAdSize(this, widthDp);
         bannerAd.setAdSize(adSize);
+        AdView loadingBanner = bannerAd;
         bannerAd.setAdListener(new AdListener() {
             @Override public void onAdLoaded() {
+                if (bannerAd != loadingBanner || !canRequestAds()) return;
                 bannerLoaded = true;
                 dispatchNativeBannerReady(true);
                 updateBannerVisibility();
             }
 
             @Override public void onAdFailedToLoad(LoadAdError error) {
+                if (bannerAd != loadingBanner) return;
                 bannerLoaded = false;
                 AdView failedBanner = bannerAd;
                 bannerAd = null;
@@ -301,6 +346,7 @@ public final class LauncherActivity extends Activity {
         RewardedAd.load(this, BuildConfig.GYRO_ADMOB_REWARDED_AD_UNIT_ID,
             new AdRequest.Builder().build(), new RewardedAdLoadCallback() {
                 @Override public void onAdLoaded(RewardedAd ad) {
+                    if (!canRequestAds() || isDestroyed()) return;
                     rewardedAd = ad;
                     dispatchAdsReady(true);
                     ad.setFullScreenContentCallback(new FullScreenContentCallback() {
@@ -346,7 +392,7 @@ public final class LauncherActivity extends Activity {
     }
 
     private void showRewardedAd() {
-        if (!adsEnabled() || !isPlayerPage() || rewardedAd == null || isFinishing() || isDestroyed()) {
+        if (!canRequestAds() || !isPlayerPage() || rewardedAd == null || isFinishing() || isDestroyed()) {
             dispatchAdsReady(false);
             return;
         }
@@ -359,54 +405,74 @@ public final class LauncherActivity extends Activity {
         });
     }
 
-    private final class GyroAdsBridge {
-        @JavascriptInterface public boolean isEnabled() { return adsEnabled(); }
+    private boolean canRequestAds() {
+        return adsEnabled() && consentInformation != null && consentInformation.canRequestAds();
+    }
 
-        @JavascriptInterface public boolean canRequestAds() {
-            return adsEnabled() && consentInformation != null && consentInformation.canRequestAds();
-        }
+    private void installPlayerChannels(Uri app) {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return;
+        java.util.Set<String> origins = Collections.singleton("https://" + app.getEncodedAuthority());
+        WebViewCompat.addWebMessageListener(web, "GyroPushChannel", origins, (view, message, source, main, reply) -> {
+            JSONObject data = playerMessage(message, source, main);
+            if (data == null) return;
+            String id = data.optString("id", "");
+            if (!id.matches("[A-Za-z0-9_-]{1,40}")) return;
+            pushReply = reply;
+            requestFcmRegistration(id, data.optBoolean("promptPermission", false));
+        });
+        if (!adsEnabled()) return;
+        WebViewCompat.addWebMessageListener(web, "GyroAdChannel", origins, (view, message, source, main, reply) -> {
+            JSONObject data = playerMessage(message, source, main);
+            if (data == null) return;
+            switch (data.optString("action", "")) {
+                case "state":
+                    dispatchPrivacyOptionsRequired();
+                    if (canRequestAds() && rewardedAd != null) dispatchAdsReady(true);
+                    else if (!canRequestAds()) dispatchAdsUnavailable();
+                    break;
+                case "banner":
+                    bannerRequested = data.optBoolean("visible", false);
+                    if (bannerRequested) loadBannerAd();
+                    updateBannerVisibility();
+                    if (bannerRequested && bannerLoaded && canRequestAds()) dispatchNativeBannerReady(true);
+                    break;
+                case "position":
+                    positionBanner(data.optDouble("top", -1), data.optBoolean("visible", false));
+                    break;
+                case "reward":
+                    showRewardedAd();
+                    break;
+                case "privacy":
+                    UserMessagingPlatform.showPrivacyOptionsForm(this, error -> onConsentUpdated());
+                    break;
+            }
+        });
+    }
 
-        @JavascriptInterface public boolean privacyOptionsRequired() {
-            return consentInformation != null && consentInformation.getPrivacyOptionsRequirementStatus() ==
-                PrivacyOptionsRequirementStatus.REQUIRED;
+    private JSONObject playerMessage(WebMessageCompat message, Uri source, boolean main) {
+        if (!main || isDestroyed() || !isPlayerPage() || source == null || !"https".equals(source.getScheme()) ||
+            message.getType() != WebMessageCompat.TYPE_STRING) return null;
+        String json = message.getData();
+        if (json == null || json.length() > 256) return null;
+        try {
+            return new JSONObject(json);
+        } catch (JSONException invalid) {
+            return null;
         }
+    }
 
-        @JavascriptInterface public void setBannerVisible(boolean visible) {
-            runOnUiThread(() -> {
-                if (!isPlayerPage()) return;
-                bannerRequested = visible;
-                if (visible) loadBannerAd();
-                updateBannerVisibility();
-                if (visible && bannerLoaded) dispatchNativeBannerReady(true);
-            });
+    private void positionBanner(double top, boolean visible) {
+        if (adContainer == null) return;
+        float density = getResources().getDisplayMetrics().density;
+        if (!visible || !bannerRequested || !bannerLoaded || bannerAd == null || !canRequestAds() ||
+            !Double.isFinite(top) || top < 0 || top * density > web.getHeight()) {
+            adContainer.setVisibility(View.GONE);
+            return;
         }
-
-        @JavascriptInterface public void setBannerPosition(float topCssPixels, boolean visible) {
-            runOnUiThread(() -> {
-                if (adContainer == null || bannerAd == null || !bannerRequested || !bannerLoaded || !visible) {
-                    if (adContainer != null) adContainer.setVisibility(View.GONE);
-                    return;
-                }
-                FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) bannerAd.getLayoutParams();
-                float density = getResources().getDisplayMetrics().density;
-                params.topMargin = Math.max(0, Math.round(topCssPixels * density));
-                bannerAd.setLayoutParams(params);
-                adContainer.setVisibility(View.VISIBLE);
-            });
-        }
-
-        @JavascriptInterface public void showRewarded() {
-            runOnUiThread(LauncherActivity.this::showRewardedAd);
-        }
-
-        @JavascriptInterface public void openPrivacyOptions() {
-            runOnUiThread(() -> {
-                if (!adsEnabled() || !isPlayerPage()) return;
-                UserMessagingPlatform.showPrivacyOptionsForm(LauncherActivity.this, error -> {
-                    onConsentUpdated();
-                });
-            });
-        }
+        FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) bannerAd.getLayoutParams();
+        params.topMargin = (int) Math.round(top * density);
+        bannerAd.setLayoutParams(params);
+        adContainer.setVisibility(View.VISIBLE);
     }
 
     private void clearPlayerRetry() {
@@ -487,11 +553,20 @@ public final class LauncherActivity extends Activity {
     }
 
     private void deliverFcmToken(String token) {
-        String requestId = pendingPushRequest;
+        replyToPushRequest(token, null);
+    }
+
+    private void replyToPushRequest(String token, String error) {
+        String id = pendingPushRequest;
+        androidx.webkit.JavaScriptReplyProxy reply = pushReply;
         pendingPushRequest = null;
-        if (requestId == null || !isPlayerPage()) return;
-        web.evaluateJavascript("window.gyroPush&&window.gyroPush.nativeTokenResult(" +
-            org.json.JSONObject.quote(requestId) + "," + org.json.JSONObject.quote(token) + ",null)", null);
+        pushReply = null;
+        if (id == null || reply == null || !isPlayerPage()) return;
+        try {
+            reply.postMessage(new JSONObject().put("id", id).put("token", token).put("error", error).toString());
+        } catch (JSONException ignored) {
+            // The page will time out the request.
+        }
     }
 
     private boolean isPlayerPage() {
@@ -500,8 +575,9 @@ public final class LauncherActivity extends Activity {
 
     private boolean isPlayerPage(Uri actual) {
         Uri expected = Uri.parse(getString(R.string.gyro_url));
-        return "https".equals(actual.getScheme()) && expected.getHost().equals(actual.getHost()) &&
-            expected.getPort() == actual.getPort() && expected.getPath().equals(actual.getPath());
+        return "https".equals(actual.getScheme()) && actual.getEncodedUserInfo() == null &&
+            expected.getEncodedAuthority().equalsIgnoreCase(actual.getEncodedAuthority()) &&
+            expected.getEncodedPath().equals(actual.getEncodedPath());
     }
 
     void deliverForegroundPush(String type, String title, String body, String id, Runnable fallback) {
@@ -544,13 +620,6 @@ public final class LauncherActivity extends Activity {
         requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, REQUEST_PUSH_PERMISSION);
     }
 
-    private final class GyroPushBridge {
-        @JavascriptInterface
-        public void requestToken(String requestId, boolean promptPermission) {
-            runOnUiThread(() -> requestFcmRegistration(requestId, promptPermission));
-        }
-    }
-
     private void requestFcmRegistration(String requestId, boolean promptPermission) {
         if (requestId == null || !requestId.matches("[A-Za-z0-9_-]{1,40}") || !isPlayerPage()) return;
         pendingPushRequest = requestId;
@@ -577,11 +646,7 @@ public final class LauncherActivity extends Activity {
     }
 
     private void resolvePushRequest(String error) {
-        String requestId = pendingPushRequest;
-        pendingPushRequest = null;
-        if (requestId == null || !isPlayerPage()) return;
-        web.evaluateJavascript("window.gyroPush&&window.gyroPush.nativeTokenResult(" +
-            org.json.JSONObject.quote(requestId) + ",null," + org.json.JSONObject.quote(error) + ")", null);
+        replyToPushRequest(null, error);
     }
 
     @Override
@@ -601,8 +666,22 @@ public final class LauncherActivity extends Activity {
     protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
         if (request == 11 && fileCallback != null) {
-            fileCallback.onReceiveValue(android.webkit.WebChromeClient.FileChooserParams.parseResult(result, data));
+            android.webkit.ValueCallback<Uri[]> callback = fileCallback;
             fileCallback = null;
+            Uri image = result == RESULT_OK && data != null && isPlayerPage() ? data.getData() : null;
+            callback.onReceiveValue(isPaymentImage(image) ? new Uri[]{image} : null);
+        }
+    }
+
+    private boolean isPaymentImage(Uri image) {
+        if (image == null || !"content".equals(image.getScheme()) || image.getAuthority() == null) return false;
+        try {
+            if (checkUriPermission(image, android.os.Process.myPid(), android.os.Process.myUid(),
+                Intent.FLAG_GRANT_READ_URI_PERMISSION) != PackageManager.PERMISSION_GRANTED) return false;
+            String type = getContentResolver().getType(image);
+            return "image/jpeg".equals(type) || "image/png".equals(type) || "image/webp".equals(type);
+        } catch (RuntimeException unavailable) {
+            return false;
         }
     }
 
@@ -622,7 +701,15 @@ public final class LauncherActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        cancelPageRequests();
         roomHandler.removeCallbacksAndMessages(null);
+        if (web != null) {
+            if (web.getParent() instanceof android.view.ViewGroup) {
+                ((android.view.ViewGroup) web.getParent()).removeView(web);
+            }
+            web.destroy();
+            web = null;
+        }
         if (bannerAd != null) {
             bannerAd.destroy();
             bannerAd = null;

@@ -70,7 +70,12 @@ async function migrateLegacyWalletBalances() {
     return { wallets: result.modifiedCount, returnedWithdrawals };
 }
 
+function checkAmount(amount) {
+    if (!Number.isSafeInteger(amount) || amount <= 0) throw new RangeError("Invalid wallet amount.");
+}
+
 async function debitWallet(session, guildId, userId, amount) {
+    checkAmount(amount);
     return Wallet.updateOne(
         { _id: walletId(guildId, userId), balance: { $gte: amount } },
         { $inc: { balance: -amount } },
@@ -78,36 +83,37 @@ async function debitWallet(session, guildId, userId, amount) {
     );
 }
 
-async function creditWallet(session, guildId, userId, amount) {
+async function creditPool(session, guildId, userId, amount, pool) {
+    checkAmount(amount);
     await ensureWallet(session, guildId, userId);
-    return Wallet.updateOne(
-        { _id: walletId(guildId, userId) },
-        { $inc: { balance: amount } },
+    const updated = await Wallet.updateOne(
+        { _id: walletId(guildId, userId), [pool]: { $gte: 0, $lte: Number.MAX_SAFE_INTEGER - amount } },
+        { $inc: { [pool]: amount } },
         { session }
     );
+    if (updated.modifiedCount !== 1) throw new Error("Wallet credit could not be applied safely.");
+    return updated;
 }
 
-async function creditBonusWallet(session, guildId, userId, amount) {
-    await ensureWallet(session, guildId, userId);
-    return Wallet.updateOne(
-        { _id: walletId(guildId, userId) },
-        { $inc: { bonusBalance: amount } },
-        { session }
-    );
+function creditWallet(session, guildId, userId, amount) {
+    return creditPool(session, guildId, userId, amount, "balance");
 }
 
-async function creditLockedWallet(session, guildId, userId, amount) {
-    await ensureWallet(session, guildId, userId);
-    return Wallet.updateOne(
-        { _id: walletId(guildId, userId) },
-        { $inc: { lockedBalance: amount } },
-        { session }
-    );
+function creditBonusWallet(session, guildId, userId, amount) {
+    return creditPool(session, guildId, userId, amount, "bonusBalance");
+}
+
+function creditLockedWallet(session, guildId, userId, amount) {
+    return creditPool(session, guildId, userId, amount, "lockedBalance");
 }
 
 async function debitTournamentEntryWallet(session, guildId, userId, amount) {
+    checkAmount(amount);
     await ensureWallet(session, guildId, userId);
     const wallet = await Wallet.findOne({ _id: walletId(guildId, userId) }).session(session);
+    if (!wallet || ![wallet.balance, wallet.lockedBalance, wallet.bonusBalance].every(n => Number.isSafeInteger(n) && n >= 0)) {
+        throw new Error("Invalid tournament wallet balance.");
+    }
     const bonusAmount = Math.min(Number(wallet?.bonusBalance || 0), amount);
     const lockedDepositAmount = Math.min(Number(wallet?.lockedBalance || 0), amount - bonusAmount);
     const cashAmount = amount - bonusAmount - lockedDepositAmount;
@@ -127,7 +133,17 @@ async function debitTournamentEntryWallet(session, guildId, userId, amount) {
 }
 
 async function refundTournamentEntryWallet(session, guildId, userId, entry) {
-    if (Number.isFinite(entry.cashAmount) && Number.isFinite(entry.bonusAmount)) {
+    if (entry.guildId !== guildId || entry.userId !== userId || entry.kind !== "tournament_entry") {
+        throw new Error("Invalid tournament refund recipient.");
+    }
+    if (entry.amount === 0) return;
+    checkAmount(entry.amount);
+    if (entry.cashAmount != null || entry.bonusAmount != null || entry.lockedDepositAmount != null) {
+        const pools = [entry.cashAmount, entry.bonusAmount, entry.lockedDepositAmount ?? 0];
+        if (!pools.every(n => Number.isSafeInteger(n) && n >= 0) ||
+            pools.reduce((total, n) => total + n, 0) !== entry.amount) {
+            throw new Error("Tournament refund does not match the held amount.");
+        }
         if (entry.cashAmount > 0) {
             if (Number.isFinite(entry.lockedDepositAmount)) {
                 await creditWallet(session, guildId, userId, entry.cashAmount);

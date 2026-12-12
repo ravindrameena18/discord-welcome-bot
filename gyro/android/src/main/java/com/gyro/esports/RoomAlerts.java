@@ -43,12 +43,14 @@ final class RoomAlerts {
         URL endpoint = new URL(new URL(app.getString(R.string.gyro_url)), "/gyro/api/room-alerts");
         SharedPreferences prefs = app.getSharedPreferences("gyro_room_alerts", Context.MODE_PRIVATE);
         String cookie = CookieManager.getInstance().getCookie(endpoint.toString());
-        if (cookie == null || !cookie.contains("gyro_session=")) {
+        java.util.regex.Matcher session = java.util.regex.Pattern.compile(
+            "(?:^|;\\s*)gyro_session=([a-f0-9]{64})(?:;|$)").matcher(cookie == null ? "" : cookie);
+        if (!session.find()) {
             prefs.edit().remove("seen").apply();
             return;
         }
         HttpURLConnection connection = (HttpURLConnection) endpoint.openConnection();
-        connection.setRequestProperty("Cookie", cookie);
+        connection.setRequestProperty("Cookie", "gyro_session=" + session.group(1));
         connection.setInstanceFollowRedirects(false);
         connection.setConnectTimeout(6000);
         connection.setReadTimeout(6000);

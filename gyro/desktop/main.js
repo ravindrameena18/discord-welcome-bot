@@ -6,8 +6,13 @@ const { autoUpdater } = require("electron-updater");
 const config = require("./config.json");
 
 const origin = new URL(config.origin);
+if (origin.protocol !== "https:" || origin.username || origin.password ||
+    origin.pathname !== "/" || origin.search || origin.hash) {
+    throw new Error("Gyro requires an HTTPS origin.");
+}
+const signedUpdates = app.isPackaged && config.signedUpdates === true;
 let window;
-let updateState = { phase: "checking", version: "", percent: 0 };
+let updateState = { phase: signedUpdates ? "checking" : "manual", version: "", percent: 0 };
 let downloading = false;
 let checking = false;
 const notifications = new Set();
@@ -29,7 +34,11 @@ function readWindowState() {
             const visibleHeight = Math.min(y + height, workArea.y + workArea.height) - Math.max(y, workArea.y);
             return visibleWidth >= 80 && visibleHeight >= 60;
         });
-        return visible ? state : null;
+        return visible ? {
+            bounds: { x, y, width, height },
+            isMaximized: state.isMaximized === true,
+            isFullScreen: state.isFullScreen === true
+        } : null;
     } catch {
         return null;
     }
@@ -57,7 +66,8 @@ function saveWindowState(target) {
 function allowed(url) {
     try {
         const target = new URL(url);
-        return target.origin === origin.origin || target.origin === "https://discord.com";
+        return target.protocol === "https:" && !target.username && !target.password &&
+            (target.origin === origin.origin || target.origin === "https://discord.com");
     } catch {
         return false;
     }
@@ -67,7 +77,10 @@ function openLink(url, event) {
     if (allowed(url)) return;
     event.preventDefault();
     try {
-        if (new URL(url).protocol === "https:") shell.openExternal(url).catch(console.error);
+        const target = new URL(url);
+        if (target.protocol === "https:" && !target.username && !target.password) {
+            shell.openExternal(target.href).catch(() => console.warn("Could not open external link."));
+        }
     } catch {
         // Block malformed and non-web navigation.
     }
@@ -134,7 +147,7 @@ async function checkRooms() {
     try {
         const endpoint = new URL("/gyro/api/room-alerts", origin).href;
         const [cookie] = await session.defaultSession.cookies.get({ url: endpoint, name: "gyro_session" });
-        if (!cookie) {
+        if (!cookie?.secure || !/^[a-f0-9]{64}$/.test(cookie.value)) {
             seenRooms.clear();
             return;
         }
@@ -173,7 +186,8 @@ function setUpdate(phase, changes = {}) {
 function trustedPage(url) {
     try {
         const page = new URL(url);
-        return page.origin === origin.origin && page.pathname === "/gyro/app.html";
+        return page.protocol === "https:" && !page.username && !page.password &&
+            page.origin === origin.origin && page.pathname === "/gyro/app.html";
     } catch {
         return false;
     }
@@ -192,7 +206,7 @@ function focusGyro() {
 }
 
 function downloadUpdate() {
-    if (downloading || !["available", "download-error"].includes(updateState.phase)) return;
+    if (!signedUpdates || downloading || !["available", "download-error"].includes(updateState.phase)) return;
     downloading = true;
     setUpdate("downloading", { percent: 0 });
     autoUpdater.downloadUpdate().catch(() => {
@@ -201,7 +215,7 @@ function downloadUpdate() {
 }
 
 async function checkForUpdates() {
-    if (config.manualUpdates || !app.isPackaged || checking || downloading || updateState.phase === "ready") return;
+    if (!signedUpdates || checking || downloading || updateState.phase === "ready") return;
     checking = true;
     setUpdate("checking");
     try {
@@ -229,7 +243,7 @@ if (!app.requestSingleInstanceLock()) {
         Menu.setApplicationMenu(null);
         ipcMain.handle("gyro-update:state", event => trustedUpdateSender(event) ? updateState : null);
         ipcMain.on("gyro-update:action", (event, action) => {
-            if (!trustedUpdateSender(event)) return;
+            if (!signedUpdates || !trustedUpdateSender(event)) return;
             if (action === "download") downloadUpdate();
             if (action === "check") checkForUpdates();
             if (action === "install" && updateState.phase === "ready") autoUpdater.quitAndInstall();
@@ -237,6 +251,7 @@ if (!app.requestSingleInstanceLock()) {
         createWindow();
         checkRooms();
         setInterval(checkRooms, 15000).unref();
+        if (!signedUpdates) return;
         autoUpdater.autoDownload = false;
         autoUpdater.disableDifferentialDownload = true;
         autoUpdater.autoInstallOnAppQuit = true;

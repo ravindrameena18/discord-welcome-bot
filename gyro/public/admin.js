@@ -61,19 +61,23 @@
     window.clearTimeout(showMessage.timer);
     showMessage.timer = window.setTimeout(() => { node.hidden = true; }, 7000);
   }
+  let sessionVersion = 0;
   async function api(path, options = {}) {
+    const version = sessionVersion;
     const method = (options.method || "GET").toUpperCase();
     const headers = { Accept: "application/json", ...(options.body !== undefined ? { "Content-Type": "application/json" } : {}), ...(method !== "GET" && method !== "HEAD" ? { "X-Gyro-Request": "1" } : {}) };
     const response = await fetch("/gyro/api/admin" + path, {
-      method, credentials: "same-origin", headers,
+      method, credentials: "same-origin", headers, redirect: "error",
       ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {})
     });
+    if (version !== sessionVersion) throw new Error("Admin session changed.");
     if (response.status === 401) {
       showLogin("expired");
       throw new Error("Admin session expired. Sign in again.");
     }
     if (response.status === 204) return null;
     const data = await response.json().catch(() => ({}));
+    if (version !== sessionVersion) throw new Error("Admin session changed.");
     if (response.status === 403 && data.code === "ADMIN_ACCESS_REQUIRED") showLogin("not-authorized");
     if (!response.ok) throw new Error(data.error || "The request could not be completed.");
     return data;
@@ -178,6 +182,21 @@
     $("#view-root").focus({ preventScroll: true });
   }
   function showLogin(status = "") {
+    sessionVersion++;
+    state.adminRole = null;
+    state.action = null;
+    state.campaignRecipients.clear();
+    state.campaignSearchResults = [];
+    state.campaignSearchSequence++;
+    clearTimeout(state.campaignSearchTimer);
+    notificationInbox.items = [];
+    notificationInbox.pendingRefresh = null;
+    notificationInbox.open = false;
+    for (const dialog of document.querySelectorAll("dialog[open]")) dialog.close();
+    for (const id of ["#admin-name", "#player-title", "#player-details", "#dialog-copy", "#admin-notification-list", "#view-root"]) {
+      $(id).replaceChildren();
+    }
+    $("#action-form").reset();
     $("#admin-app").hidden = true;
     $("#login-panel").hidden = false;
     const text = {

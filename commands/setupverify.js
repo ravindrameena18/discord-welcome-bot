@@ -5,15 +5,20 @@ const {
     ActionRowBuilder,
     ButtonBuilder,
     ButtonStyle,
+    PermissionsBitField,
     AttachmentBuilder
 } = require("discord.js");
 
 module.exports = {
     data: new SlashCommandBuilder()
         .setName("setupverify")
-        .setDescription("Send the verify panel"),
+        .setDescription("Send the verify panel")
+        .setDefaultMemberPermissions(PermissionsBitField.Flags.ManageGuild),
 
     async execute(interaction) {
+        if (!interaction.guildId || !interaction.memberPermissions?.has(PermissionsBitField.Flags.ManageGuild)) {
+            return interaction.reply({ content: "Only server managers can post verification panels.", ephemeral: true });
+        }
 
         const imagePath = path.join(__dirname, "..", "verify.png");
         const attachment = new AttachmentBuilder(imagePath, { name: "verify.png" });

@@ -1,12 +1,13 @@
 require("dotenv").config();
 
 process.on("unhandledRejection", error => {
-    console.error("UNHANDLED PROMISE REJECTION:", error);
+    console.error("UNHANDLED PROMISE REJECTION:", error?.code || error?.name || "Error");
 });
 
 // Express HTTP Server (Required for Render Web Service port detection)
 const express = require("express");
 const app = express();
+app.disable("x-powered-by");
 const PORT = process.env.PORT || 3000;
 
 const connectDB = require("./database/mongoose");
@@ -50,7 +51,7 @@ client.rest.on("rateLimited", info => {
 });
 
 function logDiscordConnectionError(label, error) {
-    console.error(`${label}:`, error?.code || error?.name || "Error", error?.message || "Unknown Discord connection error");
+    console.error(`${label}:`, error?.code || error?.name || "Error");
 }
 
 client.on("error", error => logDiscordConnectionError("DISCORD CLIENT ERROR", error));

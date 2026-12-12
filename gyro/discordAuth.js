@@ -85,7 +85,12 @@ function mountDiscordAuth(api, guildId, client) {
             const pending = await MobileLogin.exists(filter);
             return res.json({ status: pending ? "pending" : "expired" });
         }
-        if (login.result === "success") await startSession(req, res, login.userId, login.discordName, "discord", login.userId, guildId);
+        if (login.result === "success") {
+            if (await GyroPlayerBlock.exists({ guildId, userId: login.userId })) {
+                return res.json({ status: "blocked" });
+            }
+            await startSession(req, res, login.userId, login.discordName, "discord", login.userId, guildId);
+        }
         res.json({ status: login.result });
     });
 
@@ -129,6 +134,7 @@ function mountDiscordAuth(api, guildId, client) {
         try {
             const exchange = await fetch(base + "/oauth2/token", {
                 method: "POST",
+                redirect: "error",
                 headers: { "Content-Type": "application/x-www-form-urlencoded" },
                 body: new URLSearchParams({
                     client_id: config.clientId,
@@ -145,6 +151,7 @@ function mountDiscordAuth(api, guildId, client) {
 
             const memberResponse = await fetch(base + "/users/@me/guilds/" + encodeURIComponent(guildId) + "/member", {
                 headers: { Authorization: "Bearer " + token },
+                redirect: "error",
                 signal: AbortSignal.timeout(10000)
             });
             if (memberResponse.status === 404) return adminFlow ? finishAdmin("membership") : complete("membership");

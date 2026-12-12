@@ -38,11 +38,11 @@ const expires = { httpOnly: true, sameSite: "strict", path: "/gyro/api" };
 const secureCookies = req => req.secure || Boolean(process.env.GYRO_PUBLIC_ORIGIN?.trim().startsWith("https://"));
 
 function sessionId(req) {
-    const token = req.headers.cookie?.match(/(?:^|; )gyro_session=([a-f0-9]{64})(?:;|$)/)?.[1];
+    const token = req.headers.cookie?.match(/(?:^|;\s*)gyro_session=([a-f0-9]{64})(?:;|$)/)?.[1];
     return token && digest(token);
 }
 
-function limitRequests(max, interval, keyFor = req => req.gyroUser?._id || req.ip) {
+function limitRequests(max, interval, keyFor = req => req.gyroUser?._id || clientIp(req)) {
     const attempts = new Map();
     const cleanup = setInterval(() => {
         for (const [key, attempt] of attempts) {
@@ -129,10 +129,10 @@ function mountAuth(api, guildId) {
         next();
     });
 
-    const limitAuth = limitRequests(20, 10 * 60 * 1000, req => req.ip);
-    const limitRegistration = limitRequests(8, 10 * 60 * 1000, req => req.ip);
-    const limitEmailOtpByIp = limitRequests(10, 60 * 60 * 1000, req => req.ip);
-    const limitEmailOtpByAddress = limitRequests(3, 60 * 60 * 1000, req => normalizedEmail(req.body?.email) || req.ip);
+    const limitAuth = limitRequests(20, 10 * 60 * 1000, clientIp);
+    const limitRegistration = limitRequests(8, 10 * 60 * 1000, clientIp);
+    const limitEmailOtpByIp = limitRequests(10, 60 * 60 * 1000, clientIp);
+    const limitEmailOtpByAddress = limitRequests(3, 60 * 60 * 1000, req => normalizedEmail(req.body?.email) || clientIp(req));
     api.post("/auth/email-otp/request", limitEmailOtpByIp, limitEmailOtpByAddress, async (req, res) => {
         const email = normalizedEmail(req.body?.email);
         if (!validEmail(email)) {
@@ -187,29 +187,28 @@ function mountAuth(api, guildId) {
         }
         return res.json({ message: "Code requested. Check your inbox and spam folder." });
     });
-    api.post("/auth/email-otp/verify", limitRequests(20, 10 * 60 * 1000, req => req.ip), async (req, res) => {
+    api.post("/auth/email-otp/verify", limitRequests(20, 10 * 60 * 1000, clientIp), async (req, res) => {
         const email = normalizedEmail(req.body?.email);
         const code = typeof req.body?.code === "string" ? req.body.code.trim() : "";
         if (!validEmail(email) || !/^\d{6}$/.test(code)) {
             return res.status(400).json({ error: "Enter the six-digit code sent to your email." });
         }
         const now = new Date();
-        const challenge = await EmailVerification.findOne({
+        // Reserve one of the five attempts before checking the code. Concurrent
+        // submissions must each consume a separate attempt on this challenge.
+        const challenge = await EmailVerification.findOneAndUpdate({
             email, expiresAt: { $gt: now }, codeExpiresAt: { $gt: now },
             verifiedAt: { $exists: false }, attempts: { $lt: 5 }
-        }).lean();
+        }, { $inc: { attempts: 1 } }, { new: true }).lean();
         if (!challenge) return res.status(400).json({ error: "That code is invalid or expired. Request a new code." });
         const expected = Buffer.from(challenge.codeHash, "hex");
         const received = Buffer.from(emailVerificationDigest(email, code) || "", "hex");
         if (expected.length !== 32 || received.length !== 32 || !timingSafeEqual(expected, received)) {
-            await EmailVerification.updateOne({
-                _id: challenge._id, attempts: challenge.attempts, verifiedAt: { $exists: false }, expiresAt: { $gt: now }
-            }, { $inc: { attempts: 1 } });
             return res.status(400).json({ error: "That code is invalid or expired. Request a new code." });
         }
         const verificationToken = randomBytes(32).toString("hex");
         const updated = await EmailVerification.updateOne({
-            _id: challenge._id, codeHash: challenge.codeHash, attempts: challenge.attempts,
+            _id: challenge._id, codeHash: challenge.codeHash,
             verifiedAt: { $exists: false }, expiresAt: { $gt: now }, codeExpiresAt: { $gt: now }
         }, { $set: {
             verifiedAt: now,
@@ -315,7 +314,9 @@ function mountAuth(api, guildId) {
                 void notifyUser(account._id, "referral_reward_paid", { guildId, id: "welcome:" + guildId + ":" + account._id });
                 void notifyUser(referrerId, "referral_reward_paid", { guildId, id: "referral-bonus:" + guildId + ":" + account._id });
             }
-            await EmailVerification.deleteOne({ _id: emailVerification._id }).catch(error => {
+            await EmailVerification.deleteOne({
+                _id: emailVerification._id, verificationTokenHash: emailVerification.verificationTokenHash
+            }).catch(error => {
                 console.error("GYRO EMAIL OTP CLEANUP FAILED:", error.message || error);
             });
             try {

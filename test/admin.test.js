@@ -13,9 +13,10 @@ async function serve(t, app) {
     return "http://127.0.0.1:" + server.address().port;
 }
 
-test("clientIp accepts one valid Render ingress address and rejects spoofable chains", () => {
-    assert.equal(clientIp({ headers: { "cf-connecting-ip": "203.0.113.25" } }), "203.0.113.25");
-    assert.equal(clientIp({ headers: { "true-client-ip": "2001:db8::7" } }), "2001:db8::7");
+test("clientIp uses the Express proxy boundary and normalizes equivalent IP addresses", () => {
+    assert.equal(clientIp({ ip: "::ffff:203.0.113.25", headers: { "cf-connecting-ip": "203.0.113.26" } }), "203.0.113.25");
+    assert.equal(clientIp({ ip: "2001:0DB8::7", headers: { "true-client-ip": "2001:db8::8" } }), "2001:db8::7");
+    assert.equal(clientIp({ headers: { "cf-connecting-ip": "203.0.113.25", "true-client-ip": "203.0.113.25" } }), null);
     assert.equal(clientIp({ headers: { "cf-connecting-ip": "203.0.113.25, 198.51.100.9" } }), null);
     assert.equal(clientIp({ headers: { "cf-connecting-ip": "not-an-ip", "true-client-ip": "" } }), null);
     assert.equal(clientIp({ headers: { "x-forwarded-for": "203.0.113.25" } }), null);
@@ -115,6 +116,7 @@ test("tournament roster only reveals registered players to its server owner", as
             return { lean: async () => ({
                 name: "Fixture tournament",
                 status: "closed",
+                completedAt: new Date(),
                 participants: [
                     { userId: "player-a", status: "rejected", gameName: "Old name", gameUid: "111" },
                     { userId: "player-a", status: "approved", gameName: "New name", gameUid: "222" },
@@ -166,12 +168,13 @@ test("admin client boots before the player search controls are rendered", async 
     const elements = new Map();
     let playerControlsRendered = false;
     const document = {
+        querySelectorAll() { return []; },
         addEventListener(type, handler) { listeners.set(type, handler); },
         querySelector(selector) {
             if (!playerControlsRendered && ["#player-search-button", "#player-search"].includes(selector)) return null;
             if (!elements.has(selector)) elements.set(selector, {
                 hidden: true, textContent: "", className: "", value: "",
-                addEventListener() {}, close() {}, focus() {}
+                addEventListener() {}, close() {}, focus() {}, replaceChildren() {}, reset() {}
             });
             return elements.get(selector);
         }
@@ -181,9 +184,9 @@ test("admin client boots before the player search controls are rendered", async 
         requests.push(String(url));
         return { status: 401, ok: false };
     };
-    const window = { location: { href: "https://gyro.example.test/gyro/admin.html" } };
+    const window = { location: { href: "https://gyro.example.test/gyro/admin.html" }, addEventListener() {} };
     const history = { replaceState() {} };
-    vm.runInNewContext(source, { document, fetch, history, URL, URLSearchParams, window, setTimeout, clearTimeout, Intl }, { filename: "admin.js" });
+    vm.runInNewContext(source, { document, fetch, history, URL, URLSearchParams, window, setTimeout, clearTimeout, setInterval() {}, Intl }, { filename: "admin.js" });
     await new Promise(resolve => setImmediate(resolve));
     assert.equal(elements.get("#login-panel").hidden, false);
     assert.equal(elements.get("#login-message").hidden, true);
@@ -233,6 +236,6 @@ test("Discord OAuth callback never creates admin access for a non-owner", async 
         headers: { Cookie: cookie }, redirect: "manual"
     });
     assert.equal(callback.status, 302);
-    assert.match(callback.headers.get("location"), /admin\.html\?login=not-owner/);
+    assert.match(callback.headers.get("location"), /admin\.html\?login=not-authorized/);
     assert.doesNotMatch(callback.headers.get("set-cookie") || "", /gyro_admin_session=/);
 });

@@ -79,6 +79,7 @@ async function handleRoomDetailsInteraction(interaction) {
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const tournaments = await Tournament.find({
         guildId: interaction.guildId,
+        completedAt: null,
         participants: { $elemMatch: { userId: interaction.user.id, status: "approved" } }
     }).sort({ startsAt: -1 }).limit(50);
 

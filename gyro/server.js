@@ -21,7 +21,7 @@ const { mountGyroPushApi } = require("./pushApi");
 const { notifyUser } = require("../services/gyroPushNotifications");
 const { withWalletTransaction, creditBonusWallet } = require("../services/wallet");
 const { normalizePaymentReference, isDuplicatePaymentReference } = require("../services/paymentReference");
-const { proofExtension } = require("../services/paymentProof");
+const { isSupportedProof } = require("../services/paymentProof");
 const { getReferralProfile, consumeReferralPrompt, canApplySignupReferral, applySignupReferral, REFERRAL_REWARD } = require("../services/referrals");
 
 const publicDir = path.join(__dirname, "public");
@@ -83,7 +83,7 @@ function tournamentView(tournament, userId) {
     const { gameType, mode } = resolveTournamentGameModes(tournament);
     const lifecycleStatus = effectiveTournamentStatus(tournament);
     const entry = userId && participants.findLast(player => player.userId === userId);
-    const room = entry?.status === "approved" && roomCredentials?.recipientIds.includes(userId) &&
+    const room = !tournament.completedAt && entry?.status === "approved" && roomCredentials?.recipientIds?.includes(userId) &&
         !roomCredentialsExpired(roomCredentials)
         ? { id: roomCredentials.roomId, password: roomCredentials.password, expiresAt: new Date(+roomCredentials.sentAt + ROOM_CREDENTIAL_TTL_MS) }
         : null;
@@ -110,6 +110,8 @@ function mountGyro(app, client) {
         res.set({
             "Content-Security-Policy": "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; object-src 'none'",
             "X-Content-Type-Options": "nosniff",
+            "X-Frame-Options": "DENY",
+            "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
             "Referrer-Policy": "no-referrer"
         });
         next();
@@ -118,6 +120,11 @@ function mountGyro(app, client) {
     app.get("/health", (req, res) => res.send("Discord Bot is running!"));
     app.get("/gyro/gyro-admin-dashboard-preview.html", (req, res) => res.redirect(302, "/gyro/admin.html"));
     app.get("/gyro/app.html", (req, res, next) => {
+        res.vary("User-Agent");
+        if (req.get("User-Agent")?.includes("GyroAndroid")) {
+            res.set("Content-Security-Policy", "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; frame-src 'none'; form-action 'self'; object-src 'none'");
+            return next();
+        }
         if (!desktopAdConfig().enabled) return next();
         const nonce = randomBytes(18).toString("base64");
         const csp = [
@@ -126,6 +133,7 @@ function mountGyro(app, client) {
             "frame-ancestors 'none'",
             "form-action 'self'",
             "object-src 'none'",
+            // Keep the Google Publisher Tag compatibility policy on the ad-supported web page only.
             `script-src 'nonce-${nonce}' 'unsafe-inline' 'unsafe-eval' 'strict-dynamic' https: http:`,
             "style-src 'self' 'unsafe-inline' https:",
             "img-src 'self' data: blob: https:",
@@ -352,6 +360,7 @@ function mountGyro(app, client) {
         const userId = req.gyroUser._id;
         const rooms = await Tournament.find({
             guildId,
+            completedAt: null,
             "roomCredentials.recipientIds": userId,
             "roomCredentials.sentAt": { $gt: new Date(Date.now() - ROOM_CREDENTIAL_TTL_MS) },
             participants: { $elemMatch: { userId, status: "approved" } }
@@ -381,17 +390,15 @@ function mountGyro(app, client) {
         const amount = Number(amountText);
         const payerName = text(req.body?.payerName, 80);
         const paymentReference = normalizePaymentReference(req.body?.paymentReference);
-        const extension = proofExtension(req.file?.buffer);
         if (!/^\d+$/.test(amountText) || amount < MIN_DEPOSIT || amount > MAX_AMOUNT || !payerName ||
-            !paymentReference || !extension) {
+            !paymentReference || !isSupportedProof(req.file?.buffer, req.file?.mimetype)) {
             return res.status(400).json({ error: "Enter a valid amount, payer name and payment reference, and upload a PNG, JPG or WebP screenshot up to 8 MB." });
         }
         const transactionId = randomUUID();
         let sent;
         try {
             sent = await submitWalletDeposit(client, guildId, req.gyroUser._id, {
-                transactionId, amount, payerName, paymentReference, proofBuffer: req.file.buffer,
-                storedName: "deposit-" + transactionId + "." + extension
+                transactionId, amount, payerName, paymentReference, proofBuffer: req.file.buffer
             });
         } catch (error) {
             if (isDuplicatePaymentReference(error)) {
@@ -435,7 +442,7 @@ function mountGyro(app, client) {
         if (error instanceof multer.MulterError || error.status === 400 || error.status === 413) {
             return res.status(400).json({ error: "Check the form fields and upload a single screenshot up to 8 MB." });
         }
-        console.error("GYRO API FAILED:", error.message);
+        console.error("GYRO API FAILED:", error.code || error.name || "Error");
         res.status(503).json({ error: "Gyro is temporarily unavailable. Please try again." });
     });
 }

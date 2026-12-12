@@ -41,7 +41,7 @@ module.exports = {
         const tournament = await Tournament.findOne({ _id: tournamentId, guildId: interaction.guildId });
         if (!tournament) return interaction.editReply("I could not find that tournament in this server.");
 
-        const participant = tournament.participants.find(entry => entry.userId === interaction.user.id);
+        const participant = tournament.participants.findLast(entry => entry.userId === interaction.user.id);
         if (!participant) return interaction.editReply("You do not have an entry in this tournament.");
 
         if (participant.status === "pending") {
@@ -62,7 +62,7 @@ module.exports = {
             return interaction.editReply({ embeds: [expiredEmbed(tournament)] });
         }
 
-        if (selectedForRoom && credentials) {
+        if (participant.status === "approved" && !tournament.completedAt && selectedForRoom && credentials) {
             return interaction.editReply({
                 embeds: [new EmbedBuilder()
                     .setColor("Green")

@@ -68,6 +68,7 @@ public final class GyroFirebaseMessagingService extends FirebaseMessagingService
             ? new Notification.Builder(this, channel)
             : new Notification.Builder(this);
         builder.setSmallIcon(R.drawable.gyro_icon)
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(new Notification.BigTextStyle().bigText(body))

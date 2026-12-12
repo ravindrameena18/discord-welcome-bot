@@ -1,16 +1,23 @@
 const { isIP } = require("node:net");
 
-// Render's edge overwrites these client-IP headers. Do not use the leftmost
-// X-Forwarded-For entry: Render appends its own address to caller-supplied chains.
-function clientIp(req) {
-    for (const header of ["cf-connecting-ip", "true-client-ip"]) {
-        const value = req?.headers?.[header];
-        if (typeof value !== "string") continue;
-        const candidate = value.trim();
-        if (!candidate || candidate.includes(",") || isIP(candidate) === 0) continue;
-        return candidate;
-    }
-    return null;
+function normalizeIp(value) {
+    if (typeof value !== "string") return null;
+    const address = value.trim();
+    if (address.includes("%")) return null;
+    const family = isIP(address);
+    if (family === 4) return address;
+    if (family !== 6) return null;
+    const canonical = new URL("http://[" + address + "]/").hostname.slice(1, -1);
+    const mapped = /^::ffff:([a-f0-9]+):([a-f0-9]+)$/.exec(canonical);
+    if (!mapped) return canonical;
+    const high = parseInt(mapped[1], 16);
+    const low = parseInt(mapped[2], 16);
+    return [high >> 8, high & 255, low >> 8, low & 255].join(".");
 }
 
-module.exports = { clientIp };
+// Express applies the configured proxy trust boundary before resolving req.ip.
+function clientIp(req) {
+    return normalizeIp(req?.ip) || normalizeIp(req?.socket?.remoteAddress);
+}
+
+module.exports = { clientIp, normalizeIp };

@@ -7,7 +7,7 @@ module.exports = async () => {
         console.log("✅ MongoDB Connected");
     } catch (err) {
         console.error("❌ MongoDB Connection Failed");
-        console.error(err);
+        console.error(err?.code || err?.name || "Error");
 
         process.exit(1);
     }

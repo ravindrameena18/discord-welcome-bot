@@ -4,7 +4,7 @@ const Tournament = require("../models/Tournament");
 const { playerDetailsFields } = require("../services/tournamentPlayerDetails");
 const { notifyUser } = require("../services/gyroPushNotifications");
 const { ROOM_CREDENTIAL_TTL_MS, scheduleRoomCredentialExpiry } = require("../services/roomCredentialExpiry");
-const { effectiveTournamentStatus } = require("../services/tournamentLifecycle");
+const { effectiveTournamentStatus, incompleteTournamentFilter } = require("../services/tournamentLifecycle");
 const { resolveTournamentGameModes } = require("../services/tournamentGameModes");
 
 module.exports = {
@@ -67,7 +67,15 @@ module.exports = {
             sentBy: interaction.user.id
         };
         tournament.roomCredentialsExpiredAt = null;
-        await tournament.save();
+        const saved = await Tournament.updateOne(
+            incompleteTournamentFilter(tournamentId, interaction.guildId),
+            { $set: {
+                roomLookup: tournament.roomLookup,
+                roomCredentials: tournament.roomCredentials,
+                roomCredentialsExpiredAt: null
+            } }
+        );
+        if (!saved.matchedCount) return interaction.editReply("This tournament is no longer ongoing.");
         scheduleRoomCredentialExpiry(tournament);
 
         const expiresAt = new Date(+tournament.roomCredentials.sentAt + ROOM_CREDENTIAL_TTL_MS);

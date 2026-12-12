@@ -1,5 +1,14 @@
 (() => {
-    const androidAds = window.GyroAndroidAds;
+    const channel = window.GyroAdChannel;
+    const send = data => channel.postMessage(JSON.stringify(data));
+    // The hosted player also serves older installed APKs during rollout.
+    const androidAds = channel?.postMessage ? {
+        isEnabled: () => true,
+        setBannerVisible: visible => send({ action: "banner", visible }),
+        setBannerPosition: (top, visible) => send({ action: "position", top, visible }),
+        showRewarded: () => send({ action: "reward" }),
+        openPrivacyOptions: () => send({ action: "privacy" })
+    } : window.GyroAndroidAds;
     if (androidAds?.isEnabled?.()) document.documentElement.classList.add("gyro-native-ad-underlay");
     const card = document.getElementById("gyro-reward-ad");
     const watchButton = document.getElementById("gyro-watch-ad");
@@ -370,12 +379,13 @@
         card.hidden = false;
         if (androidAds.privacyOptionsRequired?.()) privacyButton.hidden = false;
         setButton("Loading videos…", true);
-        if (!androidAds.canRequestAds?.()) {
+        if (channel?.postMessage) send({ action: "state" });
+        else if (!androidAds.canRequestAds?.()) {
             setButton("Ads unavailable", true);
             if (status) status.textContent = "Ad consent is being checked. Gyro remains fully usable while ads are unavailable.";
         }
         androidAds.setBannerVisible(false);
-    } else if (!androidAds) {
+    } else if (!androidAds && !navigator.userAgent.includes("GyroAndroid")) {
         void setupDesktopAds();
     }
 

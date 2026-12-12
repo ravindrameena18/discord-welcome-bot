@@ -20,7 +20,7 @@ const { withWalletTransaction, ensureWallet, debitWallet, creditWallet, creditLo
 const { reviewWalletRequest } = require("../services/walletAdminReview");
 const { depositOfferBonus } = require("../services/depositOffer");
 const { normalizePaymentReference, isDuplicatePaymentReference } = require("../services/paymentReference");
-const { isSupportedProof } = require("../services/paymentProof");
+const { proofExtension, isSupportedProof, safeProofUrl, downloadProof } = require("../services/paymentProof");
 const { notifyAdmins } = require("../services/gyroPushNotifications");
 
 const MIN_DEPOSIT = 10;
@@ -29,7 +29,6 @@ const MAX_AMOUNT = 100000;
 const MAX_PROOF_BYTES = 8 * 1024 * 1024;
 const PANEL_MARKER = "GYRO_WALLET_PANEL_V1";
 const QR_FILE_NAME = "wallet-payment-qr.png";
-const PROOF_EXTENSIONS = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
 
 function amountText(amount) {
     return "₹" + Number(amount).toLocaleString("en-IN");
@@ -339,7 +338,9 @@ function buildWalletReviewComponents(transaction) {
 
 async function postStaffReview(client, transaction, proofAttachment = null) {
     const staffChannel = await client.channels.fetch(config.WALLET_STAFF_CHANNEL_ID).catch(() => null);
-    if (!staffChannel?.isTextBased()) throw new Error("The private wallet-review channel is unavailable.");
+    if (!staffChannel?.isTextBased() || staffChannel.guildId !== transaction.guildId) {
+        throw new Error("The private wallet-review channel is unavailable.");
+    }
 
     const files = proofAttachment ? [proofAttachment] : [];
     const message = await staffChannel.send({
@@ -349,10 +350,11 @@ async function postStaffReview(client, transaction, proofAttachment = null) {
         allowedMentions: transaction.userId.startsWith("gyro_") ? { parse: [] } : { users: [transaction.userId] }
     });
 
-    const uploadedProofUrl = message.attachments.first()?.url || null;
+    const uploadedProofUrl = safeProofUrl(message.attachments.first()?.url);
     try {
+        if (proofAttachment && !uploadedProofUrl) throw new Error("Payment proof could not be saved.");
         const saved = await WalletTransaction.updateOne(
-            { _id: transaction._id, status: "pending" },
+            { _id: transaction._id, guildId: transaction.guildId, status: "pending", reviewMessageId: null },
             { $set: { reviewMessageId: message.id, ...(uploadedProofUrl ? { proofUrl: uploadedProofUrl } : {}) } }
         );
         if (saved.modifiedCount !== 1) throw new Error("Wallet review transaction could not be linked to its staff message.");
@@ -387,21 +389,16 @@ async function handleDepositSubmit(interaction) {
     }
 
     const transactionId = randomUUID();
-    const response = await fetch(proof.url);
-    if (!response.ok) return interaction.editReply("Could not read the uploaded screenshot. Please submit the request again.");
-    const proofBuffer = Buffer.from(await response.arrayBuffer());
-    if (!proofBuffer.length || proofBuffer.length > MAX_PROOF_BYTES) {
-        return interaction.editReply("The screenshot must be no larger than 8 MB.");
-    }
+    const proofBuffer = await downloadProof(proof.url, MAX_PROOF_BYTES).catch(() => null);
+    if (!proofBuffer) return interaction.editReply("Could not read the uploaded screenshot. Please submit the request again.");
     if (!isSupportedProof(proofBuffer, proof.contentType)) {
         return interaction.editReply("The uploaded file content does not match its PNG, JPG, or WebP image type.");
     }
-    const storedName = "deposit-" + transactionId + "." + PROOF_EXTENSIONS[proof.contentType];
 
     let sent;
     try {
         sent = await submitWalletDeposit(interaction.client, interaction.guildId, interaction.user.id, {
-            transactionId, amount, payerName, paymentReference, proofBuffer, storedName
+            transactionId, amount, payerName, paymentReference, proofBuffer
         });
     } catch (error) {
         if (isDuplicatePaymentReference(error)) return interaction.editReply("This payment reference already has an active deposit request.");
@@ -412,7 +409,14 @@ async function handleDepositSubmit(interaction) {
         : "Your deposit request could not be sent to staff. Please try again later.");
 }
 
-async function submitWalletDeposit(client, guildId, userId, { transactionId, amount, payerName, paymentReference, proofBuffer, storedName }) {
+async function submitWalletDeposit(client, guildId, userId, { transactionId, amount, payerName, paymentReference, proofBuffer }) {
+    const extension = proofExtension(proofBuffer);
+    if (!extension || proofBuffer.length > MAX_PROOF_BYTES || !/^[a-f0-9-]{36}$/.test(transactionId) ||
+        !Number.isSafeInteger(amount) || amount < MIN_DEPOSIT || amount > MAX_AMOUNT ||
+        typeof payerName !== "string" || !payerName.trim() || payerName.length > 80) {
+        throw new TypeError("Invalid deposit request.");
+    }
+    const storedName = "deposit-" + transactionId + "." + extension;
     paymentReference = normalizePaymentReference(paymentReference);
     if (!paymentReference) throw new Error("A valid payment reference is required.");
     await WalletTransaction.init();
@@ -442,7 +446,7 @@ async function submitWalletDeposit(client, guildId, userId, { transactionId, amo
 }
 
 function validUpiId(value) {
-    return /^[a-zA-Z0-9._-]{2,80}@[a-zA-Z0-9.-]{2,40}$/.test(value);
+    return typeof value === "string" && /^[a-zA-Z0-9._-]{2,80}@[a-zA-Z0-9.-]{2,40}$/.test(value);
 }
 
 async function handleWithdrawalSubmit(interaction) {
@@ -463,6 +467,10 @@ async function handleWithdrawalSubmit(interaction) {
 }
 
 async function submitWalletWithdrawal(client, guildId, userId, { amount, accountName, upiId }) {
+    if (!Number.isSafeInteger(amount) || amount < MIN_WITHDRAWAL || amount > MAX_AMOUNT ||
+        typeof accountName !== "string" || !accountName.trim() || accountName.length > 80 || !validUpiId(upiId)) {
+        return { ok: false, status: 400, message: "Invalid withdrawal details." };
+    }
     const transactionId = randomUUID();
     const result = await withWalletTransaction(async session => {
         await ensureWallet(session, guildId, userId);
