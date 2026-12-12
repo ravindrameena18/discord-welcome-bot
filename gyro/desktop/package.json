@@ -15,6 +15,12 @@
     "electron": "45.6.1",
     "electron-builder": "26.18.0"
   },
+  "overrides": {
+    "@electron/asar": "4.3.4",
+    "tar": "8.1.7",
+    "minimatch@>=7 <11.0.8": "11.0.12",
+    "glob": "14.0.6"
+  },
   "build": {
     "appId": "com.gyro.esports",
     "productName": "Gyro Esports",
