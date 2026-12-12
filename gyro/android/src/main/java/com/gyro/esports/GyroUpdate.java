@@ -8,8 +8,12 @@ import android.os.Looper;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.os.Build;
-import android.provider.Settings;
-import androidx.core.content.FileProvider;
+import android.provider.MediaStore;
+import android.content.ContentValues;
+import android.app.DownloadManager;
+import java.io.FileInputStream;
+import java.io.OutputStream;
+import android.widget.Toast;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -33,15 +37,7 @@ final class GyroUpdate {
 
     void resume() {
         handler.removeCallbacks(check);
-        if (waitingForSettings) {
-            waitingForSettings = false;
-            handler.post(() -> {
-                if (allowed()) install();
-                else retry("Install permission is off. You can enable it when you are ready.");
-            });
-        } else if (ready != null && !busy) {
-            handler.post(this::install);
-        }
+        if (ready != null) handler.post(this::showDownload);
         handler.postDelayed(check, 6000);
     }
 
@@ -82,7 +78,7 @@ final class GyroUpdate {
                 dialog = new AlertDialog.Builder(owner)
                     .setTitle("Gyro update available")
                     .setMessage("Version " + next.substring(6) +
-                        " is available. Download inside Gyro and confirm installation in Android.")
+                        " is available. Save the APK to Downloads, then open it from your Files app.")
                     .setNegativeButton("Later", null)
                     .setPositiveButton("Update", (d, which) -> download(next))
                     .show();
@@ -108,8 +104,8 @@ final class GyroUpdate {
 
     private volatile boolean cancelled;
     private boolean busy;
-    private boolean waitingForSettings;
-    private File ready;
+
+    private String ready;
 
     private boolean active() {
         return !owner.isFinishing() && !owner.isDestroyed() && LauncherActivity.foregroundActivity() == owner;
@@ -117,6 +113,15 @@ final class GyroUpdate {
 
     private void download(String version) {
         if (busy) return;
+        if (Build.VERSION.SDK_INT < 29) {
+            try {
+                owner.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(GyroRelease.downloadUrl(version)))
+                    .addCategory(Intent.CATEGORY_BROWSABLE));
+            } catch (RuntimeException error) {
+                retry("Open the Gyro download page in your browser.");
+            }
+            return;
+        }
         busy = true;
         cancelled = false;
         dialog = new AlertDialog.Builder(owner)
@@ -128,21 +133,21 @@ final class GyroUpdate {
                 offered = null;
             }).show();
         new Thread(() -> {
-            File result = null;
+            String result = null;
             try {
-                result = fetch(version);
+                result = saveDownload(fetch(version), version);
             } catch (Exception ignored) {
                 // Never pass a partial or unverified archive to Android.
             }
-            File apk = result;
+            String apk = result;
             handler.post(() -> {
                 busy = false;
                 if (owner.isDestroyed() || owner.isFinishing()) return;
                 dialog.dismiss();
                 if (cancelled) return;
                 ready = apk;
-                if (apk == null) retry("Could not download or verify the update.");
-                else install();
+                if (apk == null) retry("Could not download, verify or save the update. Check your connection and free space.");
+                else showDownload();
             });
         }, "gyro-apk-download").start();
     }
@@ -226,30 +231,56 @@ final class GyroUpdate {
             Arrays.equals(local.signatures, next.signatures);
     }
 
-    private boolean allowed() {
-        return Build.VERSION.SDK_INT < 26 || owner.getPackageManager().canRequestPackageInstalls();
-    }
-
-    private void install() {
-        if (!active() || ready == null) return;
+    @android.annotation.TargetApi(29)
+    private String saveDownload(File apk, String version) throws IOException {
+        if (cancelled) throw new IOException();
+        String name = "Gyro-Android-" + version.substring(6) + ".apk";
+        ContentValues fields = new ContentValues();
+        fields.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+        fields.put(MediaStore.MediaColumns.MIME_TYPE, "application/vnd.android.package-archive");
+        fields.put(MediaStore.MediaColumns.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS);
+        fields.put(MediaStore.MediaColumns.IS_PENDING, 1);
+        android.content.ContentResolver resolver = owner.getContentResolver();
+        Uri output = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, fields);
+        if (output == null) throw new IOException();
+        boolean published = false;
         try {
-            if (!allowed()) {
-                waitingForSettings = true;
-                owner.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                    Uri.parse("package:" + owner.getPackageName())));
-                return;
+            try (InputStream in = new FileInputStream(apk);
+                 OutputStream out = resolver.openOutputStream(output)) {
+                if (out == null) throw new IOException();
+                byte[] buffer = new byte[65536];
+                int count;
+                while ((count = in.read(buffer)) != -1) {
+                    if (cancelled) throw new IOException();
+                    out.write(buffer, 0, count);
+                }
             }
-            Uri uri = FileProvider.getUriForFile(owner, owner.getPackageName() + ".updates", ready);
-            owner.startActivity(new Intent(Intent.ACTION_VIEW)
-                .setDataAndType(uri, "application/vnd.android.package-archive")
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
-            ready = null;
-        } catch (RuntimeException error) {
-            waitingForSettings = false;
-            retry("Android could not open the installer.");
+            fields.clear();
+            fields.put(MediaStore.MediaColumns.IS_PENDING, 0);
+            if (cancelled || resolver.update(output, fields, null, null) != 1) throw new IOException();
+            published = true;
+            apk.delete();
+            return name;
+        } finally {
+            if (!published) resolver.delete(output, null, null);
         }
     }
 
+    private void showDownload() {
+        if (!active() || ready == null) return;
+        String name = ready;
+        ready = null;
+        dialog = new AlertDialog.Builder(owner).setTitle("Update downloaded")
+            .setMessage("Open " + name + " in Downloads to install it.")
+            .setNegativeButton("Later", null)
+            .setPositiveButton("Open Downloads", (d, w) -> {
+                try {
+                    owner.startActivity(new Intent(DownloadManager.ACTION_VIEW_DOWNLOADS));
+                } catch (RuntimeException error) {
+                    Toast.makeText(owner, "Open Files and select Downloads.", Toast.LENGTH_LONG).show();
+                }
+            }).show();
+    }
     private void retry(String message) {
         ready = null;
         if (!active()) {

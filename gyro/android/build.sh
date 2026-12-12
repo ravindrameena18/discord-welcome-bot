@@ -22,7 +22,7 @@ test -s "$apk"
 cp "$apk" "${1:-Gyro-Android.apk}"
 "$tools/apksigner" verify "${1:-Gyro-Android.apk}"
 permissions="$("$tools/aapt" dump permissions "${1:-Gyro-Android.apk}")"
-for permission in android.permission.INSTALL_PACKAGES \
+for permission in android.permission.REQUEST_INSTALL_PACKAGES android.permission.INSTALL_PACKAGES \
     android.permission.DELETE_PACKAGES android.permission.REQUEST_DELETE_PACKAGES \
     android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION; do
     if grep -Fq "$permission" <<< "$permissions"; then
