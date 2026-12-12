@@ -171,7 +171,6 @@ function showSection() {
     const modeRoute = homeModeRoutes.has(route);
     const mode = modeRoute ? homeModeRoutes.get(route) : "";
     if (mode !== activeHomeMode) selectedHomeFormat = mode === "Full Map" ? "Solo" : "";
-    const returningToModes = Boolean(activeHomeMode) && route === "#explore";
     activeHomeMode = mode;
     const exploreRoute = route === "#explore" || route === "#tournaments";
     const requestedRoute = modeRoute || exploreRoute ? "#home" : route;
@@ -202,7 +201,6 @@ function showSection() {
             heading.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
         });
     }
-    if (returningToModes) requestAnimationFrame(showSponsorOffer);
     if (active.hash === "#announcements") {
         showCommunityView(communityView);
     } else if (route === "#rooms") {
@@ -627,10 +625,8 @@ function showDialog(title, content, variant = "") {
     dialog.className = variant;
     const closeButton = select("close-dialog");
     const offerDialog = variant === "deposit-offer-dialog";
-    const sponsorDialog = variant === "sponsor-dialog";
-    closeButton.hidden = sponsorDialog;
     closeButton.textContent = offerDialog ? "×" : "Close";
-    closeButton.setAttribute("aria-label", offerDialog ? "Close deposit offer" : sponsorDialog ? "Close advertisement" : "Close dialog");
+    closeButton.setAttribute("aria-label", offerDialog ? "Close deposit offer" : "Close dialog");
     dialog.scrollTop = 0;
     if (!dialog.open) {
         dialogScroll = window.scrollY;
@@ -1094,33 +1090,6 @@ async function depositDialog() {
     else status.after(depositForm);
 }
 
-function showSponsorOffer() {
-    if (!["", "#home", "#explore", "#tournaments"].includes(location.hash) || document.hidden || dialog.open || !dashboard) return;
-    const source = document.querySelector(".gyro-sponsor a");
-    if (!source) return;
-    const key = "gyro-sponsor-session-v1";
-    try {
-        if (sessionStorage.getItem(key)) return;
-    } catch { /* Use the page flag when browser storage is unavailable. */ }
-    if (showSponsorOffer.shown) return;
-    const content = element("section", undefined, "gyro-sponsor");
-    const copy = element("div");
-    copy.append(element("strong", "SPONSORED OFFER"),
-        element("small", "Opens an external offer via Monetag. This closes automatically in 5 seconds."));
-    const link = source.cloneNode(true);
-    link.textContent = "Click";
-    link.ariaLabel = "Click to open external advertisement";
-    if (!isGyroWindows && !navigator.userAgent.includes("GyroAndroid")) link.target = "_blank";
-    link.addEventListener("click", () => dialog.close());
-    content.append(copy, link);
-    showDialog("Advertisement", content, "sponsor-dialog");
-    setTimeout(() => {
-        if (dialog.open && dialog.contains(content)) dialog.close();
-    }, 5000);
-    showSponsorOffer.shown = true;
-    try { sessionStorage.setItem(key, "1"); } catch { /* Page flag still applies. */ }
-}
-
 function showDepositOffer() {
     const content = element("section", undefined, "deposit-offer");
     const eyebrow = element("p", "GYRO ESPORTS · SPECIAL OFFER", "deposit-offer-eyebrow");
@@ -1153,14 +1122,6 @@ function queueInitialDepositOffer() {
         }
         depositOfferShown = true;
         showDepositOffer();
-        dialog.addEventListener("close", () => {
-            if (!dialog.classList.contains("deposit-offer-dialog")) return;
-            if (document.hidden) {
-                document.addEventListener("visibilitychange", showSponsorOffer, { once: true });
-            } else {
-                requestAnimationFrame(showSponsorOffer);
-            }
-        }, { once: true });
     };
     setTimeout(showWhenAvailable, 0);
 }
