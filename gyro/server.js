@@ -96,10 +96,13 @@ function mountGyro(app, client) {
     app.get("/", (req, res) => res.redirect("/gyro/"));
     app.get("/health", (req, res) => res.send("Discord Bot is running!"));
     app.get("/gyro/gyro-admin-dashboard-preview.html", (req, res) => res.redirect(302, "/gyro/admin.html"));
+    const androidPlayer = require("node:fs").readFileSync(path.join(publicDir, "app.html"), "utf8")
+        .replace(/<aside class="gyro-sponsor"[^>]*>[\s\S]*?<\/aside>/, "");
     app.get("/gyro/app.html", (req, res, next) => {
         res.vary("User-Agent");
         res.set("Content-Security-Policy", "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; frame-src 'none'; form-action 'self'; object-src 'none'");
         res.set("Cache-Control", "no-store");
+        if (/\bGyroAndroid\b/i.test(req.get("User-Agent") || "")) return res.send(androidPlayer);
         next();
     });
     app.use("/gyro/api", api);

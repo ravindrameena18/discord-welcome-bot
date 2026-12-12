@@ -374,7 +374,9 @@ test("Monetag frames are isolated and excluded from native shells", async t => {
             const appPage = await fetch(host + "/gyro/app.html", {headers: {"User-Agent": agent}});
             const native = await appPage.text();
             assert.doesNotMatch(native, /landing-ad|nap5k/);
-            assert.match(native, /uplcm.com/);
+            assert.match(native, /home-status-section/);
+            if (agent === "GyroAndroid") assert.doesNotMatch(native, /uplcm|gyro-sponsor|External offer/);
+            else assert.match(native, /uplcm.com/);
         }
         assert.equal((await fetch(host + "/gyro/landing-ad")).status, 404);
         const frame = await fetch(host + "/gyro/landing-ad", {
