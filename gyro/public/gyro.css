@@ -623,6 +623,7 @@ input::-webkit-inner-spin-button, input::-webkit-outer-spin-button { -webkit-app
 .home-community-footer{margin-top:.4rem;padding:1.2rem 0 .3rem}
 .home-community-footer>div{margin-bottom:.75rem}
 .home-community-footer .landing-social-links{grid-template-columns:repeat(4,minmax(0,1fr))}
+.gyro-ipp{display:block;width:100%;max-width:540px;margin:1rem auto;border:0;border-radius:1rem;background:#171b25}
 .gyro-sponsor{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.7rem;padding:.8rem 1rem;border:1px solid #665436;border-radius:1rem;background:linear-gradient(110deg,#302719,#181b26);color:#ffdc87}
 .gyro-sponsor strong{font-size:.68rem;letter-spacing:.14em}
 .gyro-sponsor small{display:block;margin-top:.25rem;color:#d2d5df;font-size:.8rem}

@@ -103,6 +103,32 @@ function mountGyro(app, client) {
         next();
     });
     app.use("/gyro/api", api);
+    // Keep third-party scripts off the player, wallet and admin origins' DOM.
+    if (process.env.GYRO_MONETAG_LANDING_IPP !== "0") {
+        const page = name => require("node:fs").readFileSync(path.join(publicDir, name), "utf8");
+        const slot = '<iframe title="Monetag advertisement" class="gyro-ipp" height="190" loading="lazy" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" src="/gyro/landing-ad"></iframe>';
+        const landing = page("index.html").replace('<section class="landing-community"', slot + '<section class="landing-community"');
+        const player = page("app.html").replace('<footer class="social-footer', slot + '<footer class="social-footer');
+        app.get(["/gyro/", "/gyro/index.html", "/gyro/app.html"], (req, res, next) => {
+            res.vary("User-Agent");
+            if (/GyroAndroid|GyroWindows|Electron\/|; wv\)/i.test(req.get("User-Agent") || "")) return next();
+            const isPlayer = req.path.endsWith("/app.html");
+            if (isPlayer) {
+                res.set("Content-Security-Policy", res.get("Content-Security-Policy").replace("frame-src 'none'", "frame-src 'self'"));
+            }
+            res.set("Cache-Control", "no-store").send(isPlayer ? player : landing);
+        });
+        app.get("/gyro/landing-ad", (req, res) => {
+            if (req.get("Sec-Fetch-Dest") !== "iframe" || req.get("Sec-Fetch-Site") !== "same-origin") {
+                return res.sendStatus(404);
+            }
+            res.set({
+                "Cache-Control": "no-store",
+                "X-Frame-Options": "SAMEORIGIN",
+                "Content-Security-Policy": "sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox; default-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'; script-src https://nap5k.com; style-src 'unsafe-inline'; img-src https: data:; connect-src https:"
+            }).send('<!doctype html><html><head><meta charset="utf-8"><title>Advertisement</title><script data-zone="12477534" src="https://nap5k.com/tag.min.js" async></script></head><body style="background:#171b25;color:#ccc;font:11px sans-serif">ADVERTISEMENT</body></html>');
+        });
+    }
     app.use("/gyro", express.static(publicDir));
 
     api.use((req, res, next) => {

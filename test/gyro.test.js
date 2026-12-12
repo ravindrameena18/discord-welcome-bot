@@ -350,3 +350,41 @@ test("deposit screenshot type must match its actual image signature", () => {
     assert.equal(isSupportedProof(png, "image/jpeg"), false);
     assert.equal(isSupportedProof(Buffer.from("not an image"), "image/png"), false);
 });
+
+test("Monetag frames are isolated and excluded from native shells", async t => {
+    for (const enabled of ["0", "1"]) {
+        const previous = process.env.GYRO_MONETAG_LANDING_IPP;
+        const app = express();
+        try {
+            process.env.GYRO_MONETAG_LANDING_IPP = enabled;
+            mountGyro(app, { isReady: () => false });
+        } finally {
+            if (previous === undefined) delete process.env.GYRO_MONETAG_LANDING_IPP;
+            else process.env.GYRO_MONETAG_LANDING_IPP = previous;
+        }
+        const host = await serve(t, app);
+        const page = await (await fetch(host + "/gyro/")).text();
+        assert.equal(page.includes("/gyro/landing-ad"), enabled === "1");
+        assert.doesNotMatch(page, /nap5k|allow-same-origin/);
+        const player = await fetch(host + "/gyro/app.html");
+        const html = await player.text();
+        assert.equal(html.includes("/gyro/landing-ad"), enabled === "1");
+        assert.doesNotMatch(html, /nap5k|allow-same-origin/);
+        for (const agent of ["GyroAndroid", "GyroWindows"]) {
+            const appPage = await fetch(host + "/gyro/app.html", {headers: {"User-Agent": agent}});
+            const native = await appPage.text();
+            assert.doesNotMatch(native, /landing-ad|nap5k/);
+            assert.match(native, /uplcm.com/);
+        }
+        assert.equal((await fetch(host + "/gyro/landing-ad")).status, 404);
+        const frame = await fetch(host + "/gyro/landing-ad", {
+            headers: { "Sec-Fetch-Dest": "iframe", "Sec-Fetch-Site": "same-origin" }
+        });
+        assert.equal(frame.status, enabled === "1" ? 200 : 404);
+        if (enabled === "1") {
+            assert.match(await frame.text(), /12477534/);
+            assert.match(frame.headers.get("content-security-policy"), /sandbox allow-scripts/);
+            assert.doesNotMatch(frame.headers.get("content-security-policy"), /allow-same-origin/);
+        }
+    }
+});
