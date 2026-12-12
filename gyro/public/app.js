@@ -171,6 +171,7 @@ function showSection() {
     const modeRoute = homeModeRoutes.has(route);
     const mode = modeRoute ? homeModeRoutes.get(route) : "";
     if (mode !== activeHomeMode) selectedHomeFormat = mode === "Full Map" ? "Solo" : "";
+    const returningToModes = Boolean(activeHomeMode) && route === "#explore";
     activeHomeMode = mode;
     const exploreRoute = route === "#explore" || route === "#tournaments";
     const requestedRoute = modeRoute || exploreRoute ? "#home" : route;
@@ -195,11 +196,13 @@ function showSection() {
     }
     if (exploreRoute) {
         requestAnimationFrame(() => {
+            if (location.hash !== route) return;
             const heading = select("home-modes-heading");
             heading.focus({ preventScroll: true });
             heading.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
         });
     }
+    if (returningToModes) requestAnimationFrame(showSponsorOffer);
     if (active.hash === "#announcements") {
         showCommunityView(communityView);
     } else if (route === "#rooms") {
@@ -1089,6 +1092,29 @@ async function depositDialog() {
     else status.after(depositForm);
 }
 
+function showSponsorOffer() {
+    if ((!isGyroWindows && !navigator.userAgent.includes("GyroAndroid")) ||
+        location.hash !== "#explore" || document.hidden || dialog.open || !dashboard) return;
+    const source = document.querySelector(".gyro-sponsor a");
+    if (!source) return;
+    const key = "gyro-sponsor-last-shown";
+    try {
+        const now = Date.now();
+        if (now - Number(localStorage.getItem(key)) < 86400000) return;
+        localStorage.setItem(key, String(now));
+    } catch {
+        return;
+    }
+    const content = element("section", undefined, "gyro-sponsor");
+    const copy = element("div");
+    copy.append(element("strong", "SPONSORED OFFER"),
+        element("small", "Opens an external offer via Monetag. Viewing is optional and gives no reward."));
+    const link = source.cloneNode(true);
+    link.addEventListener("click", () => dialog.close());
+    content.append(copy, link, button("Continue to game modes", () => dialog.close(), "secondary"));
+    showDialog("Advertisement", content, "sponsor-dialog");
+}
+
 function showDepositOffer() {
     const content = element("section", undefined, "deposit-offer");
     const eyebrow = element("p", "GYRO ESPORTS · SPECIAL OFFER", "deposit-offer-eyebrow");
@@ -1569,7 +1595,7 @@ function refreshDashboard({ reuse = false } = {}) {
 
 select("close-dialog").addEventListener("click", () => dialog.close());
 dialog.addEventListener("click", event => {
-    if (dialog.classList.contains("deposit-offer-dialog") && event.target === dialog) dialog.close();
+    if (dialog.matches(".deposit-offer-dialog, .sponsor-dialog") && event.target === dialog) dialog.close();
 });
 dialog.addEventListener("close", () => {
     if (dialog.open) return;
