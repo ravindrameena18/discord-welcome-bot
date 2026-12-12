@@ -1,8 +1,7 @@
 const express = require("express");
 const multer = require("multer");
 const path = require("node:path");
-const fs = require("node:fs");
-const { randomUUID, randomBytes } = require("node:crypto");
+const { randomUUID } = require("node:crypto");
 const Tournament = require("../models/Tournament");
 const { effectiveTournamentStatus } = require("../services/tournamentLifecycle");
 const Wallet = require("../models/Wallet");
@@ -28,28 +27,6 @@ const publicDir = path.join(__dirname, "public");
 const upload = multer({ limits: { fileSize: MAX_PROOF_BYTES, files: 1, fields: 4, parts: 6, fieldSize: 1024 } }).single("proof");
 const MAX_CONCURRENT_DEPOSITS = 2;
 let activeDeposits = 0;
-
-function desktopAdConfig() {
-    const mode = (process.env.GYRO_DESKTOP_ADS_MODE || "disabled").trim().toLowerCase();
-    if (!(["disabled", "test", "live"].includes(mode))) return { enabled: false, mode: "disabled" };
-    if (mode === "disabled") return { enabled: false, mode };
-    if (mode === "test") return {
-        enabled: true,
-        mode,
-        bannerUnitPath: "/6355419/Travel/Europe/France/Paris",
-        rewardedUnitPath: "/22639388115/rewarded_web_example"
-    };
-    const networkCode = (process.env.GYRO_GAM_NETWORK_CODE || "").trim();
-    const bannerUnitPath = (process.env.GYRO_GAM_BANNER_AD_UNIT_PATH || "").trim();
-    const rewardedUnitPath = (process.env.GYRO_GAM_REWARDED_AD_UNIT_PATH || "").trim();
-    if (!/^\d+$/.test(networkCode)) return { enabled: false, mode: "disabled" };
-    const validPath = value => new RegExp("^/" + networkCode + "/[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*$").test(value);
-    const privacyReady = process.env.GYRO_GAM_PRIVACY_CONFIGURED === "1";
-    if (!validPath(bannerUnitPath) || !validPath(rewardedUnitPath) || !privacyReady) {
-        return { enabled: false, mode: "disabled" };
-    }
-    return { enabled: true, mode, bannerUnitPath, rewardedUnitPath, privacyOptionsAvailable: true };
-}
 
 function boundedDeposit(handler) {
     return async (req, res) => {
@@ -121,38 +98,9 @@ function mountGyro(app, client) {
     app.get("/gyro/gyro-admin-dashboard-preview.html", (req, res) => res.redirect(302, "/gyro/admin.html"));
     app.get("/gyro/app.html", (req, res, next) => {
         res.vary("User-Agent");
-        if (req.get("User-Agent")?.includes("GyroAndroid")) {
-            res.set("Content-Security-Policy", "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; frame-src 'none'; form-action 'self'; object-src 'none'");
-            return next();
-        }
-        if (!desktopAdConfig().enabled) return next();
-        const nonce = randomBytes(18).toString("base64");
-        const csp = [
-            "default-src 'self'",
-            "base-uri 'none'",
-            "frame-ancestors 'none'",
-            "form-action 'self'",
-            "object-src 'none'",
-            // Keep the Google Publisher Tag compatibility policy on the ad-supported web page only.
-            `script-src 'nonce-${nonce}' 'unsafe-inline' 'unsafe-eval' 'strict-dynamic' https: http:`,
-            "style-src 'self' 'unsafe-inline' https:",
-            "img-src 'self' data: blob: https:",
-            "font-src 'self' data: https:",
-            "connect-src 'self' https: wss:",
-            "frame-src 'self' https:",
-            "media-src 'self' blob: data: https:",
-            "worker-src 'self' blob:"
-        ].join("; ");
-        fs.readFile(path.join(publicDir, "app.html"), "utf8", (error, html) => {
-            if (error) return next(error);
-            const securedHtml = html.replace(/<script\b/g, `<script nonce="${nonce}"`);
-            res.set({
-                "Content-Security-Policy": csp,
-                "Cache-Control": "no-store",
-                "Referrer-Policy": "strict-origin-when-cross-origin"
-            });
-            res.type("html").send(securedHtml);
-        });
+        res.set("Content-Security-Policy", "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; frame-src 'none'; form-action 'self'; object-src 'none'");
+        res.set("Cache-Control", "no-store");
+        next();
     });
     app.use("/gyro/api", api);
     app.use("/gyro", express.static(publicDir));
@@ -165,7 +113,7 @@ function mountGyro(app, client) {
         next();
     });
     api.get("/ad-config", (req, res) => {
-        res.json(desktopAdConfig());
+        res.json({ enabled: false });
     });
     api.use((req, res, next) => {
         if (!guildId) return res.status(503).json({ error: "Gyro is waiting for its Discord server configuration." });

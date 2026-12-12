@@ -176,7 +176,11 @@ function showSection() {
     const requestedRoute = modeRoute || exploreRoute ? "#home" : route;
     const supportedRoute = sectionLinks.some(link => link.hash === requestedRoute);
     const viewRoute = supportedRoute ? requestedRoute : "#home";
-    window.GyroAds?.setHomeActive(!modeRoute && viewRoute === "#home");
+    try {
+        if (localStorage.getItem("gyro-profile-frame-earned-v1") === "1") {
+            document.getElementById("profile-view-avatar")?.classList.add("gyro-profile-frame-earned");
+        }
+    } catch { /* Storage may be unavailable. */ }
     const active = sectionLinks.find(link => link.hash === viewRoute)
         || sectionLinks.find(link => link.hash === "#home") || sectionLinks[0];
     for (const link of sectionLinks) {

@@ -8,9 +8,8 @@
     <link rel="icon" href="/gyro/icon-192.png?v=silver-gr-clear">
     <link rel="apple-touch-icon" href="/gyro/icon-192.png?v=silver-gr-clear">
     <link rel="preload" as="image" href="/gyro/images/gyro-mode-custom.jpg?v=20261211-room-info-header-v1" fetchpriority="low">
-    <link rel="stylesheet" href="/gyro/gyro.css?v=20261212-banner-under-dialog-v1">
-    <script src="/gyro/app.js?v=20261212-native-v2" defer></script>
-    <script src="/gyro/ads.js?v=20261212-native-v2" defer></script>
+    <link rel="stylesheet" href="/gyro/gyro.css?v=monetag-1">
+    <script src="/gyro/app.js?v=monetag-1" defer></script>
 </head>
 <body class="player-page is-booting">
     <div class="startup-skeleton" id="startup-skeleton" role="status" aria-label="Loading Gyro" aria-busy="true">
@@ -32,16 +31,6 @@
         <nav class="startup-bottom-nav" aria-hidden="true"><i class="skeleton-block"></i><i class="skeleton-block"></i><i class="skeleton-block"></i><i class="skeleton-block"></i><i class="skeleton-block"></i></nav>
     </div>
     <div class="desktop-title" aria-hidden="true"></div>
-    <div class="gyro-startup-offer" id="gyro-startup-offer" hidden>
-        <section class="gyro-startup-offer-dialog" role="dialog" aria-modal="true" aria-labelledby="gyro-startup-offer-title" aria-describedby="gyro-startup-offer-copy" tabindex="-1">
-            <button class="gyro-startup-offer-close" id="gyro-startup-offer-close" type="button" aria-label="Continue without watching">×</button>
-            <span class="home-eyebrow">OPTIONAL VIDEO OFFER</span>
-            <h2 id="gyro-startup-offer-title">Unlock a profile frame</h2>
-            <p id="gyro-startup-offer-copy">Choose to watch 2 short videos to unlock a cosmetic profile frame on this device. You can skip and use Gyro as usual.</p>
-            <button class="button" id="gyro-startup-watch" type="button">Watch 2 videos</button>
-            <button class="button secondary" id="gyro-startup-offer-skip" type="button">Continue to Gyro</button>
-        </section>
-    </div>
     <header class="topbar wrap">
         <div class="brand player-brand" id="player-brand"><img src="/gyro/gr-mark.png?v=1" alt="Gyro Esports"><span id="profile-trigger-name" hidden></span></div>
         <div class="actions">
@@ -124,10 +113,10 @@
                         </div>
                     </div>
                 </section>
-                <section class="gyro-banner-ad" id="gyro-banner-ad" aria-label="Advertisement" hidden>
-                    <span class="gyro-ad-label">ADVERTISEMENT</span>
-                    <div class="gyro-banner-slot" id="gyro-banner-slot"></div>
-                </section>
+                <aside class="gyro-sponsor" aria-label="Advertisement">
+                    <div><strong>ADVERTISEMENT</strong><small>External offer via Monetag</small></div>
+                    <a href="https://uplcm.com/4/12477554" rel="sponsored noopener noreferrer" referrerpolicy="no-referrer">View ad &#8599;</a>
+                </aside>
                 <section class="home-status-section" aria-labelledby="home-status-heading">
                     <h2 id="home-status-heading" class="sr-only">Tournament status</h2>
                     <div class="home-status-cards" id="home-status-cards"></div>
@@ -135,15 +124,6 @@
                 <section class="home-modes-section" id="home-modes-section" aria-labelledby="home-modes-heading">
                     <div class="home-section-heading"><div><span class="home-eyebrow">PICK YOUR PLAYSTYLE</span><h2 id="home-modes-heading" tabindex="-1">Explore game modes</h2></div></div>
                     <div class="home-mode-cards" id="home-mode-cards" role="group" aria-label="Choose a game mode"></div>
-                </section>
-                <section class="gyro-reward-ad" id="gyro-reward-ad" aria-labelledby="gyro-reward-ad-title" hidden>
-                    <div class="gyro-reward-ad-copy">
-                        <span class="home-eyebrow">OPTIONAL VIDEO REWARD</span>
-                        <h2 id="gyro-reward-ad-title">Watch 2 videos, unlock a profile frame</h2>
-                        <p id="gyro-reward-ad-status">Choose to watch two short videos to unlock a cosmetic profile frame on this device. It has no cash or tournament value.</p>
-                    </div>
-                    <button class="button" id="gyro-watch-ad" type="button" disabled>Loading videos…</button>
-                    <button class="button secondary gyro-ad-privacy" id="gyro-ad-privacy" type="button" hidden>Ad privacy settings</button>
                 </section>
                 <footer class="social-footer home-community-footer" aria-label="Join Gyro communities">
                     <div><span class="home-eyebrow">PLAY TOGETHER</span><h2>Join the Gyro community</h2></div>
