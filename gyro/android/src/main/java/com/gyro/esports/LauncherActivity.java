@@ -47,6 +47,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 
 public final class LauncherActivity extends Activity {
+    private final GyroUpdate updates = new GyroUpdate(this);
     private static final int GYRO_BACKGROUND = 0xff10121a;
     private static final int REQUEST_PUSH_PERMISSION = 13;
     private static final long FIRST_RETRY_MS = 2000;
@@ -526,6 +527,7 @@ public final class LauncherActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        updates.resume();
         foreground = this;
         if (bannerAd != null) bannerAd.resume();
         roomHandler.post(roomPoll);
@@ -533,6 +535,7 @@ public final class LauncherActivity extends Activity {
     }
 
     @Override protected void onPause() {
+        updates.pause();
         roomHandler.removeCallbacks(roomPoll);
         roomHandler.removeCallbacks(retryPlayerPage);
         if (bannerAd != null) bannerAd.pause();
@@ -701,6 +704,7 @@ public final class LauncherActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        updates.destroy();
         cancelPageRequests();
         roomHandler.removeCallbacksAndMessages(null);
         if (web != null) {
