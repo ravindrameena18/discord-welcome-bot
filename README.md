@@ -2,6 +2,12 @@
 
 A full-featured Discord community bot built with [Discord.js v14](https://discord.js.org/) and Node.js. It provides automated member greetings, direct message onboarding, server auto-roles, self-verification buttons, moderation utility commands, and automatic YouTube video upload notifications backed by MongoDB.
 
+## Gyro Esports
+
+[Downloads](https://discord-welcome-bot-nnox.onrender.com/gyro/) · [Code signing policy](CODE_SIGNING.md) · [Privacy policy](https://discord-welcome-bot-nnox.onrender.com/gyro/privacy.html)
+
+The project's original software, including the server, web, Android and Windows source, is available under the [ISC license](LICENSE). Keep the copyright and permission notices in copies. Third-party libraries, SDKs and media retain their own terms. The license grants no trademark rights or access to production accounts or player data.
+
 ## Gyro player app
 
 The bot hosts the download page at `/gyro/`, the installable app at `/gyro/app.html`, and a health check at `/health`. Use the existing Node service and MongoDB deployment. After installing dependencies with `npm ci`, run `npm start`. The local download page is at http://localhost:3000/gyro/ when using the default port. On the public service, use HTTPS for browser installation and secure session cookies. **Download Gyro** opens the browser install prompt on supported devices. On iOS, use Safari's **Share → Add to Home Screen**.
