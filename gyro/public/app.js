@@ -628,7 +628,8 @@ function showDialog(title, content, variant = "") {
     const closeButton = select("close-dialog");
     const offerDialog = variant === "deposit-offer-dialog";
     const sponsorDialog = variant === "sponsor-dialog";
-    closeButton.textContent = offerDialog || sponsorDialog ? "×" : "Close";
+    closeButton.hidden = sponsorDialog;
+    closeButton.textContent = offerDialog ? "×" : "Close";
     closeButton.setAttribute("aria-label", offerDialog ? "Close deposit offer" : sponsorDialog ? "Close advertisement" : "Close dialog");
     dialog.scrollTop = 0;
     if (!dialog.open) {
@@ -1105,7 +1106,7 @@ function showSponsorOffer() {
     const content = element("section", undefined, "gyro-sponsor");
     const copy = element("div");
     copy.append(element("strong", "SPONSORED OFFER"),
-        element("small", "Opens an external offer via Monetag. Viewing is optional and gives no reward."));
+        element("small", "Opens an external offer via Monetag. This closes automatically in 5 seconds."));
     const link = source.cloneNode(true);
     link.textContent = "Click";
     link.ariaLabel = "Click to open external advertisement";
@@ -1113,6 +1114,9 @@ function showSponsorOffer() {
     link.addEventListener("click", () => dialog.close());
     content.append(copy, link);
     showDialog("Advertisement", content, "sponsor-dialog");
+    setTimeout(() => {
+        if (dialog.open && dialog.contains(content)) dialog.close();
+    }, 5000);
     showSponsorOffer.shown = true;
     try { sessionStorage.setItem(key, "1"); } catch { /* Page flag still applies. */ }
 }

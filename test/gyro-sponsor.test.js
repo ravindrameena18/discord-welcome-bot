@@ -7,12 +7,13 @@ const offer = source.slice(source.indexOf("function showSponsorOffer()"), source
 test("home offer respects dialog state and session limit without automatic navigation", () => {
     for (const agent of ["GyroAndroid", "GyroWindows", "Browser"]) {
         const store = new Map();
-        let shown = 0;
+        let shown = 0, expire;
         const node = { append() {}, cloneNode() { return this; }, addEventListener() {} };
         const state = {
             navigator: { userAgent: agent }, isGyroWindows: agent === "GyroWindows",
             location: { hash: "#home" }, document: { querySelector: () => node },
-            dialog: { open: true }, dashboard: {}, element: () => node, button: () => assert.fail("Unexpected secondary action"),
+            setTimeout(fn, ms) { assert.equal(ms, 5000); expire = fn; },
+            dialog: { open: true, contains: el => el === node, close() { this.open = false; } }, dashboard: {}, element: () => node, button: () => assert.fail("Unexpected secondary action"),
             sessionStorage: { getItem: k => store.get(k) ?? null, setItem: (k,v) => store.set(k,v) },
             showDialog: () => { assert.equal(node.textContent, "Click"); shown++; }
         };
@@ -28,5 +29,8 @@ test("home offer respects dialog state and session limit without automatic navig
         state.location.hash = "#explore";
         run();
         assert.equal(shown, 1);
+        state.dialog.open = true;
+        expire();
+        assert.equal(state.dialog.open, false);
     }
 });
