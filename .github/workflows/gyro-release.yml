@@ -198,7 +198,7 @@ jobs:
           fi
           test -s release/Gyro-Android.apk
           assets=(release/Gyro-Android.apk release/Gyro-Windows.exe)
-          notes="Download Gyro-Android.apk for Android or Gyro-Windows.exe for Windows x64. Install this APK once to enable automatic version checks. Tap Update, then open the downloaded APK to confirm installation. Web app: ${GYRO_PUBLIC_ORIGIN%/}/gyro/"
+          notes="Download Gyro-Android.apk for Android or Gyro-Windows.exe for Windows x64. From this version onward, Update downloads the next APK inside Gyro. Allow installs from Gyro if prompted and confirm in Android. Web app: ${GYRO_PUBLIC_ORIGIN%/}/gyro/"
           if [[ -s release/latest.yml ]]; then
             assets+=(release/latest.yml)
             notes+=" Signed Windows updates are enabled. Users of unsigned builds should install this release manually."
