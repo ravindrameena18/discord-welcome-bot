@@ -175,6 +175,7 @@ function mountGyro(app, client) {
     const discordSignIn = mountDiscordAuth(api, guildId, client);
     mountAdminApi(api, guildId, client);
     mountIpBlockEnforcement(api, guildId);
+    api.post("/landing-visit", limitRequests(120, 60000), require("./visits").recordVisit);
     mountAuth(api, guildId);
     mountGyroPushApi(api, guildId);
 

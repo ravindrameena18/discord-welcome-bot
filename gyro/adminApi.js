@@ -1,4 +1,5 @@
 const express = require("express");
+const { visitorCounts } = require("./visits");
 const { randomBytes } = require("node:crypto");
 const Account = require("../models/GyroAccount").Account;
 const Session = require("../models/GyroAccount").Session;
@@ -332,7 +333,7 @@ function mountAdminApi(api, guildId, client) {
         const now = new Date();
         const todayStart = periodStart("today", now);
         const match = { guildId, kind: { $in: ["deposit", "withdrawal"] }, createdAt: { $gte: start, $lte: now } };
-        const [payments, waitingDeposits, waitingWithdrawals, duplicateRows, accountIds, walletIds, transactionIds, tournamentIds, verifiedEmails, joined, reviewedToday] = await Promise.all([
+        const [payments, waitingDeposits, waitingWithdrawals, duplicateRows, accountIds, walletIds, transactionIds, tournamentIds, verifiedEmails, joined, reviewedToday, visitors] = await Promise.all([
             WalletTransaction.aggregate([
                 { $match: match },
                 { $group: { _id: { kind: "$kind", status: "$status" }, count: { $sum: 1 }, amount: { $sum: "$amount" } } }
@@ -351,7 +352,8 @@ function mountAdminApi(api, guildId, client) {
             Tournament.distinct("participants.userId", { guildId }),
             Account.countDocuments({ emailVerifiedAt: { $type: "date" } }),
             Account.countDocuments({ createdAt: { $gte: start, $lte: now } }),
-            WalletTransaction.countDocuments({ guildId, reviewedAt: { $gte: todayStart, $lte: now } })
+            WalletTransaction.countDocuments({ guildId, reviewedAt: { $gte: todayStart, $lte: now } }),
+            visitorCounts(now).catch(() => null)
         ]);
         const playersTotal = new Set([...accountIds, ...walletIds, ...transactionIds, ...tournamentIds]).size;
         const totals = { depositsReceived: { count: 0, amount: 0 }, withdrawalsPaid: { count: 0, amount: 0 } };
@@ -372,6 +374,7 @@ function mountAdminApi(api, guildId, client) {
             withdrawalsPaid: totals.withdrawalsPaid,
             waitingDeposits,
             waitingWithdrawals,
+            visitors,
             duplicateReferences: duplicateRows[0]?.total || 0,
             reviewedToday
         });
