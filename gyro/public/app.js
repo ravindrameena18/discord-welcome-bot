@@ -1106,6 +1106,7 @@ function showSponsorOffer() {
     copy.append(element("strong", "SPONSORED OFFER"),
         element("small", "Opens an external offer via Monetag. Viewing is optional and gives no reward."));
     const link = source.cloneNode(true);
+    if (!isGyroWindows && !navigator.userAgent.includes("GyroAndroid")) link.target = "_blank";
     link.addEventListener("click", () => dialog.close());
     content.append(copy, link, button("Continue to Gyro", () => dialog.close(), "secondary"));
     showDialog("Advertisement", content, "sponsor-dialog");
@@ -1601,7 +1602,7 @@ function refreshDashboard({ reuse = false } = {}) {
 
 select("close-dialog").addEventListener("click", () => dialog.close());
 dialog.addEventListener("click", event => {
-    if (dialog.matches(".deposit-offer-dialog, .sponsor-dialog") && event.target === dialog) dialog.close();
+    if (dialog.matches(".deposit-offer-dialog") && event.target === dialog) dialog.close();
 });
 dialog.addEventListener("close", () => {
     if (dialog.open) return;
