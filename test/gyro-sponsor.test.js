@@ -12,9 +12,9 @@ test("home offer respects dialog state and session limit without automatic navig
         const state = {
             navigator: { userAgent: agent }, isGyroWindows: agent === "GyroWindows",
             location: { hash: "#home" }, document: { querySelector: () => node },
-            dialog: { open: true }, dashboard: {}, element: () => node, button: () => node,
+            dialog: { open: true }, dashboard: {}, element: () => node, button: () => assert.fail("Unexpected secondary action"),
             sessionStorage: { getItem: k => store.get(k) ?? null, setItem: (k,v) => store.set(k,v) },
-            showDialog: () => shown++
+            showDialog: () => { assert.match(node.textContent, /^View Ad/); shown++; }
         };
         const run = () => vm.runInNewContext(offer + "showSponsorOffer()", state);
         run();

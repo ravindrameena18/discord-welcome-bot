@@ -627,8 +627,9 @@ function showDialog(title, content, variant = "") {
     dialog.className = variant;
     const closeButton = select("close-dialog");
     const offerDialog = variant === "deposit-offer-dialog";
-    closeButton.textContent = offerDialog ? "×" : "Close";
-    closeButton.setAttribute("aria-label", offerDialog ? "Close deposit offer" : "Close dialog");
+    const sponsorDialog = variant === "sponsor-dialog";
+    closeButton.textContent = offerDialog || sponsorDialog ? "×" : "Close";
+    closeButton.setAttribute("aria-label", offerDialog ? "Close deposit offer" : sponsorDialog ? "Close advertisement" : "Close dialog");
     dialog.scrollTop = 0;
     if (!dialog.open) {
         dialogScroll = window.scrollY;
@@ -1106,9 +1107,10 @@ function showSponsorOffer() {
     copy.append(element("strong", "SPONSORED OFFER"),
         element("small", "Opens an external offer via Monetag. Viewing is optional and gives no reward."));
     const link = source.cloneNode(true);
+    link.textContent = "View Ad \u2197";
     if (!isGyroWindows && !navigator.userAgent.includes("GyroAndroid")) link.target = "_blank";
     link.addEventListener("click", () => dialog.close());
-    content.append(copy, link, button("Continue to Gyro", () => dialog.close(), "secondary"));
+    content.append(copy, link);
     showDialog("Advertisement", content, "sponsor-dialog");
     showSponsorOffer.shown = true;
     try { sessionStorage.setItem(key, "1"); } catch { /* Page flag still applies. */ }

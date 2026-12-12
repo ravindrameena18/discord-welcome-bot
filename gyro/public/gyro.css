@@ -323,6 +323,7 @@ dialog::backdrop { background: #070811ce; }
 .deposit-offer-dialog::backdrop { background: #070811c9; backdrop-filter: blur(7px); }
 .deposit-offer-dialog .dialog-header { align-items: center; margin-bottom: .3rem; }
 .deposit-offer-dialog .dialog-header h2 { margin: 0; color: var(--accent); font-size: clamp(1.1rem, 4vw, 1.5rem); font-weight: 900; text-transform: uppercase; }
+.sponsor-dialog #close-dialog,
 .deposit-offer-dialog #close-dialog { display: grid; place-items: center; width: 2.7rem; min-height: 2.7rem; padding: 0; border-color: #ffffff35; background: #171922; color: white; font-size: 1.7rem; line-height: 1; }
 .deposit-offer { display: grid; gap: .65rem; max-width: 38rem; margin-inline: auto; }
 .deposit-offer-eyebrow { margin: 0; color: var(--accent); font-size: .72rem; font-weight: 900; letter-spacing: .16em; }
@@ -722,3 +723,5 @@ input::-webkit-inner-spin-button, input::-webkit-outer-spin-button { -webkit-app
     .home-status-card,.home-mode-card,.home-mode-card::before{transition:none}
     .home-status-card:hover,.home-mode-card:hover{transform:none}
 }
+
+.sponsor-dialog .gyro-sponsor a {box-sizing:border-box;width:100%;justify-content:center;min-height:3.25rem;font-size:1.08rem;background:#ffdc87;color:#201608}
