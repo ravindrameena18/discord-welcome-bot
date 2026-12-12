@@ -8,9 +8,8 @@
     <link rel="icon" href="/gyro/icon-192.png?v=silver-gr-clear">
     <link rel="apple-touch-icon" href="/gyro/icon-192.png?v=silver-gr-clear">
     <link rel="preload" as="image" href="/gyro/images/gyro-mode-custom.jpg?v=20261211-room-info-header-v1" fetchpriority="low">
-    <link rel="stylesheet" href="/gyro/gyro.css?v=demo-1">
+    <link rel="stylesheet" href="/gyro/gyro.css?v=home-8">
     <script src="/gyro/app.js?v=home-8" defer></script>
-    <script defer src="/gyro/ad-preview/player.js?v=1"></script>
 </head>
 <body class="player-page is-booting">
     <div class="startup-skeleton" id="startup-skeleton" role="status" aria-label="Loading Gyro" aria-busy="true">
@@ -114,10 +113,9 @@
                         </div>
                     </div>
                 </section>
-                <aside class="demo-banner" aria-label="Test banner">
-                    <span class="home-eyebrow">TEST AD · BANNER</span>
-                    <h2>Gyro Championship</h2>
-                    <span>Practice series · Solo &amp; Duo</span>
+                <aside class="gyro-sponsor" aria-label="Advertisement">
+                    <div><strong>ADVERTISEMENT</strong><small>External offer via Monetag</small></div>
+                    <a href="https://uplcm.com/4/12477554" rel="sponsored noopener noreferrer" referrerpolicy="no-referrer">View ad &#8599;</a>
                 </aside>
                 <section class="home-status-section" aria-labelledby="home-status-heading">
                     <h2 id="home-status-heading" class="sr-only">Tournament status</h2>
@@ -127,15 +125,6 @@
                     <div class="home-section-heading"><div><span class="home-eyebrow">PICK YOUR PLAYSTYLE</span><h2 id="home-modes-heading" tabindex="-1">Explore game modes</h2></div></div>
                     <div class="home-mode-cards" id="home-mode-cards" role="group" aria-label="Choose a game mode"></div>
                 </section>
-                <section class="gyro-sponsor">
-                    <div><strong>TEST AD · REWARDED VIDEO</strong><h2>Gold profile frame</h2>
-                    <small id="demo-status" role="status">Watch the full 6 seconds for a cosmetic frame on this device. No cash value.</small></div>
-                    <button class="button" id="demo-watch" type="button">▶ Watch video · 6s</button>
-                </section>
-                <aside class="gyro-sponsor" aria-label="Advertisement">
-                    <div><strong>ADVERTISEMENT</strong><small>External offer via Monetag</small></div>
-                    <a href="https://uplcm.com/4/12477554" rel="sponsored noopener noreferrer" referrerpolicy="no-referrer">View ad &#8599;</a>
-                </aside>
                 <footer class="social-footer home-community-footer" aria-label="Join Gyro communities">
                     <div><span class="home-eyebrow">PLAY TOGETHER</span><h2>Join the Gyro community</h2></div>
                     <nav class="landing-social-links" aria-label="Gyro social links">
@@ -261,21 +250,6 @@
         </div>
         <div id="dialog-body"></div>
         <p id="dialog-error" class="feedback" role="alert" hidden></p>
-    </dialog>
-    <dialog id="demo-ad" aria-label="Test advertisement">
-        <button class="button secondary" type="button" id="demo-close" aria-label="Close test ad">×</button>
-        <section id="demo-full" hidden>
-            <span class="home-eyebrow">TEST AD · GYRO ESPORTS</span>
-            <h2>OWN THE<br>ARENA.</h2>
-            <p>Squad practice · Free entry</p>
-            <button class="button" type="button" id="demo-continue">Continue</button>
-        </section>
-        <section id="demo-reward" hidden>
-            <span class="home-eyebrow">TEST AD · VIDEO</span>
-            <video src="/gyro/ad-preview/preview.mp4" playsinline muted preload="none" aria-label="Gyro Esports test video"></video>
-            <p id="demo-progress"></p>
-            <button type="button" class="button" id="demo-resume" hidden>Resume</button>
-        </section>
     </dialog>
 </body>
 </html>
