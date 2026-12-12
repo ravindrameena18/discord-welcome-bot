@@ -1093,26 +1093,24 @@ async function depositDialog() {
 }
 
 function showSponsorOffer() {
-    if ((!isGyroWindows && !navigator.userAgent.includes("GyroAndroid")) ||
-        location.hash !== "#explore" || document.hidden || dialog.open || !dashboard) return;
+    if (!["", "#home", "#explore", "#tournaments"].includes(location.hash) || document.hidden || dialog.open || !dashboard) return;
     const source = document.querySelector(".gyro-sponsor a");
     if (!source) return;
-    const key = "gyro-sponsor-last-shown";
+    const key = "gyro-sponsor-session-v1";
     try {
-        const now = Date.now();
-        if (now - Number(localStorage.getItem(key)) < 86400000) return;
-        localStorage.setItem(key, String(now));
-    } catch {
-        return;
-    }
+        if (sessionStorage.getItem(key)) return;
+    } catch { /* Use the page flag when browser storage is unavailable. */ }
+    if (showSponsorOffer.shown) return;
     const content = element("section", undefined, "gyro-sponsor");
     const copy = element("div");
     copy.append(element("strong", "SPONSORED OFFER"),
         element("small", "Opens an external offer via Monetag. Viewing is optional and gives no reward."));
     const link = source.cloneNode(true);
     link.addEventListener("click", () => dialog.close());
-    content.append(copy, link, button("Continue to game modes", () => dialog.close(), "secondary"));
+    content.append(copy, link, button("Continue to Gyro", () => dialog.close(), "secondary"));
     showDialog("Advertisement", content, "sponsor-dialog");
+    showSponsorOffer.shown = true;
+    try { sessionStorage.setItem(key, "1"); } catch { /* Page flag still applies. */ }
 }
 
 function showDepositOffer() {
@@ -1147,6 +1145,14 @@ function queueInitialDepositOffer() {
         }
         depositOfferShown = true;
         showDepositOffer();
+        dialog.addEventListener("close", () => {
+            if (!dialog.classList.contains("deposit-offer-dialog")) return;
+            if (document.hidden) {
+                document.addEventListener("visibilitychange", showSponsorOffer, { once: true });
+            } else {
+                requestAnimationFrame(showSponsorOffer);
+            }
+        }, { once: true });
     };
     setTimeout(showWhenAvailable, 0);
 }

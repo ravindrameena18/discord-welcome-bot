@@ -104,7 +104,7 @@ function mountGyro(app, client) {
     });
     app.use("/gyro/api", api);
     // Keep third-party scripts off the player, wallet and admin origins' DOM.
-    if (process.env.GYRO_MONETAG_LANDING_IPP !== "0") {
+    if (process.env.GYRO_MONETAG_LANDING_IPP === "1") {
         const page = name => require("node:fs").readFileSync(path.join(publicDir, name), "utf8");
         const slot = '<iframe title="Monetag advertisement" class="gyro-ipp" height="190" loading="lazy" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" src="/gyro/landing-ad"></iframe>';
         const landing = page("index.html").replace('<section class="landing-community"', slot + '<section class="landing-community"');
