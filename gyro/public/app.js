@@ -1107,7 +1107,8 @@ function showSponsorOffer() {
     copy.append(element("strong", "SPONSORED OFFER"),
         element("small", "Opens an external offer via Monetag. Viewing is optional and gives no reward."));
     const link = source.cloneNode(true);
-    link.textContent = "View Ad \u2197";
+    link.textContent = "Click";
+    link.ariaLabel = "Click to open external advertisement";
     if (!isGyroWindows && !navigator.userAgent.includes("GyroAndroid")) link.target = "_blank";
     link.addEventListener("click", () => dialog.close());
     content.append(copy, link);

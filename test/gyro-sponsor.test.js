@@ -14,7 +14,7 @@ test("home offer respects dialog state and session limit without automatic navig
             location: { hash: "#home" }, document: { querySelector: () => node },
             dialog: { open: true }, dashboard: {}, element: () => node, button: () => assert.fail("Unexpected secondary action"),
             sessionStorage: { getItem: k => store.get(k) ?? null, setItem: (k,v) => store.set(k,v) },
-            showDialog: () => { assert.match(node.textContent, /^View Ad/); shown++; }
+            showDialog: () => { assert.equal(node.textContent, "Click"); shown++; }
         };
         const run = () => vm.runInNewContext(offer + "showSponsorOffer()", state);
         run();
