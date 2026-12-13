@@ -93,6 +93,7 @@ function mountGyro(app, client) {
         });
         next();
     });
+    app.get("/google6a751ae7960e89fb.html", (req, res) => res.type("text/plain").send("google-site-verification: google6a751ae7960e89fb.html"));
     app.get("/", (req, res) => res.redirect("/gyro/"));
     app.get("/health", (req, res) => res.send("Discord Bot is running!"));
     app.get("/gyro/gyro-admin-dashboard-preview.html", (req, res) => res.redirect(302, "/gyro/admin.html"));
