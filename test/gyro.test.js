@@ -389,7 +389,8 @@ test("Monetag frames are isolated on web and native home screens", async t => {
             assert.match(script, /slot.dataset.frame !== "https:\/\/gyro-esports-offers\.onrender\.com\/"/);
             const css = await (await fetch(host + "/gyro/offers.css")).text();
             assert.match(css, /offer-box:not\(\.offer-popup\)\s*\{ position:relative/);
-            assert.match(script, /if \(popup\) \{\s*const close[\s\S]*box\.append\("ADVERTISEMENT", close\);\s*\}/);
+            assert.doesNotMatch(script, /ADVERTISEMENT|createElement\("button"\)/);
+            assert.match(css, /\.offer-popup \{[^}]*padding:0; border:0/);
             assert.match(css, /\.offer-box iframe \{[^}]*height:156px; margin:0/);
             assert.doesNotMatch(script, /14000|!slot.childElementCount/);
             assert.doesNotMatch(css, /visibility:\s*hidden/);

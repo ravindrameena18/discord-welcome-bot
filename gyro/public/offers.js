@@ -15,13 +15,6 @@
         const box = document.createElement(popup ? "dialog" : "aside");
         box.className = "offer-box pending" + (popup ? " offer-popup" : "");
         box.setAttribute("aria-label", "Advertisement");
-        if (popup) {
-            const close = document.createElement("button");
-            close.type = "button";
-            close.textContent = "Close";
-            close.onclick = remove;
-            box.append("ADVERTISEMENT", close);
-        }
         const frame = document.createElement("iframe");
         frame.title = "Monetag advertisement";
         if (slot.dataset.frame !== "https://gyro-esports-offers.onrender.com/") return;
@@ -34,6 +27,10 @@
             box.showModal();
             document.documentElement.classList.add("offer-modal-open");
             box.onclose = remove;
+            // Allow dismissal on the backdrop even if the ad controls fail to load.
+            box.onclick = event => {
+                if (event.target === box) remove();
+            };
         }
         let visible = false;
         let removed = false;

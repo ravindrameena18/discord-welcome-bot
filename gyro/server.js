@@ -106,7 +106,7 @@ function mountGyro(app, client) {
     // Keep third-party scripts off the player, wallet and admin origins' DOM.
     if (process.env.GYRO_MONETAG_LANDING_IPP !== "0") {
         const page = name => require("node:fs").readFileSync(path.join(publicDir, name), "utf8")
-            .replace("</head>", '<link rel="preconnect" href="https://gyro-esports-offers.onrender.com"><link rel="stylesheet" href="/gyro/offers.css?v=5"><script defer src="/gyro/offers.js?v=7"></script></head>')
+            .replace("</head>", '<link rel="preconnect" href="https://gyro-esports-offers.onrender.com"><link rel="stylesheet" href="/gyro/offers.css?v=6"><script defer src="/gyro/offers.js?v=8"></script></head>')
             .replace('<!-- inline-offer -->', '<div id="gyro-offers" data-frame="https://gyro-esports-offers.onrender.com/"></div>');
         const landing = page("index.html");
         const player = page("app.html");
