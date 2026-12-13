@@ -88,6 +88,8 @@ public final class LauncherActivity extends Activity {
 
         try {
             web = new WebView(this);
+            web.setVerticalScrollBarEnabled(false);
+            web.setHorizontalScrollBarEnabled(false);
         } catch (RuntimeException error) {
             android.util.Log.e("GyroWebView", "Could not initialize Android WebView", error);
             android.widget.TextView warning = new android.widget.TextView(this);
