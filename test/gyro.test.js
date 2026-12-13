@@ -365,7 +365,9 @@ test("Monetag frames are isolated on web and native home screens", async t => {
         const host = await serve(t, app);
         const page = await (await fetch(host + "/gyro/")).text();
         assert.equal(page.includes("https://gyro-esports-offers.onrender.com/"), enabled === "1");
-        assert.doesNotMatch(page, /nap5k|allow-same-origin/);
+        assert.doesNotMatch(page, /nap5k|allow-same-origin|gyro-sponsor|uplcm|View ad/);
+        assert.equal(page.includes("/gyro/offers.js"), enabled === "1");
+        assert.match(page, /href="\/gyro\/app.html">Open in browser/);
         const player = await fetch(host + "/gyro/app.html");
         const html = await player.text();
         assert.equal(html.includes("https://gyro-esports-offers.onrender.com/"), enabled === "1");
