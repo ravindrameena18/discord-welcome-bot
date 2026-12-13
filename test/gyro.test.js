@@ -352,11 +352,12 @@ test("deposit screenshot type must match its actual image signature", () => {
 });
 
 test("Monetag frames are isolated on web and native home screens", async t => {
-    for (const enabled of ["0", "1"]) {
+    for (const enabled of [undefined, "0", "1"]) {
         const previous = process.env.GYRO_MONETAG_LANDING_IPP;
         const app = express();
         try {
-            process.env.GYRO_MONETAG_LANDING_IPP = enabled;
+            if (enabled === undefined) delete process.env.GYRO_MONETAG_LANDING_IPP;
+            else process.env.GYRO_MONETAG_LANDING_IPP = enabled;
             mountGyro(app, { isReady: () => false });
         } finally {
             if (previous === undefined) delete process.env.GYRO_MONETAG_LANDING_IPP;
@@ -377,11 +378,10 @@ test("Monetag frames are isolated on web and native home screens", async t => {
         for (const agent of ["GyroAndroid", "GyroWindows"]) {
             const appPage = await fetch(host + "/gyro/app.html", {headers: {"User-Agent": agent}});
             const native = await appPage.text();
+            assert.doesNotMatch(native, /uplcm|gyro-sponsor/);
             assert.equal(native.includes("https://gyro-esports-offers.onrender.com/"), enabled === "1");
             assert.doesNotMatch(native, /nap5k|n6wxm|allow-same-origin/);
-            assert.match(native, /home-modes-section[\s\S]*gyro-sponsor[\s\S]*<\/aside>\s*<footer class="social-footer/);
             if (enabled === "1") assert.match(native, /id="gyro-offers"[^>]*><\/div>\s*<section class="home-status-section"/);
-            assert.match(native, /<a href="https:\/\/uplcm\.com\/4\/12477554"[^>]*>View ad/);
         }
         assert.equal((await fetch(host + "/gyro/landing-ad")).status, 404);
         if (enabled === "1") {
@@ -402,8 +402,7 @@ test("Monetag frames are isolated on web and native home screens", async t => {
             const detector = require("node:fs").readFileSync(require.resolve("../gyro/ad-host/offer-frame.js"), "utf8");
             assert.match(detector, /document\.querySelectorAll\("iframe/);
             const offer = require("node:fs").readFileSync(require.resolve("../gyro/ad-host/index.html"), "utf8");
-            assert.match(offer, /12481995/);
-            assert.match(offer, /12477534/);
+            assert.doesNotMatch(offer, /n6wxm|nap5k|12481995|12477534/);
         }
     }
 });

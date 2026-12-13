@@ -7,5 +7,5 @@ test("player keeps the optional home link without an advertising dialog", () => 
     const html = readFileSync(require.resolve("../gyro/public/app.html"), "utf8");
     assert.doesNotMatch(source, /showSponsorOffer|sponsor-dialog|gyro-sponsor-session/);
     assert.match(source, /queueInitialDepositOffer\(\);/);
-    assert.match(html, /href="https:\/\/uplcm\.com\/4\/12477554"[^>]*>View ad/);
+    assert.doesNotMatch(html, /uplcm|gyro-sponsor/);
 });
