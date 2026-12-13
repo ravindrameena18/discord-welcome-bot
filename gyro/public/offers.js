@@ -3,17 +3,12 @@
     if (!slot) return;
     const active = () => !document.hidden && slot.parentElement.getClientRects().length > 0 &&
         !document.querySelector("dialog[open]:not(.offer-popup), .dialog-open, .is-booting");
-    const key = "gyro.vignette.last";
-    const popupInterval = 120000;
-    let nextPopup = 0;
-    function checkPopup() {
-        const now = Date.now();
-        if (now < nextPopup || !active() || document.querySelector(".offer-popup")) return;
-        try {
-            const last = Number(localStorage.getItem(key));
-            if (last > 0 && last <= now && now - last < popupInterval) return;
-        } catch {}
-        nextPopup = now + popupInterval;
+    const popupInterval = 20000;
+    function requestPopup() {
+        if (!active() || document.querySelector(".offer-popup")) {
+            setTimeout(requestPopup, 1000);
+            return;
+        }
         show(true);
     }
     function show(popup) {
@@ -41,7 +36,10 @@
             box.onclose = remove;
         }
         let visible = false;
+        let removed = false;
         function remove() {
+            if (removed) return;
+            removed = true;
             clearInterval(timer);
             clearTimeout(timeout);
             window.removeEventListener("message", receive);
@@ -51,6 +49,7 @@
                 document.documentElement.classList.remove("offer-modal-open");
             }
             box.remove();
+            if (popup) setTimeout(requestPopup, popupInterval);
         }
         function receive(event) {
             if (event.source !== frame.contentWindow || event.origin !== new URL(slot.dataset.frame).origin) return;
@@ -60,9 +59,6 @@
             visible = true;
             clearTimeout(timeout);
             box.classList.remove("pending");
-            if (popup) {
-                try { localStorage.setItem(key, String(Date.now())); } catch {}
-            }
         }
         window.addEventListener("message", receive);
         const timeout = setTimeout(remove, 8500);
@@ -72,9 +68,8 @@
         if (!active()) return;
         observer.disconnect();
         document.removeEventListener("visibilitychange", start);
+        requestPopup();
         show(false);
-        nextPopup = Date.now() + 25000;
-        setInterval(checkPopup, 1000);
     }
     const observer = new MutationObserver(start);
     observer.observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ["hidden", "class", "open"] });
