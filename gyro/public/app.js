@@ -1078,6 +1078,9 @@ async function referralDialog() {
         shareButton.title = navigator.share ? "Share invite" : "Copy invite link";
         shareButton.setAttribute("aria-label", shareButton.title);
         const whatsapp = element("a","Invite via WhatsApp","button whatsapp");
+        codeButton.insertAdjacentHTML("beforeend", `<svg class="invite-icon" aria-hidden="true" width="16" height="16" xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2'><rect x='8' y='8' width='13' height='13' rx='2'/><path d='M5 16H3V3H16V5'/></svg>`);
+        shareButton.insertAdjacentHTML("beforeend", `<svg class="invite-icon" aria-hidden="true" width="22" height="22" xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M12 15V2M7 7l5-5 5 5M7 11H5a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-2'/></svg>`);
+        whatsapp.insertAdjacentHTML("afterbegin", `<svg class="invite-icon" aria-hidden="true" width="21" height="21" fill="currentColor" xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill='none' stroke='currentColor' stroke-width='1.8' d='M3.5 17a10 10 0 1 1 3.8 3.8L2 22z'/><path d='M7 7q1-1 2 0l1.4 3-1 1.4q1 2.4 3.8 3.5l1.5-1.6 3 1.4q.5 3-3 3Q7 16 6.4 9Q6.3 8 7 7'/></svg>`);
         share.append(whatsapp, shareButton);
         whatsapp.href="https://wa.me/?text="+encodeURIComponent(text+" "+link.href);
         whatsapp.target="_blank";
