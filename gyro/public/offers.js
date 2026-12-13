@@ -2,7 +2,7 @@
     const slot = document.getElementById("gyro-offers");
     if (!slot) return;
     const active = () => !document.hidden && slot.parentElement.getClientRects().length > 0 &&
-        !document.querySelector("dialog[open]:not(.offer-popup), .dialog-open, .is-booting");
+        !document.querySelector("dialog[open]:not(.offer-popup), .dialog-open, .is-booting, .deposit-offer-queued");
     function show(popup) {
         const box = document.createElement(popup ? "dialog" : "aside");
         box.className = popup ? "offer-box pending offer-popup" : "offer-box";
@@ -27,6 +27,7 @@
             return;
         }
         // One persistent tag. Only a new provider display event may open the modal.
+        let ready = false;
         let presented = false;
         box.inert = true;
         function dismiss() {
@@ -44,21 +45,27 @@
         function receive(event) {
             if (event.source !== frame.contentWindow || event.origin !== new URL(slot.dataset.frame).origin) return;
             if (event.data === "offer-gone") {
+                ready = false;
                 presented = false;
                 dismiss();
                 return;
             }
-            if (event.data !== "offer-visible" || presented) return;
+            if (event.data !== "offer-visible") return;
+            ready = true;
+            checkScreen();
+        }
+        window.addEventListener("message", receive);
+        function checkScreen() {
+            if (!active()) {
+                if (box.open) dismiss();
+                return;
+            }
+            if (!ready || presented) return;
             presented = true;
-            if (!active()) return dismiss();
             box.inert = false;
             box.classList.remove("pending");
             box.showModal();
             document.documentElement.classList.add("offer-modal-open");
-        }
-        window.addEventListener("message", receive);
-        function checkScreen() {
-            if (box.open && !active()) dismiss();
         }
         document.addEventListener("visibilitychange", checkScreen);
         new MutationObserver(checkScreen).observe(document.documentElement, {

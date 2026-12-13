@@ -1123,6 +1123,8 @@ function showDepositOffer() {
 function queueInitialDepositOffer() {
     if (initialDepositOfferQueued || depositOfferShown) return;
     initialDepositOfferQueued = true;
+    // Bridge the gap between boot completion and the deferred startup dialog.
+    document.body.classList.add("deposit-offer-queued");
     const showWhenAvailable = () => {
         if (depositOfferShown) return;
         if (dialog.open) {
@@ -1130,7 +1132,11 @@ function queueInitialDepositOffer() {
             return;
         }
         depositOfferShown = true;
-        showDepositOffer();
+        try {
+            showDepositOffer();
+        } finally {
+            document.body.classList.remove("deposit-offer-queued");
+        }
     };
     setTimeout(showWhenAvailable, 0);
 }
