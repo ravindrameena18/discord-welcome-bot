@@ -85,7 +85,7 @@ function mountGyro(app, client) {
 
     app.use("/gyro", (req, res, next) => {
         res.set({
-            "Content-Security-Policy": "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; object-src 'none'",
+            "Content-Security-Policy": "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; frame-src 'none'; form-action 'self'; object-src 'none'",
             "X-Content-Type-Options": "nosniff",
             "X-Frame-Options": "DENY",
             "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
@@ -97,27 +97,13 @@ function mountGyro(app, client) {
     app.get("/", (req, res) => res.redirect("/gyro/"));
     app.get("/health", (req, res) => res.send("Discord Bot is running!"));
     app.get("/gyro/gyro-admin-dashboard-preview.html", (req, res) => res.redirect(302, "/gyro/admin.html"));
-    app.get("/gyro/app.html", (req, res, next) => {
+    app.get(["/gyro/app.html", "/gyro/", "/gyro/index.html", "/gyro/sw.js"], (req, res, next) => {
         res.vary("User-Agent");
         res.set("Content-Security-Policy", "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; frame-src 'none'; form-action 'self'; object-src 'none'");
         res.set("Cache-Control", "no-store");
         next();
     });
     app.use("/gyro/api", api);
-    // Keep third-party scripts off the player, wallet and admin origins' DOM.
-    if (process.env.GYRO_MONETAG_LANDING_IPP === "1") {
-        const page = name => require("node:fs").readFileSync(path.join(publicDir, name), "utf8")
-            .replace("</head>", '<link rel="preconnect" href="https://gyro-esports-offers.onrender.com"><link rel="stylesheet" href="/gyro/offers.css?v=10"><script defer src="/gyro/offers.js?v=13"></script></head>')
-            .replace('<!-- inline-offer -->', `<div id="gyro-offers" data-popup="${name === "app.html"}" data-frame="https://gyro-esports-offers.onrender.com/"></div>`);
-        const landing = page("index.html");
-        const player = require("./playerAds")(page("app.html"));
-        app.get(["/gyro/", "/gyro/index.html", "/gyro/app.html"], (req, res) => {
-            const isPlayer = req.path.endsWith("/app.html");
-            const policy = res.get("Content-Security-Policy").replace("frame-src 'none'; ", "");
-            res.set("Content-Security-Policy", policy + "; frame-src https://gyro-esports-offers.onrender.com");
-            res.set("Cache-Control", "no-store").send(isPlayer ? player : landing);
-        });
-    }
     app.use("/gyro", express.static(publicDir));
 
     api.use((req, res, next) => {

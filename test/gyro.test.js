@@ -351,58 +351,23 @@ test("deposit screenshot type must match its actual image signature", () => {
     assert.equal(isSupportedProof(Buffer.from("not an image"), "image/png"), false);
 });
 
-test("Monetag frames are isolated on web and native home screens", async t => {
-    for (const enabled of [undefined, "0", "1"]) {
-        const previous = process.env.GYRO_MONETAG_LANDING_IPP;
-        const app = express();
-        try {
-            if (enabled === undefined) delete process.env.GYRO_MONETAG_LANDING_IPP;
-            else process.env.GYRO_MONETAG_LANDING_IPP = enabled;
-            mountGyro(app, { isReady: () => false });
-        } finally {
-            if (previous === undefined) delete process.env.GYRO_MONETAG_LANDING_IPP;
-            else process.env.GYRO_MONETAG_LANDING_IPP = previous;
-        }
-        const host = await serve(t, app);
-        const page = await (await fetch(host + "/gyro/")).text();
-        assert.equal(page.includes("https://gyro-esports-offers.onrender.com/"), enabled === "1");
-        assert.doesNotMatch(page, /nap5k|allow-same-origin|gyro-sponsor|uplcm|View ad/);
-        assert.equal(page.includes('data-popup="false"'), enabled === "1");
-        assert.equal(page.includes("/gyro/offers.js"), enabled === "1");
-        assert.match(page, /href="\/gyro\/app.html">Open in browser/);
-        const player = await fetch(host + "/gyro/app.html");
-        const html = await player.text();
-        assert.equal(html.includes("https://gyro-esports-offers.onrender.com/"), enabled === "1");
-        assert.equal(html.includes('data-popup="true"'), enabled === "1");
-        assert.doesNotMatch(html, /nap5k|allow-same-origin/);
-        for (const agent of ["GyroAndroid", "GyroWindows"]) {
-            const appPage = await fetch(host + "/gyro/app.html", {headers: {"User-Agent": agent}});
-            const native = await appPage.text();
-            assert.doesNotMatch(native, /uplcm|gyro-sponsor/);
-            assert.equal(native.includes("https://gyro-esports-offers.onrender.com/"), enabled === "1");
-            assert.doesNotMatch(native, /nap5k|n6wxm|allow-same-origin/);
-            if (enabled === "1") assert.match(native, /id="gyro-offers"[^>]*><\/div>\s*<section class="home-status-section"/);
-        }
-        assert.equal((await fetch(host + "/gyro/landing-ad")).status, 404);
-        if (enabled === "1") {
-            assert.match(player.headers.get("content-security-policy"), /frame-src https:\/\/gyro-esports-offers\.onrender\.com/);
-            const script = await (await fetch(host + "/gyro/offers.js")).text();
-            assert.match(script, /event.source !== frame.contentWindow/);
-            assert.match(script, /slot.dataset.frame !== "https:\/\/gyro-esports-offers\.onrender\.com\/"/);
-            const css = await (await fetch(host + "/gyro/offers.css")).text();
-            assert.match(css, /\.player-page #gyro-offers \.gyro-promo-wide \{ width:100%/);
-            assert.match(css, /offer-box:not\(\.offer-popup\)\s*\{ position:relative/);
-            assert.doesNotMatch(script, /ADVERTISEMENT|createElement\("button"\)/);
-            assert.match(css, /\.offer-popup \{[^}]*padding:0; border:0/);
-            assert.match(css, /\.offer-box iframe \{[^}]*height:156px; margin:0/);
-            assert.doesNotMatch(script, /14000|!slot.childElementCount/);
-            assert.match(css, /color-scheme:light; background:transparent/);
-            assert.match(css, /\.offer-popup iframe \{ height:100%/);
-            assert.doesNotMatch(css, /visibility:\s*hidden/);
-            const detector = require("node:fs").readFileSync(require.resolve("../gyro/ad-host/offer-frame.js"), "utf8");
-            assert.match(detector, /document\.querySelectorAll\("iframe/);
-            const offer = require("node:fs").readFileSync(require.resolve("../gyro/ad-host/index.html"), "utf8");
-            assert.doesNotMatch(offer, /n6wxm|nap5k|12481995|12477534/);
+test("public pages and native player cannot load external ad frames or old sponsor pages", async t => {
+    const app = express();
+    mountGyro(app, { isReady: () => false });
+    const host = await serve(t, app);
+    for (const path of ["/gyro/", "/gyro/index.html", "/gyro/app.html", "/gyro/privacy.html", "/gyro/admin.html"]) {
+        for (const agent of ["Mozilla/5.0", "GyroAndroid", "GyroWindows"]) {
+            const response = await fetch(host + path, { headers: { "User-Agent": agent } });
+            assert.equal(response.status, 200);
+            assert.match(response.headers.get("content-security-policy"), /frame-src 'none'/);
+            const html = await response.text();
+            assert.doesNotMatch(html, /openinapp|monetag|uplcm|gyro-esports-offers|<iframe|<script[^>]+src="https?:|offers\.js|gyro-sponsor/i);
+            if (path === "/gyro/") assert.ok(html.includes('href="/gyro/app.html">Open in browser'));
         }
     }
+    for (const file of ["ad-preview/", "offers.js", "video-ad.js", "landing-ad", "ad-preview/sample.mp4"]) {
+        assert.equal((await fetch(host + "/gyro/" + file)).status, 404);
+    }
+    const frame = require("node:fs").readFileSync(require.resolve("../gyro/ad-host/index.html"), "utf8");
+    assert.doesNotMatch(frame, /<script|https?:/);
 });
