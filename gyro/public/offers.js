@@ -63,7 +63,7 @@
         if (!active()) return;
         observer.disconnect();
         document.removeEventListener("visibilitychange", start);
-        requestPopup();
+        if (slot.dataset.popup === "true") requestPopup();
         show(false);
     }
     const observer = new MutationObserver(start);

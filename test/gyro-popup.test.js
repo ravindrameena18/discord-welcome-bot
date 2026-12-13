@@ -8,7 +8,7 @@ test("vignette repeats 20 seconds after dismissal without overlapping or interru
     const locks = new Set();
     const element = () => ({ append() {}, setAttribute() {}, showModal() { this.open = true; },
         close() { this.open = false; }, remove() { if (this === open) open = null; } });
-    const slot = { ...element(), dataset: { frame: "https://gyro-esports-offers.onrender.com/" },
+    const slot = { ...element(), dataset: { popup: "true", frame: "https://gyro-esports-offers.onrender.com/" },
         parentElement: { getClientRects: () => home ? [1] : [] } };
     const document = { documentElement: { classList: { add: key => locks.add(key), remove: key => locks.delete(key) } }, getElementById: () => slot, createElement: element,
         body: { append(box) { count++; open = box; } },
@@ -64,4 +64,22 @@ test("one banner keeps watching for later provider ads and fills gaps with Gyro"
         poll();
         assert.equal(promo.hidden, present);
     }
+});
+
+test("download page mounts one banner without any popup or retry timer", () => {
+    const frames = [];
+    const slot = { dataset: { popup: "false", frame: "https://gyro-esports-offers.onrender.com/" },
+        parentElement: { getClientRects: () => [1] }, append() {} };
+    const document = { getElementById: () => slot, querySelector: () => null,
+        addEventListener() {}, removeEventListener() {},
+        createElement(tag) {
+            assert.notEqual(tag, "dialog");
+            const node = { setAttribute() {}, append() {} };
+            if (tag === "iframe") frames.push(node);
+            return node;
+        } };
+    vm.runInNewContext(fs.readFileSync(require.resolve("../gyro/public/offers.js"), "utf8"), {
+        document, MutationObserver: class { observe() {} disconnect() {} }
+    });
+    assert.deepEqual(frames.map(frame => frame.src), [slot.dataset.frame]);
 });
