@@ -12,7 +12,7 @@ test("vignette waits for provider content, dismisses, and accepts the next provi
     const slot = { ...element(), dataset: { popup: "true", frame: "https://gyro-esports-offers.onrender.com/" },
         parentElement: { getClientRects: () => home ? [1] : [] } };
     const document = { documentElement: { classList: { contains: () => false, add: k => locks.add(k), remove: k => locks.delete(k) } },
-        getElementById: () => slot, createElement: element, body: { append(node) { box = node; } },
+        getElementById: () => slot, createElement: element, body: { classList: { contains: () => false }, append(node) { box = node; } },
         querySelector: () => null, addEventListener() {}, removeEventListener() {} };
     vm.runInNewContext(fs.readFileSync(require.resolve("../gyro/public/offers.js"), "utf8"), {
         document, URL, window: { addEventListener(_, fn) { receive = fn; } },
@@ -80,7 +80,7 @@ test("download page mounts one banner without any popup or retry timer", () => {
     const frames = [];
     const slot = { dataset: { popup: "false", frame: "https://gyro-esports-offers.onrender.com/" },
         parentElement: { getClientRects: () => [1] }, append() {} };
-    const document = { documentElement: { classList: { contains: () => false } }, getElementById: () => slot, querySelector: () => null,
+    const document = { body: { classList: { contains: () => false } }, getElementById: () => slot, querySelector: () => null,
         addEventListener() {}, removeEventListener() {},
         createElement(tag) {
             assert.notEqual(tag, "dialog");
@@ -94,12 +94,12 @@ test("download page mounts one banner without any popup or retry timer", () => {
     assert.deepEqual(frames.map(frame => frame.src), [slot.dataset.frame]);
 });
 
-test("Windows promo fills the row again after the provider banner disappears", () => {
+test("Browser and Windows player promo fills the row again after the provider banner disappears", () => {
     let receive, box;
     const classes = new Set();
     const slot = { dataset: { popup: "false", frame: "https://gyro-esports-offers.onrender.com/" },
         parentElement: { getClientRects: () => [1] }, append(node) { box = node; } };
-    const document = { documentElement: { classList: { contains: k => k === "gyro-windows" } },
+    const document = { body: { classList: { contains: k => k === "player-page" } },
         getElementById: () => slot, querySelector: () => null, addEventListener() {}, removeEventListener() {},
         createElement: () => ({ classList: { add: k => classes.add(k), remove: k => classes.delete(k) },
             contentWindow: {}, setAttribute() {}, append(node) { this.frame = node; } }) };

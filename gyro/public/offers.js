@@ -16,7 +16,7 @@
         box.append(frame);
         (popup ? document.body : slot).append(box);
         if (!popup) {
-            if (document.documentElement.classList.contains("gyro-windows")) {
+            if (document.body.classList.contains("player-page")) {
                 box.classList.add("gyro-promo-wide");
                 window.addEventListener("message", event => {
                     if (event.source !== frame.contentWindow || event.origin !== new URL(slot.dataset.frame).origin) return;
