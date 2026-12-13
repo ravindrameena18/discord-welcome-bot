@@ -287,7 +287,7 @@
         ${kpi("Joined in range", data.joined, "Gyro account creation dates", "+")}
         ${kpi("Date range", state.period === "custom" ? "Custom" : data.periodLabel, state.period === "custom" ? data.periodLabel + " · IST" : "India Standard Time", "◷")}
       </div>
-      ${kpi("Website visitors today", data.visitors?.today ?? "—", "Yesterday: " + (data.visitors?.yesterday ?? "—") + " · Unique browsers on the download page · IST", "◎", true)}
+      ${kpi("Website visitors · " + data.periodLabel, data.visitors?.total ?? "—", "Sum of daily unique browsers on the download page · IST", "◎", true)}
       <section class="panel"><div class="panel-head"><div><div class="panel-title">What this dashboard records</div><div class="panel-sub">Only data present in Gyro’s server records is shown.</div></div></div>
         <div class="small-note"><strong>IP privacy:</strong> Gyro keeps only each player’s latest sign-in IP and replaces it on their next sign-in. Existing players’ IPs appear after they sign in again. Discord-only users may not have app email or mobile details. Websites cannot read a device MAC address.</div>
       </section>`;

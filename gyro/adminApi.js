@@ -372,7 +372,7 @@ function mountAdminApi(api, guildId, client) {
             Account.countDocuments({ emailVerifiedAt: { $type: "date" } }),
             Account.countDocuments({ createdAt: { $gte: start, $lte: end } }),
             WalletTransaction.countDocuments({ guildId, reviewedAt: { $gte: todayStart, $lte: now } }),
-            visitorCounts(now).catch(() => null)
+            visitorCounts(range).catch(() => null)
         ]);
         const playersTotal = new Set([...accountIds, ...walletIds, ...transactionIds, ...tournamentIds]).size;
         const totals = { depositsReceived: { count: 0, amount: 0 }, withdrawalsPaid: { count: 0, amount: 0 } };
