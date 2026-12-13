@@ -109,7 +109,7 @@ function mountGyro(app, client) {
             .replace("</head>", '<link rel="preconnect" href="https://gyro-esports-offers.onrender.com"><link rel="stylesheet" href="/gyro/offers.css?v=10"><script defer src="/gyro/offers.js?v=13"></script></head>')
             .replace('<!-- inline-offer -->', `<div id="gyro-offers" data-popup="${name === "app.html"}" data-frame="https://gyro-esports-offers.onrender.com/"></div>`);
         const landing = page("index.html");
-        const player = page("app.html");
+        const player = require("./playerAds")(page("app.html"));
         app.get(["/gyro/", "/gyro/index.html", "/gyro/app.html"], (req, res) => {
             const isPlayer = req.path.endsWith("/app.html");
             const policy = res.get("Content-Security-Policy").replace("frame-src 'none'; ", "");
