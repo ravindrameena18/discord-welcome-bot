@@ -37,6 +37,7 @@ if (window.gyroUpdate && select("desktop-updates")) {
 }
 const isGyroWindows = navigator.userAgent.includes("GyroWindows");
 document.documentElement.classList.toggle("gyro-windows", isGyroWindows);
+document.documentElement.classList.toggle("web-scrollbar", !isGyroWindows && !navigator.userAgent.includes("GyroAndroid"));
 const dialog = select("action-dialog");
 const money = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 });
 const date = new Intl.DateTimeFormat("en-IN", {
