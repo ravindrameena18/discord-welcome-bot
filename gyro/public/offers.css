@@ -5,7 +5,7 @@
 .offer-popup { position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); width:min(94vw,480px); margin:0; padding:0; border:0; overflow:hidden; z-index:100; overscroll-behavior:contain }
 .offer-popup iframe { height:min(58vh,430px); margin:0 }
 .offer-box:not(.offer-popup) { position:relative; margin:0 auto; padding:3px; border-radius:12px; isolation:isolate }
-.offer-box.pending::before { content:"Loading ad…"; position:absolute; top:54%; left:50%; transform:translateX(-50%); color:#c3cada; pointer-events:none; z-index:-1 }
+.offer-popup.pending:not([open]):not(.dismissed) { display:block; background:transparent; box-shadow:none; pointer-events:none; z-index:90 }
 .offer-box iframe { position:relative; background:transparent }
 html.offer-modal-open, html.offer-modal-open body { overflow:hidden; overscroll-behavior:none }
 .offer-popup::backdrop { background:#0009; touch-action:none }

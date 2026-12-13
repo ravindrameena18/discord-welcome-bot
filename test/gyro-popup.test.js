@@ -3,49 +3,57 @@ const assert = require("node:assert/strict");
 const vm = require("node:vm");
 const fs = require("node:fs");
 
-test("vignette repeats 20 seconds after dismissal without overlapping or interrupting other screens", () => {
-    let now = 1000000, check, open, home = true, count = 0;
+test("vignette waits for provider content, dismisses, and accepts the next provider event", () => {
+    let receive, box, home = true, count = 0;
     const locks = new Set();
-    const element = () => ({ append() {}, setAttribute() {}, showModal() { this.open = true; },
-        close() { this.open = false; }, remove() { if (this === open) open = null; } });
+    const element = () => ({ append(frame) { this.frame = frame; }, contentWindow: {},
+        classList: { add() {}, remove() {} }, setAttribute() {},
+        showModal() { this.open = true; count++; }, close() { this.open = false; } });
     const slot = { ...element(), dataset: { popup: "true", frame: "https://gyro-esports-offers.onrender.com/" },
         parentElement: { getClientRects: () => home ? [1] : [] } };
-    const document = { documentElement: { classList: { add: key => locks.add(key), remove: key => locks.delete(key) } }, getElementById: () => slot, createElement: element,
-        body: { append(box) { count++; open = box; } },
-        querySelector: selector => selector === ".offer-popup" && open,
-        addEventListener() {}, removeEventListener() {} };
-    const tasks = new Map();
+    const document = { documentElement: { classList: { add: k => locks.add(k), remove: k => locks.delete(k) } },
+        getElementById: () => slot, createElement: element, body: { append(node) { box = node; } },
+        querySelector: () => null, addEventListener() {}, removeEventListener() {} };
     vm.runInNewContext(fs.readFileSync(require.resolve("../gyro/public/offers.js"), "utf8"), {
-        document, window: { addEventListener() {}, removeEventListener() {} }, clearInterval, clearTimeout: id => tasks.delete(id),
-
-        MutationObserver: class { observe() {} disconnect() {} },
-        setInterval() {}, setTimeout(fn, ms) { tasks.set(fn, now + ms); return fn; }
+        document, URL, window: { addEventListener(_, fn) { receive = fn; } },
+        MutationObserver: class { observe() {} disconnect() {} }
     });
-    check = ms => {
-        now += ms;
-        for (const [fn, due] of [...tasks]) {
-            if (due > now) continue;
-            tasks.delete(fn);
-            fn();
-        }
-    };
-    assert.equal(count, 1);
-    assert.ok(open.open && locks.has("offer-modal-open"));
-    check(5000);
-    open.onclose();
+    const emit = data => receive({ source: box.frame.contentWindow, origin: new URL(slot.dataset.frame).origin, data });
+    assert.equal(count, 0);
     assert.equal(locks.size, 0);
-    check(19999);
+    emit("offer-visible");
+    assert.ok(box.open && locks.has("offer-modal-open"));
+    box.onclick({ target: box });
+    assert.equal(locks.size, 0);
+    emit("offer-visible");
     assert.equal(count, 1);
-    check(1);
+    emit("offer-gone");
+    emit("offer-visible");
     assert.equal(count, 2);
-    check(8500);
+    emit("offer-gone");
     assert.equal(locks.size, 0);
     home = false;
-    check(20000);
+    emit("offer-visible");
     assert.equal(count, 2);
-    home = true;
-    check(1000);
-    assert.equal(count, 3);
+});
+
+test("blank vignette frame stays silent, later content can reappear", () => {
+    const messages = [];
+    let poll;
+    const body = { innerText: "", querySelector: () => null };
+    const frame = { tagName: "IFRAME", contentDocument: { body },
+        getBoundingClientRect: () => ({ width: 300, height: 240, top: 0, bottom: 240 }) };
+    vm.runInNewContext(fs.readFileSync(require.resolve("../gyro/ad-host/offer-frame.js"), "utf8"), {
+        location: { search: "?format=vignette" }, innerHeight: 300,
+        parent: { postMessage: data => messages.push(data) },
+        document: { getElementById: () => null, querySelectorAll: () => [frame] },
+        getComputedStyle: () => ({ visibility: "visible", opacity: "1" }),
+        setInterval(fn) { poll = fn; }
+    });
+    poll();
+    assert.deepEqual(messages, []);
+    for (body.innerText of ["Ad", "Ad", "", "Next ad"]) poll();
+    assert.deepEqual(messages, ["offer-visible", "offer-gone", "offer-visible"]);
 });
 
 test("one banner keeps watching for later provider ads and fills gaps with Gyro", () => {

@@ -3,14 +3,6 @@
     if (!slot) return;
     const active = () => !document.hidden && slot.parentElement.getClientRects().length > 0 &&
         !document.querySelector("dialog[open]:not(.offer-popup), .dialog-open, .is-booting");
-    const popupInterval = 20000;
-    function requestPopup() {
-        if (!active() || document.querySelector(".offer-popup")) {
-            setTimeout(requestPopup, 1000);
-            return;
-        }
-        show(true);
-    }
     function show(popup) {
         const box = document.createElement(popup ? "dialog" : "aside");
         box.className = popup ? "offer-box pending offer-popup" : "offer-box";
@@ -23,47 +15,51 @@
         frame.src = slot.dataset.frame + (popup ? "?format=vignette" : "");
         box.append(frame);
         (popup ? document.body : slot).append(box);
-        // Keep one banner tag mounted for the lifetime of the page.
         if (!popup) return;
-        box.showModal();
-        document.documentElement.classList.add("offer-modal-open");
-        box.onclose = remove;
-        // Allow dismissal on the backdrop even if the ad controls fail to load.
-        box.onclick = event => {
-            if (event.target === box) remove();
-        };
-        let visible = false;
-        let removed = false;
-        function remove() {
-            if (removed) return;
-            removed = true;
-            clearInterval(timer);
-            clearTimeout(timeout);
-            window.removeEventListener("message", receive);
-            box.onclose = null;
+        // One persistent tag. Only a new provider display event may open the modal.
+        let presented = false;
+        box.inert = true;
+        function dismiss() {
             if (box.open) box.close();
+            box.inert = true;
+            box.classList.add("pending");
+            if (presented) box.classList.add("dismissed");
+            else box.classList.remove("dismissed");
             document.documentElement.classList.remove("offer-modal-open");
-            box.remove();
-            setTimeout(requestPopup, popupInterval);
         }
+        box.onclose = () => { if (!box.open) dismiss(); };
+        box.onclick = event => {
+            if (event.target === box) dismiss();
+        };
         function receive(event) {
             if (event.source !== frame.contentWindow || event.origin !== new URL(slot.dataset.frame).origin) return;
-            if (event.data === "offer-gone") return remove();
-            if (event.data !== "offer-visible" || visible) return;
-            if (!active()) return remove();
-            visible = true;
-            clearTimeout(timeout);
+            if (event.data === "offer-gone") {
+                presented = false;
+                dismiss();
+                return;
+            }
+            if (event.data !== "offer-visible" || presented) return;
+            presented = true;
+            if (!active()) return dismiss();
+            box.inert = false;
             box.classList.remove("pending");
+            box.showModal();
+            document.documentElement.classList.add("offer-modal-open");
         }
         window.addEventListener("message", receive);
-        const timeout = setTimeout(remove, 8500);
-        const timer = setInterval(() => { if (!active()) remove(); }, 500);
+        function checkScreen() {
+            if (box.open && !active()) dismiss();
+        }
+        document.addEventListener("visibilitychange", checkScreen);
+        new MutationObserver(checkScreen).observe(document.documentElement, {
+            subtree: true, attributes: true, attributeFilter: ["hidden", "class", "open"]
+        });
     }
     function start() {
         if (!active()) return;
         observer.disconnect();
         document.removeEventListener("visibilitychange", start);
-        if (slot.dataset.popup === "true") requestPopup();
+        if (slot.dataset.popup === "true") show(true);
         show(false);
     }
     const observer = new MutationObserver(start);
