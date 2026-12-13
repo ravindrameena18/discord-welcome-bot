@@ -1,11 +1,11 @@
 #gyro-offers { min-width:0 }
 #gyro-offers:empty { display:none }
-.offer-box { box-sizing:border-box; width:min(100%,480px); margin:12px auto; padding:12px; background:#171b25; color:#e7c67e; border:1px solid #665436; border-radius:16px; font:600 11px/36px system-ui; letter-spacing:1px }
-.offer-box iframe { display:block; border:0; width:100%; height:156px; margin:0 }
-.offer-popup { position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); width:min(94vw,480px); margin:0; padding:0; border:0; overflow:hidden; z-index:100; overscroll-behavior:contain }
-.offer-popup iframe { height:min(58vh,430px); margin:0 }
-.offer-box:not(.offer-popup) { position:relative; margin:0 auto; padding:3px; border-radius:12px; isolation:isolate }
+.offer-box { box-sizing:border-box; width:min(100%,420px); margin:0 auto; padding:0; background:transparent; border:0; border-radius:0; box-shadow:none }
+.offer-box iframe { display:block; border:0; width:100%; height:156px; margin:0; color-scheme:light; background:transparent }
+.offer-popup { position:fixed; inset:0; width:100%; height:100%; max-width:none; max-height:none; margin:0; padding:0; border:0; overflow:hidden; z-index:100; overscroll-behavior:contain }
+.offer-popup iframe { height:100% }
+.offer-box:not(.offer-popup) { position:relative; isolation:isolate }
 .offer-popup.pending:not([open]):not(.dismissed) { display:block; background:transparent; box-shadow:none; pointer-events:none; z-index:90 }
-.offer-box iframe { position:relative; background:transparent }
+@media (min-width: 600px) { .offer-box:not(.offer-popup) iframe { height:190px } }
 html.offer-modal-open, html.offer-modal-open body { overflow:hidden; overscroll-behavior:none }
-.offer-popup::backdrop { background:#0009; touch-action:none }
+.offer-popup::backdrop { background:transparent; touch-action:none }

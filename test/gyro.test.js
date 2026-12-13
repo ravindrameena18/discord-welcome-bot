@@ -395,6 +395,8 @@ test("Monetag frames are isolated on web and native home screens", async t => {
             assert.match(css, /\.offer-popup \{[^}]*padding:0; border:0/);
             assert.match(css, /\.offer-box iframe \{[^}]*height:156px; margin:0/);
             assert.doesNotMatch(script, /14000|!slot.childElementCount/);
+            assert.match(css, /color-scheme:light; background:transparent/);
+            assert.match(css, /\.offer-popup iframe \{ height:100%/);
             assert.doesNotMatch(css, /visibility:\s*hidden/);
             const detector = require("node:fs").readFileSync(require.resolve("../gyro/ad-host/offer-frame.js"), "utf8");
             assert.match(detector, /document\.querySelectorAll\("iframe/);
