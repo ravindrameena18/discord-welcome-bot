@@ -166,6 +166,22 @@ function inspectDashboardSounds(next) {
     if (referralReward) playDashboardSound("payment");
 }
 
+function scrollToGameModes(route) {
+    requestAnimationFrame(() => {
+        if (location.hash !== route) return;
+        const heading = select("home-modes-heading");
+        heading.focus({ preventScroll: true });
+        heading.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+    });
+}
+
+// Reusing the current fragment does not fire hashchange.
+select("home-explore-matches").addEventListener("click", event => {
+    if (location.hash !== "#explore" || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    scrollToGameModes("#explore");
+});
+
 function showSection() {
     const route = location.hash || "#home";
     const modeRoute = homeModeRoutes.has(route);
@@ -193,14 +209,7 @@ function showSection() {
         window.scrollTo(0, 0);
         requestAnimationFrame(() => select("home-mode-heading").focus({ preventScroll: true }));
     }
-    if (exploreRoute) {
-        requestAnimationFrame(() => {
-            if (location.hash !== route) return;
-            const heading = select("home-modes-heading");
-            heading.focus({ preventScroll: true });
-            heading.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
-        });
-    }
+    if (exploreRoute) scrollToGameModes(route);
     if (active.hash === "#announcements") {
         showCommunityView(communityView);
     } else if (route === "#rooms") {
