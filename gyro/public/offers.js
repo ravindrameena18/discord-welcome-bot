@@ -13,7 +13,7 @@
     }
     function show(popup) {
         const box = document.createElement(popup ? "dialog" : "aside");
-        box.className = "offer-box pending" + (popup ? " offer-popup" : "");
+        box.className = popup ? "offer-box pending offer-popup" : "offer-box";
         box.setAttribute("aria-label", "Advertisement");
         const frame = document.createElement("iframe");
         frame.title = "Monetag advertisement";
@@ -23,15 +23,15 @@
         frame.src = slot.dataset.frame + (popup ? "?format=vignette" : "");
         box.append(frame);
         (popup ? document.body : slot).append(box);
-        if (popup) {
-            box.showModal();
-            document.documentElement.classList.add("offer-modal-open");
-            box.onclose = remove;
-            // Allow dismissal on the backdrop even if the ad controls fail to load.
-            box.onclick = event => {
-                if (event.target === box) remove();
-            };
-        }
+        // Keep one banner tag mounted for the lifetime of the page.
+        if (!popup) return;
+        box.showModal();
+        document.documentElement.classList.add("offer-modal-open");
+        box.onclose = remove;
+        // Allow dismissal on the backdrop even if the ad controls fail to load.
+        box.onclick = event => {
+            if (event.target === box) remove();
+        };
         let visible = false;
         let removed = false;
         function remove() {
@@ -40,26 +40,24 @@
             clearInterval(timer);
             clearTimeout(timeout);
             window.removeEventListener("message", receive);
-            if (popup) {
-                box.onclose = null;
-                if (box.open) box.close();
-                document.documentElement.classList.remove("offer-modal-open");
-            }
+            box.onclose = null;
+            if (box.open) box.close();
+            document.documentElement.classList.remove("offer-modal-open");
             box.remove();
-            if (popup) setTimeout(requestPopup, popupInterval);
+            setTimeout(requestPopup, popupInterval);
         }
         function receive(event) {
             if (event.source !== frame.contentWindow || event.origin !== new URL(slot.dataset.frame).origin) return;
             if (event.data === "offer-gone") return remove();
             if (event.data !== "offer-visible" || visible) return;
-            if (popup && !active()) return remove();
+            if (!active()) return remove();
             visible = true;
             clearTimeout(timeout);
             box.classList.remove("pending");
         }
         window.addEventListener("message", receive);
         const timeout = setTimeout(remove, 8500);
-        const timer = popup && setInterval(() => { if (!active()) remove(); }, 500);
+        const timer = setInterval(() => { if (!active()) remove(); }, 500);
     }
     function start() {
         if (!active()) return;

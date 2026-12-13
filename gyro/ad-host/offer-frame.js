@@ -1,4 +1,7 @@
 // Only notify the parent about display state. No player data or navigation messages.
+const popup = location.search === "?format=vignette";
+const promo = document.getElementById("gyro-promo");
+if (!popup) promo.hidden = false;
 let displayed = false;
 const monitor = setInterval(() => {
     const ready = [...document.querySelectorAll("iframe, a, img, [role=dialog], div")].some(node => {
@@ -9,6 +12,10 @@ const monitor = setInterval(() => {
     });
     if (ready === displayed) return;
     displayed = ready;
+    if (!popup) {
+        promo.hidden = ready;
+        return;
+    }
     parent.postMessage(ready ? "offer-visible" : "offer-gone", "*");
     if (!ready) clearInterval(monitor);
 }, 400);

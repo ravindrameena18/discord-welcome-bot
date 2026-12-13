@@ -47,3 +47,21 @@ test("vignette repeats 20 seconds after dismissal without overlapping or interru
     check(1000);
     assert.equal(count, 3);
 });
+
+test("one banner keeps watching for later provider ads and fills gaps with Gyro", () => {
+    const promo = { hidden: true };
+    let poll, nodes = [];
+    const ad = { getBoundingClientRect: () => ({ width: 300, height: 75, top: 0, bottom: 75 }) };
+    vm.runInNewContext(fs.readFileSync(require.resolve("../gyro/ad-host/offer-frame.js"), "utf8"), {
+        location: { search: "" }, innerHeight: 156,
+        document: { getElementById: () => promo, querySelectorAll: () => nodes },
+        getComputedStyle: () => ({ visibility: "visible", opacity: "1" }),
+        setInterval(fn) { poll = fn; }
+    });
+    assert.equal(promo.hidden, false);
+    for (const present of [true, false, false, true]) {
+        nodes = present ? [ad] : [];
+        poll();
+        assert.equal(promo.hidden, present);
+    }
+});
