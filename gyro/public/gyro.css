@@ -787,3 +787,7 @@ dialog.reward-dialog:focus{outline:2px solid #b99352;outline-offset:1px}
 *::-webkit-scrollbar { display: none !important; width: 0 !important; height: 0 !important; }
 .reward-panel .invite-icon{display:block;flex:none;pointer-events:none}
 .reward-panel .copy-referral .invite-icon{position:absolute;right:.65rem;top:50%;transform:translateY(-50%)}
+
+dialog.invite-options[open]{display:grid;grid-template-columns:1fr 1fr;gap:.7rem;margin:auto auto 0;padding:1.35rem 1rem max(1.35rem,env(safe-area-inset-bottom));border-radius:1.4rem 1.4rem 0 0}
+.invite-options strong,.invite-options p,.invite-options .whatsapp,.invite-options button:last-child{grid-column:1/-1;margin:0}
+.invite-options .whatsapp{grid-row:3}

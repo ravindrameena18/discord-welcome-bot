@@ -1088,14 +1088,38 @@ async function referralDialog() {
         const codeButton = button(o.code, () => copy(o.code,"Code copied!"), "secondary copy-referral");
         codeButton.title = "Copy referral code";
         codeButton.setAttribute("aria-label", "Copy referral code " + o.code);
+        function shareOptions() {
+            if (!content.isConnected || !dialog.open) return;
+            const sheet = element("dialog", undefined, "invite-options");
+            const cancel = button("Cancel", () => sheet.close(), "secondary");
+            const copyLink = button("Copy link", async () => {
+                await copy(link.href,"Link copied!");
+                sheet.close();
+            },"secondary");
+            const telegram = element("a","Telegram","button secondary");
+            telegram.href = "https://t.me/share/url?url="+encodeURIComponent(link.href)+"&text="+encodeURIComponent(text);
+            telegram.target = "_blank";
+            telegram.rel = "noopener noreferrer";
+            sheet.append(element("strong","Share invite"),element("p",text),copyLink,whatsapp.cloneNode(true),telegram,cancel);
+            sheet.onclose = () => sheet.remove();
+            content.append(sheet);
+            sheet.showModal();
+        }
         const shareButton = button("", async () => {
-            if (navigator.share) {
-                try { await navigator.share({text,url:link.href}); return; }
-                catch (error) { if (error.name === "AbortError") return; }
-            }
-            await copy(link.href,"Link copied!");
+            try {
+                if (window.GyroInviteChannel?.postMessage) {
+                    window.GyroInviteChannel.onmessage = shareOptions;
+                    window.GyroInviteChannel.postMessage(JSON.stringify({code:o.code}));
+                    return;
+                }
+                if (navigator.share) {
+                    await navigator.share({title:"Invite to GYRO Esports",text,url:link.href});
+                    return;
+                }
+            } catch (error) { if (error.name === "AbortError") return; }
+            shareOptions();
         }, "secondary invite-share");
-        shareButton.title = navigator.share ? "Share invite" : "Copy invite link";
+        shareButton.title = "Share invite";
         shareButton.setAttribute("aria-label", shareButton.title);
         const whatsapp = element("a","Invite via WhatsApp","button whatsapp");
         codeButton.insertAdjacentHTML("beforeend", `<svg class="invite-icon" aria-hidden="true" width="16" height="16" xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2'><rect x='8' y='8' width='13' height='13' rx='2'/><path d='M5 16H3V3H16V5'/></svg>`);

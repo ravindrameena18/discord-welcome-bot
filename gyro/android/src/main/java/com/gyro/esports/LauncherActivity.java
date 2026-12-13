@@ -207,6 +207,23 @@ public final class LauncherActivity extends Activity {
     private void installPlayerChannels(Uri app) {
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return;
         java.util.Set<String> origins = Collections.singleton("https://" + app.getEncodedAuthority());
+        WebViewCompat.addWebMessageListener(web, "GyroInviteChannel", origins, (view, message, source, main, reply) -> {
+            JSONObject data = playerMessage(message, source, main);
+            if (data == null || !view.hasWindowFocus()) return;
+            String code = data.optString("code", "");
+            if (!code.matches("[A-Z0-9]{3,16}")) return;
+            String link = "https://" + app.getEncodedAuthority() + "/gyro/app.html?ref=" + code;
+            Intent send = new Intent(Intent.ACTION_SEND)
+                .setType("text/plain")
+                .putExtra(Intent.EXTRA_TITLE, "Invite to GYRO Esports")
+                .putExtra(Intent.EXTRA_TEXT, "Join me on GYRO Esports! Use code " + code +
+                    " for ₹10 tournament bonus. Tournament entry only.\n" + link);
+            try {
+                startActivity(Intent.createChooser(send, null));
+            } catch (android.content.ActivityNotFoundException unavailable) {
+                reply.postMessage("unavailable");
+            }
+        });
         WebViewCompat.addWebMessageListener(web, "GyroPushChannel", origins, (view, message, source, main, reply) -> {
             JSONObject data = playerMessage(message, source, main);
             if (data == null) return;
