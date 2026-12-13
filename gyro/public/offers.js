@@ -2,7 +2,7 @@
     const slot = document.getElementById("gyro-offers");
     if (!slot) return;
     const active = () => !document.hidden && slot.parentElement.getClientRects().length > 0 &&
-        !document.querySelector("dialog[open], .dialog-open, .is-booting");
+        !document.querySelector("dialog[open]:not(.offer-popup), .dialog-open, .is-booting");
     const key = "gyro.vignette.last";
     const popupInterval = 120000;
     let nextPopup = 0;
@@ -17,7 +17,7 @@
         show(true);
     }
     function show(popup) {
-        const box = document.createElement("aside");
+        const box = document.createElement(popup ? "dialog" : "aside");
         box.className = "offer-box pending" + (popup ? " offer-popup" : "");
         box.setAttribute("aria-label", "Advertisement");
         if (popup) {
@@ -35,11 +35,21 @@
         frame.src = slot.dataset.frame + (popup ? "?format=vignette" : "");
         box.append(frame);
         (popup ? document.body : slot).append(box);
+        if (popup) {
+            box.showModal();
+            document.documentElement.classList.add("offer-modal-open");
+            box.onclose = remove;
+        }
         let visible = false;
         function remove() {
             clearInterval(timer);
             clearTimeout(timeout);
             window.removeEventListener("message", receive);
+            if (popup) {
+                box.onclose = null;
+                if (box.open) box.close();
+                document.documentElement.classList.remove("offer-modal-open");
+            }
             box.remove();
         }
         function receive(event) {
