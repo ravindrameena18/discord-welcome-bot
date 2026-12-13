@@ -383,7 +383,11 @@ test("Monetag frames are isolated on web and native home screens", async t => {
             assert.match(player.headers.get("content-security-policy"), /frame-src https:\/\/gyro-esports-offers\.onrender\.com/);
             const script = await (await fetch(host + "/gyro/offers.js")).text();
             assert.match(script, /event.source !== frame.contentWindow/);
-            assert.doesNotMatch(script, /allow-top-navigation/);
+            assert.match(script, /slot.dataset.frame !== "https:\/\/gyro-esports-offers\.onrender\.com\/"/);
+            const css = await (await fetch(host + "/gyro/offers.css")).text();
+            assert.doesNotMatch(css, /visibility:\s*hidden/);
+            const detector = require("node:fs").readFileSync(require.resolve("../gyro/ad-host/offer-frame.js"), "utf8");
+            assert.match(detector, /document\.querySelectorAll\("iframe/);
             const offer = require("node:fs").readFileSync(require.resolve("../gyro/ad-host/index.html"), "utf8");
             assert.match(offer, /12481995/);
             assert.match(offer, /12477534/);

@@ -12,14 +12,17 @@
         close.textContent = "Close";
         const frame = document.createElement("iframe");
         frame.title = "Monetag advertisement";
-        frame.sandbox = "allow-same-origin allow-scripts allow-popups allow-popups-to-escape-sandbox";
+        if (slot.dataset.frame !== "https://gyro-esports-offers.onrender.com/") return;
+        frame.allow = "camera 'none'; microphone 'none'; geolocation 'none'; payment 'none'; clipboard-read 'none'; clipboard-write 'none'";
         frame.referrerPolicy = "origin";
         frame.src = slot.dataset.frame + (popup ? "?format=vignette" : "");
         box.append("ADVERTISEMENT", close, frame);
         slot.append(box);
         let visible = false;
+        let expiry;
         function remove() {
             clearInterval(timer);
+            clearTimeout(expiry);
             clearTimeout(timeout);
             window.removeEventListener("message", receive);
             box.remove();
@@ -32,13 +35,14 @@
             visible = true;
             clearTimeout(timeout);
             box.classList.remove("pending");
+            if (!popup) expiry = setTimeout(remove, 14000);
             if (popup) {
                 try { localStorage.setItem(key, String(Date.now())); } catch {}
             }
         }
         close.onclick = remove;
         window.addEventListener("message", receive);
-        const timeout = setTimeout(remove, 20000);
+        const timeout = setTimeout(remove, 8500);
         const timer = setInterval(() => { if (!active()) remove(); }, 500);
     }
     const start = setInterval(() => {
@@ -47,8 +51,8 @@
         show(false);
         setTimeout(() => {
             try {
-                if (active() && Date.now() - Number(localStorage.getItem(key)) > 86400000) show(true);
+                if (active() && !slot.childElementCount && Date.now() - Number(localStorage.getItem(key)) > 86400000) show(true);
             } catch {}
-        }, 8000);
+        }, 25000);
     }, 1000);
 })();
