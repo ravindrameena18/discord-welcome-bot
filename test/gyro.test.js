@@ -371,3 +371,29 @@ test("public pages and native player cannot load external ad frames or old spons
     const frame = require("node:fs").readFileSync(require.resolve("../gyro/ad-host/index.html"), "utf8");
     assert.doesNotMatch(frame, /<script|https?:/);
 });
+
+test("player shell compresses static files while keeping HTML fresh and asset versions aligned", async t => {
+    const app = express();
+    mountGyro(app, { isReady: () => false });
+    const host = await serve(t, app);
+    const html = await (await fetch(host + "/gyro/app.html")).text();
+    const worker = await (await fetch(host + "/gyro/sw.js")).text();
+    const assets = html.match(/\/gyro\/(?:app\.js|gyro\.css)\?v=[\w-]+/g);
+    assert.equal(assets.length, 2);
+    for (const path of ["/gyro/", "/gyro/app.html", ...assets]) {
+        const get = encoding => fetch(host + path, { headers: { "Accept-Encoding": encoding } });
+        const [plain, zipped] = await Promise.all([get("identity"), get("gzip")]);
+        assert.equal(zipped.status, 200);
+        assert.equal(zipped.headers.get("content-encoding"), "gzip");
+        assert.match(zipped.headers.get("vary"), /Accept-Encoding/i);
+        assert.equal(await zipped.text(), await plain.text());
+        const raw = Number(plain.headers.get("content-length"));
+        const size = Number(zipped.headers.get("content-length"));
+        t.diagnostic(path + " " + raw + " -> " + size + " bytes");
+        assert.ok(size < raw);
+        if (assets.includes(path)) {
+            assert.ok(worker.includes('"' + path + '"'));
+            assert.match(zipped.headers.get("cache-control"), /immutable/);
+        } else assert.equal(zipped.headers.get("cache-control"), "no-store");
+    }
+});

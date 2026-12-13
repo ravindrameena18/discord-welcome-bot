@@ -1510,7 +1510,9 @@ function clearPlayerSession() {
 function refreshDashboard({ reuse = false } = {}) {
     if (reuse && dashboardRequest) return dashboardRequest;
     const sequence = ++refreshSequence;
-    dashboardRequest = api("/dashboard").then(data => {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 12000);
+    dashboardRequest = api("/dashboard", { signal: controller.signal }).then(data => {
         if (sequence === refreshSequence && JSON.stringify(data) !== dashboardSnapshot) {
             inspectDashboardSounds(data);
             renderDashboard(data);
@@ -1518,7 +1520,7 @@ function refreshDashboard({ reuse = false } = {}) {
     }).catch(error => {
         if (sequence !== refreshSequence) return;
         if (!dashboard) {
-            message("feedback", error.message);
+            message("startup-status", "Unable to load Gyro. Retrying automatically…");
             clearTimeout(startupRetryTimer);
             startupRetryTimer = setTimeout(() => {
                 startupRetryTimer = null;
@@ -1528,6 +1530,7 @@ function refreshDashboard({ reuse = false } = {}) {
         }
         else message("feedback", error.message);
     }).finally(() => {
+        clearTimeout(timeout);
         if (sequence === refreshSequence) {
             dashboardRequest = null;
             lastDashboardRefreshAt = Date.now();

@@ -1,9 +1,9 @@
 const shell = [
-    "/gyro/", "/gyro/app.html", "/gyro/app.js",
-    "/gyro/gyro.css", "/gyro/audio/entry_approved.wav", "/gyro/audio/entry_cancelled.wav",
+    "/gyro/", "/gyro/app.html", "/gyro/app.js?v=home-13",
+    "/gyro/gyro.css?v=web-3", "/gyro/audio/entry_approved.wav", "/gyro/audio/entry_cancelled.wav",
     "/gyro/icon-192.png?v=silver-gr-clear", "/gyro/icon-512.png?v=silver-gr-clear", "/gyro/icon-maskable-512.png?v=silver-gr-clear"
 ];
-const cacheName = "gyro-shell-v21";
+const cacheName = "gyro-shell-v22";
 
 function safeNotification(data) {
     const allowed = new Set(["deposit_approved", "withdrawal_paid", "deposit_rejected", "withdrawal_rejected", "referral_reward_paid", "campaign_announcement", "campaign_reward_paid", "tournament_created", "tournament_entry_approved", "tournament_entry_rejected", "room_ready", "tournament_win"]);
@@ -21,7 +21,7 @@ function safeNotification(data) {
 }
 
 self.addEventListener("install", event => {
-    event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(shell.map(url => new Request(url, { cache: "reload" })))).then(() => self.skipWaiting()));
+    event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(shell.map(url => new Request(url, { cache: "default" })))).then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", event => {
     event.waitUntil(caches.keys().then(keys => Promise.all(
@@ -30,8 +30,14 @@ self.addEventListener("activate", event => {
 });
 self.addEventListener("fetch", event => {
     const url = new URL(event.request.url);
-    if (event.request.method !== "GET" || url.origin !== self.location.origin || !shell.includes(url.pathname)) return;
-    event.respondWith(fetch(event.request).catch(() => caches.match(url.pathname, { cacheName })));
+    if (event.request.method !== "GET" || url.origin !== self.location.origin) return;
+    const key = url.pathname + url.search;
+    if (!shell.includes(key) || event.request.headers.has("Range")) return;
+    if (url.search && event.request.cache !== "reload" && event.request.cache !== "no-cache") {
+        event.respondWith(caches.match(key, { cacheName }).catch(() => null).then(hit => hit || fetch(event.request)));
+        return;
+    }
+    event.respondWith(fetch(event.request).catch(() => caches.match(key, { cacheName })));
 });
 self.addEventListener("push", event => {
     event.waitUntil((async () => {

@@ -1,3 +1,5 @@
+const { gzipSync } = require("node:zlib");
+const { readFileSync } = require("node:fs");
 const express = require("express");
 const multer = require("multer");
 const path = require("node:path");
@@ -104,6 +106,19 @@ function mountGyro(app, client) {
         next();
     });
     app.use("/gyro/api", api);
+    // Compress only public, fixed assets once per process. Never include account responses.
+    for (const file of ["app.js", "gyro.css", "app.html", "index.html"]) {
+        const compressed = gzipSync(readFileSync(path.join(publicDir, file)));
+        const routes = ["/gyro/" + file];
+        if (file === "index.html") routes.push("/gyro/");
+        app.get(routes, (req, res, next) => {
+            const version = { "app.js": "home-13", "gyro.css": "web-3" }[file];
+            if (version && req.query.v === version) res.set("Cache-Control", "public, max-age=86400, immutable");
+            res.vary("Accept-Encoding");
+            if (req.get("Range") || !req.get("Accept-Encoding") || req.acceptsEncodings("gzip", "identity") !== "gzip") return next();
+            res.set("Content-Encoding", "gzip").type(path.extname(file)).send(compressed);
+        });
+    }
     app.use("/gyro", express.static(publicDir));
 
     api.use((req, res, next) => {
@@ -130,28 +145,28 @@ function mountGyro(app, client) {
 
     api.get("/dashboard", async (req, res) => {
         const user = req.gyroUser;
-        const referral = user ? await consumeReferralPrompt(guildId, user._id) : { canApply: false, showPrompt: false };
         const visibility = [{ startsAt: { $gte: new Date(Date.now() - 7 * 86400000) } }];
         visibility.push({ status: "ongoing" }, { status: "closed", completedAt: null });
         if (user) visibility.push({ participants: { $elemMatch: { userId: user._id, status: { $in: ["pending", "approved"] } } } });
         const tournamentFields = "name map gameType mode entryType entryFee prizes startsAt capacity status completedAt participants.status";
         const privateFields = " participants.userId participants.gameName participants.gameUid participants.slotNumber participants.reviewedAt participants.joinedAt participants.reviewMessageId roomCredentials";
         const fields = tournamentFields + (user ? privateFields : "");
-        const [openTournaments, recentTournaments, wallet, activity] = await Promise.all([
+        const [openTournaments, recentTournaments, wallet, activity, matchHistory, referral] = await Promise.all([
             Tournament.find({ guildId, status: "open" }).select(fields).sort({ startsAt: -1 }).lean(),
             Tournament.find({ guildId, status: { $ne: "open" }, $or: visibility }).select(fields)
                 .sort({ startsAt: -1 }).limit(100).lean(),
             user ? Wallet.findOne({ guildId, userId: user._id }).select("balance lockedBalance bonusBalance").lean() : null,
             user ? WalletTransaction.find({ guildId, userId: user._id })
-                .select("_id kind status amount bonusAmount tournamentName createdAt").sort({ createdAt: -1 }).limit(30).lean() : []
+                .select("_id kind status amount bonusAmount tournamentName createdAt").sort({ createdAt: -1 }).limit(30).lean() : [],
+            user ? Tournament.find({
+                guildId,
+                participants: { $elemMatch: { userId: user._id } }
+            }).select("_id name startsAt status completedAt entryType entryFee participants.userId participants.status")
+                .sort({ startsAt: -1 }).limit(100).lean() : [],
+            user ? consumeReferralPrompt(guildId, user._id) : { canApply: false, showPrompt: false }
         ]);
         const tournaments = new Map(recentTournaments.map(match => [match._id, match]));
         for (const match of openTournaments) tournaments.set(match._id, match);
-        const matchHistory = user ? await Tournament.find({
-            guildId,
-            participants: { $elemMatch: { userId: user._id } }
-        }).select("_id name startsAt status completedAt entryType entryFee participants.userId participants.status")
-            .sort({ startsAt: -1 }).limit(100).lean() : [];
         res.json({
             username: user ? (user.handle || user.username) : null, provider: user?.provider || null, discordSignIn,
             referral: { canApply: referral.canApply }, showReferralPrompt: referral.showPrompt,

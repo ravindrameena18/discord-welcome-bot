@@ -7,12 +7,13 @@
     <title>Gyro | Player app</title>
     <link rel="icon" href="/gyro/icon-192.png?v=silver-gr-clear">
     <link rel="apple-touch-icon" href="/gyro/icon-192.png?v=silver-gr-clear">
-    <link rel="preload" as="image" href="/gyro/images/gyro-mode-custom.jpg?v=20261211-room-info-header-v1" fetchpriority="low">
+    <link rel="preload" as="image" href="/gyro/images/gyro-home-banner.jpg" fetchpriority="high">
     <link rel="stylesheet" href="/gyro/gyro.css?v=web-3">
-    <script src="/gyro/app.js?v=home-12" defer></script>
+    <script src="/gyro/app.js?v=home-13" defer></script>
 </head>
 <body class="player-page is-booting">
     <div class="startup-skeleton" id="startup-skeleton" role="status" aria-label="Loading Gyro" aria-busy="true">
+        <p id="startup-status" class="wrap feedback" role="status" hidden></p>
         <div class="desktop-title" aria-hidden="true"></div>
         <header class="topbar wrap startup-header" aria-hidden="true">
             <div class="startup-brand"><span class="skeleton-block startup-logo"></span><span class="startup-brand-copy"><i class="skeleton-block"></i><i class="skeleton-block"></i></span></div>
