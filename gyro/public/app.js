@@ -69,8 +69,6 @@ let lastLeaderboardRefreshAt = 0;
 let leaderboardRequestVersion = 0;
 let referralPromptHandled = false;
 let referralPromptContinuation = null;
-let depositOfferShown = false;
-let initialDepositOfferQueued = false;
 let selectedHomeFormat = "";
 let activeHomeMode = "";
 let communityView = "leaderboard";
@@ -632,10 +630,6 @@ function showDialog(title, content, variant = "") {
     select("dialog-body").replaceChildren(content);
     message("dialog-error", "");
     dialog.className = variant;
-    const closeButton = select("close-dialog");
-    const offerDialog = variant === "deposit-offer-dialog";
-    closeButton.textContent = offerDialog ? "×" : "Close";
-    closeButton.setAttribute("aria-label", offerDialog ? "Close deposit offer" : "Close dialog");
     dialog.scrollTop = 0;
     if (!dialog.open) {
         dialogScroll = window.scrollY;
@@ -1095,50 +1089,9 @@ async function depositDialog() {
         picks.append(options);
         depositForm.insertBefore(picks, depositForm.children[1]);
     }
+    depositForm.append(element("p", "Bonus funds can only be used for tournament entries and cannot be withdrawn.", "muted"));
     if (status.textContent === "Loading deposit form…") status.replaceWith(depositForm);
     else status.after(depositForm);
-}
-
-function showDepositOffer() {
-    const content = element("section", undefined, "deposit-offer");
-    const eyebrow = element("p", "GYRO ESPORTS · SPECIAL OFFER", "deposit-offer-eyebrow");
-    const headline = element("h3", "Get extra balance on deposits", "deposit-offer-headline");
-    const intro = element("p", "Choose an offer and get bonus funds when staff verifies your deposit.", "deposit-offer-intro");
-    const offers = element("div", undefined, "deposit-offer-list");
-    for (const [deposit, total, bonus] of [[80, 100, 20], [160, 200, 40]]) {
-        const row = element("div", undefined, "deposit-offer-row");
-        const depositText = element("strong", `Deposit ${money.format(deposit)}`, "deposit-offer-deposit");
-        const arrow = element("span", "››", "deposit-offer-arrow");
-        const reward = element("strong", `Get ${money.format(total)}`, "deposit-offer-reward");
-        const extra = element("span", `+${money.format(bonus)} bonus`, "deposit-offer-extra");
-        row.append(depositText, arrow, reward, extra);
-        offers.append(row);
-    }
-    const cta = button("Deposit now", depositDialog, "deposit-offer-cta");
-    const note = element("p", "Offer valid only on ₹80 and ₹160 deposits. Bonus funds are locked for tournament entries and cannot be withdrawn. Match winnings remain withdrawable.", "deposit-offer-note");
-    content.append(eyebrow, headline, intro, offers, cta, note);
-    showDialog("Special deposit offer", content, "deposit-offer-dialog");
-}
-
-function queueInitialDepositOffer() {
-    if (initialDepositOfferQueued || depositOfferShown) return;
-    initialDepositOfferQueued = true;
-    // Bridge the gap between boot completion and the deferred startup dialog.
-    document.body.classList.add("deposit-offer-queued");
-    const showWhenAvailable = () => {
-        if (depositOfferShown) return;
-        if (dialog.open) {
-            dialog.addEventListener("close", showWhenAvailable, { once: true });
-            return;
-        }
-        depositOfferShown = true;
-        try {
-            showDepositOffer();
-        } finally {
-            document.body.classList.remove("deposit-offer-queued");
-        }
-    };
-    setTimeout(showWhenAvailable, 0);
 }
 
 function joinable(match) {
@@ -1540,7 +1493,6 @@ function renderDashboard(next) {
         referralPromptContinuation = null;
         setTimeout(() => signupReferralDialog(continuation), 0);
     }
-    queueInitialDepositOffer();
 }
 
 function clearPlayerSession() {
@@ -1584,9 +1536,6 @@ function refreshDashboard({ reuse = false } = {}) {
 }
 
 select("close-dialog").addEventListener("click", () => dialog.close());
-dialog.addEventListener("click", event => {
-    if (dialog.matches(".deposit-offer-dialog") && event.target === dialog) dialog.close();
-});
 dialog.addEventListener("close", () => {
     if (dialog.open) return;
     document.documentElement.classList.remove("dialog-open");
@@ -1596,7 +1545,7 @@ dialog.addEventListener("close", () => {
 dialog.addEventListener("cancel", event => {
     if (select("close-dialog").disabled) event.preventDefault();
 });
-select("add-funds").addEventListener("click", showDepositOffer);
+select("add-funds").addEventListener("click", depositDialog);
 select("referral").addEventListener("click", referralDialog);
 select("withdraw").addEventListener("click", withdrawalDialog);
 select("account").addEventListener("click", () => authDialog());

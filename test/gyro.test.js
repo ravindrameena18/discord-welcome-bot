@@ -54,7 +54,7 @@ test("Gyro pages load and wallet and room routes require authorization", async t
     assert.match(page.headers.get("content-security-policy"), /frame-ancestors 'none'/);
     const android = await fetch(host + "/gyro/app.html", { headers: { "User-Agent": "GyroAndroid" } });
     const policy = android.headers.get("content-security-policy");
-    assert.match(policy, /frame-src (?:'none'|https:\/\/gyro-esports-offers\.onrender\.com)/);
+    assert.match(policy, /frame-src 'none'/);
     assert.doesNotMatch(policy, /unsafe-eval|unsafe-inline/);
     assert.match(android.headers.get("vary"), /User-Agent/i);
     const rooms = await fetch(host + "/gyro/api/room-alerts");
