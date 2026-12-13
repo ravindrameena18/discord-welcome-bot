@@ -964,15 +964,15 @@ const slides = select("slides");
 const dots = [...slides.querySelectorAll(".slide-dots button")];
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
 let slideTimer, touchStart;
-function changeSlide(index) {
+function changeSlide(index, direction = -1) {
     clearTimeout(slideTimer);
     const changed = slides.classList.contains("show-rewards") !== (index === 1);
     slides.classList.toggle("show-rewards", index === 1);
     if (changed && !reduceMotion.matches) {
         for (const [i, slide] of [...slides.firstElementChild.children].entries()) {
             slide.getAnimations().forEach(animation => animation.cancel());
-            const start = i === index ? 100 : 0;
-            slide.animate([start, start - 100].map(x => ({
+            const start = i === index ? -100 * direction : 0;
+            slide.animate([start, start + 100 * direction].map(x => ({
                 transform: `translateX(${x}%)`, visibility: "visible"
             })), {duration:460, easing:"ease"});
         }
@@ -987,12 +987,17 @@ function changeSlide(index) {
     }, 5000);
 }
 dots.forEach((dot,i) => dot.onclick = () => changeSlide(i));
-slides.ontouchstart = e => { touchStart = e.touches[0].clientX; };
+slides.ontouchstart = e => { touchStart = e.touches.length === 1 ? e.touches[0] : null; };
 slides.ontouchcancel = () => { touchStart = null; };
 slides.ontouchend = e => {
-    if (touchStart != null && Math.abs(touchStart - e.changedTouches[0].clientX) > 40)
-        changeSlide(slides.classList.contains("show-rewards") ? 0 : 1);
+    if (!touchStart) return;
+    const end = e.changedTouches[0];
+    const dx = end.clientX - touchStart.clientX;
+    const dy = end.clientY - touchStart.clientY;
     touchStart = null;
+    if (Math.abs(dx) > Math.max(40, Math.abs(dy))) {
+        changeSlide(slides.classList.contains("show-rewards") ? 0 : 1, Math.sign(dx));
+    }
 };
 changeSlide(0);
 select("invite-now").onclick = select("reward-pill").onclick = referralDialog;
