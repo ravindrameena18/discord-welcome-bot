@@ -15,7 +15,17 @@
         frame.src = slot.dataset.frame + (popup ? "?format=vignette" : "");
         box.append(frame);
         (popup ? document.body : slot).append(box);
-        if (!popup) return;
+        if (!popup) {
+            if (document.documentElement.classList.contains("gyro-windows")) {
+                box.classList.add("gyro-promo-wide");
+                window.addEventListener("message", event => {
+                    if (event.source !== frame.contentWindow || event.origin !== new URL(slot.dataset.frame).origin) return;
+                    if (event.data === "banner-ad") box.classList.remove("gyro-promo-wide");
+                    if (event.data === "banner-promo") box.classList.add("gyro-promo-wide");
+                });
+            }
+            return;
+        }
         // One persistent tag. Only a new provider display event may open the modal.
         let presented = false;
         box.inert = true;

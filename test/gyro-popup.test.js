@@ -11,7 +11,7 @@ test("vignette waits for provider content, dismisses, and accepts the next provi
         showModal() { this.open = true; count++; }, close() { this.open = false; } });
     const slot = { ...element(), dataset: { popup: "true", frame: "https://gyro-esports-offers.onrender.com/" },
         parentElement: { getClientRects: () => home ? [1] : [] } };
-    const document = { documentElement: { classList: { add: k => locks.add(k), remove: k => locks.delete(k) } },
+    const document = { documentElement: { classList: { contains: () => false, add: k => locks.add(k), remove: k => locks.delete(k) } },
         getElementById: () => slot, createElement: element, body: { append(node) { box = node; } },
         querySelector: () => null, addEventListener() {}, removeEventListener() {} };
     vm.runInNewContext(fs.readFileSync(require.resolve("../gyro/public/offers.js"), "utf8"), {
@@ -57,11 +57,12 @@ test("blank vignette frame stays silent, later content can reappear", () => {
 });
 
 test("one banner keeps watching for later provider ads and fills gaps with Gyro", () => {
+    const messages = [];
     const promo = { hidden: true };
     let poll, nodes = [];
     const ad = { getBoundingClientRect: () => ({ width: 300, height: 75, top: 0, bottom: 75 }) };
     vm.runInNewContext(fs.readFileSync(require.resolve("../gyro/ad-host/offer-frame.js"), "utf8"), {
-        location: { search: "" }, innerHeight: 156,
+        location: { search: "" }, innerHeight: 156, parent: { postMessage: data => messages.push(data) },
         document: { getElementById: () => promo, querySelectorAll: () => nodes },
         getComputedStyle: () => ({ visibility: "visible", opacity: "1" }),
         setInterval(fn) { poll = fn; }
@@ -72,13 +73,14 @@ test("one banner keeps watching for later provider ads and fills gaps with Gyro"
         poll();
         assert.equal(promo.hidden, present);
     }
+    assert.deepEqual(messages, ["banner-ad", "banner-promo", "banner-ad"]);
 });
 
 test("download page mounts one banner without any popup or retry timer", () => {
     const frames = [];
     const slot = { dataset: { popup: "false", frame: "https://gyro-esports-offers.onrender.com/" },
         parentElement: { getClientRects: () => [1] }, append() {} };
-    const document = { getElementById: () => slot, querySelector: () => null,
+    const document = { documentElement: { classList: { contains: () => false } }, getElementById: () => slot, querySelector: () => null,
         addEventListener() {}, removeEventListener() {},
         createElement(tag) {
             assert.notEqual(tag, "dialog");
@@ -90,4 +92,25 @@ test("download page mounts one banner without any popup or retry timer", () => {
         document, MutationObserver: class { observe() {} disconnect() {} }
     });
     assert.deepEqual(frames.map(frame => frame.src), [slot.dataset.frame]);
+});
+
+test("Windows promo fills the row again after the provider banner disappears", () => {
+    let receive, box;
+    const classes = new Set();
+    const slot = { dataset: { popup: "false", frame: "https://gyro-esports-offers.onrender.com/" },
+        parentElement: { getClientRects: () => [1] }, append(node) { box = node; } };
+    const document = { documentElement: { classList: { contains: k => k === "gyro-windows" } },
+        getElementById: () => slot, querySelector: () => null, addEventListener() {}, removeEventListener() {},
+        createElement: () => ({ classList: { add: k => classes.add(k), remove: k => classes.delete(k) },
+            contentWindow: {}, setAttribute() {}, append(node) { this.frame = node; } }) };
+    vm.runInNewContext(fs.readFileSync(require.resolve("../gyro/public/offers.js"), "utf8"), {
+        document, URL, window: { addEventListener(_, fn) { receive = fn; } },
+        MutationObserver: class { observe() {} disconnect() {} }
+    });
+    const emit = data => receive({ source: box.frame.contentWindow, origin: new URL(slot.dataset.frame).origin, data });
+    assert.ok(classes.has("gyro-promo-wide"));
+    emit("banner-ad");
+    assert.equal(classes.size, 0);
+    emit("banner-promo");
+    assert.ok(classes.has("gyro-promo-wide"));
 });

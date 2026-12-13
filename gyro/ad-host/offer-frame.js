@@ -23,6 +23,7 @@ setInterval(() => {
     displayed = ready;
     if (!popup) {
         promo.hidden = ready;
+        parent.postMessage(ready ? "banner-ad" : "banner-promo", "*");
         return;
     }
     parent.postMessage(ready ? "offer-visible" : "offer-gone", "*");
