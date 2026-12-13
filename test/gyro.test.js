@@ -375,7 +375,8 @@ test("Monetag frames are isolated on web and native home screens", async t => {
             const native = await appPage.text();
             assert.equal(native.includes("https://gyro-esports-offers.onrender.com/"), enabled === "1");
             assert.doesNotMatch(native, /nap5k|n6wxm|allow-same-origin/);
-            assert.match(native, /home-status-section/);
+            assert.match(native, /home-modes-section[\s\S]*gyro-sponsor[\s\S]*<\/aside>\s*<footer class="social-footer/);
+            if (enabled === "1") assert.match(native, /id="gyro-offers"[^>]*><\/div>\s*<section class="home-status-section"/);
             assert.match(native, /<a href="https:\/\/uplcm\.com\/4\/12477554"[^>]*>View ad/);
         }
         assert.equal((await fetch(host + "/gyro/landing-ad")).status, 404);
@@ -385,6 +386,8 @@ test("Monetag frames are isolated on web and native home screens", async t => {
             assert.match(script, /event.source !== frame.contentWindow/);
             assert.match(script, /slot.dataset.frame !== "https:\/\/gyro-esports-offers\.onrender\.com\/"/);
             const css = await (await fetch(host + "/gyro/offers.css")).text();
+            assert.match(css, /offer-box:not\(\.offer-popup\)\s*\{ position:relative/);
+            assert.doesNotMatch(script, /14000|!slot.childElementCount/);
             assert.doesNotMatch(css, /visibility:\s*hidden/);
             const detector = require("node:fs").readFileSync(require.resolve("../gyro/ad-host/offer-frame.js"), "utf8");
             assert.match(detector, /document\.querySelectorAll\("iframe/);

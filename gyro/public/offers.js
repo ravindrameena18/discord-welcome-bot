@@ -1,7 +1,7 @@
 (() => {
     const slot = document.getElementById("gyro-offers");
     if (!slot) return;
-    const active = () => !document.hidden && slot.getClientRects().length > 0 &&
+    const active = () => !document.hidden && slot.parentElement.getClientRects().length > 0 &&
         !document.querySelector("dialog[open], .dialog-open, .is-booting");
     const key = "gyro.vignette.last";
     function show(popup) {
@@ -17,12 +17,10 @@
         frame.referrerPolicy = "origin";
         frame.src = slot.dataset.frame + (popup ? "?format=vignette" : "");
         box.append("ADVERTISEMENT", close, frame);
-        slot.append(box);
+        (popup ? document.body : slot).append(box);
         let visible = false;
-        let expiry;
         function remove() {
             clearInterval(timer);
-            clearTimeout(expiry);
             clearTimeout(timeout);
             window.removeEventListener("message", receive);
             box.remove();
@@ -31,11 +29,10 @@
             if (event.source !== frame.contentWindow || event.origin !== new URL(slot.dataset.frame).origin) return;
             if (event.data === "offer-gone") return remove();
             if (event.data !== "offer-visible" || visible) return;
-            if (!active()) return remove();
+            if (popup && !active()) return remove();
             visible = true;
             clearTimeout(timeout);
             box.classList.remove("pending");
-            if (!popup) expiry = setTimeout(remove, 14000);
             if (popup) {
                 try { localStorage.setItem(key, String(Date.now())); } catch {}
             }
@@ -43,16 +40,21 @@
         close.onclick = remove;
         window.addEventListener("message", receive);
         const timeout = setTimeout(remove, 8500);
-        const timer = setInterval(() => { if (!active()) remove(); }, 500);
+        const timer = popup && setInterval(() => { if (!active()) remove(); }, 500);
     }
-    const start = setInterval(() => {
+    function start() {
         if (!active()) return;
-        clearInterval(start);
+        observer.disconnect();
+        document.removeEventListener("visibilitychange", start);
         show(false);
         setTimeout(() => {
             try {
-                if (active() && !slot.childElementCount && Date.now() - Number(localStorage.getItem(key)) > 86400000) show(true);
+                if (active() && Date.now() - Number(localStorage.getItem(key)) > 86400000) show(true);
             } catch {}
         }, 25000);
-    }, 1000);
+    }
+    const observer = new MutationObserver(start);
+    observer.observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ["hidden", "class", "open"] });
+    document.addEventListener("visibilitychange", start);
+    start();
 })();
