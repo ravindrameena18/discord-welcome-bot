@@ -799,10 +799,11 @@ dialog.invite-options[open]{display:grid;grid-template-columns:1fr 1fr;gap:.7rem
 @media (prefers-reduced-motion: no-preference) {
     #reward-pill > svg {
         transform-origin: 50% 80%;
-        animation: referral-gift-rock 1.15s ease-in-out infinite;
+        animation: referral-gift-rock 2.4s ease-in-out infinite;
     }
 }
 @keyframes referral-gift-rock {
-    0%, 100% { transform: rotate(-12deg); }
-    50% { transform: rotate(12deg); }
+    0%, 66.667%, 100% { transform: rotate(0deg); }
+    8.333%, 41.667% { transform: rotate(-12deg); }
+    25%, 58.333% { transform: rotate(12deg); }
 }
