@@ -4,6 +4,18 @@
     const active = () => !document.hidden && slot.parentElement.getClientRects().length > 0 &&
         !document.querySelector("dialog[open], .dialog-open, .is-booting");
     const key = "gyro.vignette.last";
+    const popupInterval = 120000;
+    let nextPopup = 0;
+    function checkPopup() {
+        const now = Date.now();
+        if (now < nextPopup || !active() || document.querySelector(".offer-popup")) return;
+        try {
+            const last = Number(localStorage.getItem(key));
+            if (last > 0 && last <= now && now - last < popupInterval) return;
+        } catch {}
+        nextPopup = now + popupInterval;
+        show(true);
+    }
     function show(popup) {
         const box = document.createElement("aside");
         box.className = "offer-box pending" + (popup ? " offer-popup" : "");
@@ -51,11 +63,8 @@
         observer.disconnect();
         document.removeEventListener("visibilitychange", start);
         show(false);
-        setTimeout(() => {
-            try {
-                if (active() && Date.now() - Number(localStorage.getItem(key)) > 86400000) show(true);
-            } catch {}
-        }, 25000);
+        nextPopup = Date.now() + 25000;
+        setInterval(checkPopup, 1000);
     }
     const observer = new MutationObserver(start);
     observer.observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ["hidden", "class", "open"] });
