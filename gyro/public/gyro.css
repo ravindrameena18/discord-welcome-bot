@@ -596,7 +596,7 @@ input::-webkit-inner-spin-button, input::-webkit-outer-spin-button { -webkit-app
 .home-primary-action{min-height:2.85rem;padding:.7rem 1rem}
 .home-guide-action{min-height:2.85rem}
 .home-status-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.75rem}
-.home-status-card{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;align-items:center;column-gap:.7rem;row-gap:.08rem;min-height:5.7rem;padding:.75rem .85rem;border:1px solid var(--line);border-radius:.85rem;background:linear-gradient(145deg,#1d202c,#151720);color:var(--text);text-align:left;box-shadow:inset 0 1px #ffffff0a}
+.home-status-card{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;align-items:center;column-gap:.7rem;row-gap:.08rem;min-height:4.6rem;padding:.48rem .85rem;border:1px solid var(--line);border-radius:.85rem;background:linear-gradient(145deg,#1d202c,#151720);color:var(--text);text-align:left;box-shadow:inset 0 1px #ffffff0a}
 .home-status-icon{grid-row:1/3;display:grid;place-items:center;width:2.45rem;height:2.45rem;border:1px solid #ffffff12;border-radius:.75rem;background:#ffffff08;color:var(--accent);font-size:1.2rem}
 .home-status-count{font-size:1.35rem;line-height:1.15;font-variant-numeric:tabular-nums}
 .home-status-title{font-size:.78rem;font-weight:800}
@@ -680,8 +680,8 @@ input::-webkit-inner-spin-button, input::-webkit-outer-spin-button { -webkit-app
     .home-hero h2{font-size:clamp(1.55rem,7vw,2.2rem)}
     .home-hero-copy>p:not(.home-welcome){font-size:.85rem}
     .home-status-cards{gap:.45rem}
-    .home-status-card{grid-template-columns:1fr;justify-items:center;gap:.15rem;min-height:7rem;padding:.6rem .3rem;text-align:center}
-    .home-status-icon{grid-row:auto;width:2rem;height:2rem;font-size:1rem}
+    .home-status-card{grid-template-columns:1fr;justify-items:center;gap:.08rem;min-height:5.65rem;padding:.38rem .3rem;text-align:center}
+    .home-status-icon{grid-row:auto;width:1.65rem;height:1.65rem;font-size:.9rem}
     .home-status-count{font-size:1.05rem}
     .home-status-title{font-size:.7rem}
     .home-status-description{grid-column:auto;font-size:.58rem}

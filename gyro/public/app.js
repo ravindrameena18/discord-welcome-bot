@@ -1032,6 +1032,25 @@ function giftButton(key, amount) {
     return open;
 }
 
+// Only keep rewards in memory for the active account. Share in-flight requests.
+let rewardRequest;
+function loadRewards() {
+    if (rewardRequest && Date.now() < rewardRequest.until) return rewardRequest.promise;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 10000);
+    const request = { until: Infinity };
+    request.promise = api("/referral", {method:"POST", signal:controller.signal})
+        .then(data => {
+            request.until = Date.now() + 60000;
+            return data;
+        }).catch(error => {
+            if (rewardRequest === request) rewardRequest = null;
+            throw error;
+        }).finally(() => clearTimeout(timeout));
+    rewardRequest = request;
+    return request.promise;
+}
+
 async function referralDialog() {
     if (!dashboard?.username) return authDialog(false, referralDialog);
     const content = element("div", undefined, "stack reward-panel");
@@ -1040,7 +1059,8 @@ async function referralDialog() {
     content.append(status);
     showDialog("Refer & earn",content,"reward-dialog");
     try {
-        const o = await api("/referral",{method:"POST"});
+        const o = await loadRewards();
+        if (!content.isConnected || !dialog.open) return;
         displayOffer(o);
         // Keep a completed round visible until the next successful referral.
         const progress = o.repeat && o.count > 0 ? (o.count - 1) % o.target + 1 : Math.min(o.count, o.target);
@@ -1545,11 +1565,15 @@ function renderHome(tournaments) {
 }
 
 function renderDashboard(next) {
-    const updateRound = dialog.open && dialog.classList.contains("reward-dialog") &&
-        next.username && next.username === dashboard?.username &&
-        next.activity.some(row => row.id?.startsWith("referral-bonus:") && !dashboard.activity.some(old => old.id === row.id));
+    const accountChanged = next.username !== dashboard?.username || next.provider !== dashboard?.provider;
+    const newReward = next.username && !accountChanged && next.activity.some(row =>
+        row.kind === "referral_reward" && !dashboard.activity.some(old => old.id === row.id));
+    if (accountChanged || newReward || !next.username) rewardRequest = null;
     dashboard = next;
-    if (updateRound) void referralDialog();
+    if (next.username && (accountChanged || newReward)) {
+        void loadRewards().catch(() => {}); // A failed preload retries on tap.
+        if (dialog.open && dialog.classList.contains("reward-dialog")) void referralDialog();
+    }
     if (next.username && !next.referral?.canApply) sessionStorage.removeItem("gyroInvite");
     dashboardSnapshot = JSON.stringify(next);
     const nextNotificationIdentity = next.username ? `${next.provider || "account"}:${next.username}` : null;

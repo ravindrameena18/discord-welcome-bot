@@ -64,14 +64,17 @@ async function creditDepositCommission(session, deposit) {
 }
 
 async function referralSummary(guildId, userId) {
-    const profile = await getReferralProfile(guildId, userId);
-    const rows = await Ledger.find({guildId,userId,kind:"referral_reward",status:"paid"})
-        .select("amount referralPlayerName createdAt").sort({createdAt:-1}).lean();
+    const [profile, rows, offer] = await Promise.all([
+        getReferralProfile(guildId, userId),
+        Ledger.find({guildId,userId,kind:"referral_reward",status:"paid"})
+            .select("amount referralPlayerName createdAt").sort({createdAt:-1}).lean(),
+        getOffer(guildId)
+    ]);
     const history = rows.filter(r => !r._id.startsWith("welcome:")).map(r => ({
         commission: r._id.startsWith("deposit-commission:"), gift: r._id.startsWith("challenge:"), amount:r.amount, name:r.referralPlayerName, date:r.createdAt
     }));
     return {code:profile.code, qualified:profile.qualified, count:profile.challengeCount || 0,
-        commissionPaise:profile.commissionPaise || 0, total:history.reduce((n,r)=>n+r.amount,0), history, ...await getOffer(guildId)};
+        commissionPaise:profile.commissionPaise || 0, total:history.reduce((n,r)=>n+r.amount,0), history, ...offer};
 }
 
 async function ensureReferralPanel(client) {
