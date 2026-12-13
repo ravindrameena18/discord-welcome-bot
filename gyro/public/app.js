@@ -261,7 +261,7 @@ const pushMessages = {
     deposit_rejected: ["Deposit declined", "Open Gyro to see the reason your deposit was declined."],
     withdrawal_paid: ["Withdrawal sent", "Your withdrawal was marked as paid."],
     withdrawal_rejected: ["Withdrawal declined", "Open Gyro to see the reason your withdrawal was declined."],
-    referral_reward_paid: ["Referral bonus received", "₹5 in tournament bonus funds was added to your Gyro wallet."],
+    referral_reward_paid: ["Referral bonus received", "Tournament bonus funds were added to your Gyro wallet."],
     campaign_announcement: ["Gyro update", "Open Gyro to see the latest update."],
     campaign_reward_paid: ["Reward code redeemed", "A locked tournament bonus was added to your Gyro wallet."],
     tournament_win: ["Tournament winnings credited", "Your tournament winnings were added to your Gyro wallet."],
@@ -389,7 +389,7 @@ async function refreshPlayerNotifications({ page = 1, append = false, countOnly 
         const result = await api(`/notifications?limit=30&page=${countOnly ? 1 : page}${unread}`);
         if (notificationInbox.identity !== identity) return;
         lastNotificationCountAt = Date.now();
-        notificationInbox.unreadCount = result.unreadCount;
+        notificationInbox.unreadCount = result.unreadCount ?? 0;
         notificationInbox.page = countOnly ? 1 : page;
         notificationInbox.hasMore = result.hasMore;
         notificationInbox.updatedAt = Date.now();
@@ -710,7 +710,7 @@ function authDialog(registering = false, afterSignIn) {
         emailError.setAttribute("role", "alert");
         emailField.append(emailError);
         const referralField = field("Referral code (optional)", "referralCode", {
-            required: false, maxLength: 16, autocapitalize: "characters"
+            value: inviteCode(), required: false, maxLength: 16, autocapitalize: "characters"
         });
         emailField.classList.add("signup-wide");
         referralField.classList.add("signup-wide");
@@ -951,33 +951,174 @@ function joinDialog(match) {
     showDialog("Join " + match.name, content);
 }
 
+const inviteParam = new URLSearchParams(location.search).get("ref");
+if (/^[A-Za-z0-9]{3,16}$/.test(inviteParam || "")) {
+    sessionStorage.setItem("gyroInvite", inviteParam.toUpperCase());
+    const clean = new URL(location.href);
+    clean.searchParams.delete("ref");
+    history.replaceState(null, "", clean);
+}
+function inviteCode() { return sessionStorage.getItem("gyroInvite") || ""; }
+
+const slides = select("slides");
+const dots = [...slides.querySelectorAll(".slide-dots button")];
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+let slideTimer, touchStart;
+function changeSlide(index) {
+    clearTimeout(slideTimer);
+    const changed = slides.classList.contains("show-rewards") !== (index === 1);
+    slides.classList.toggle("show-rewards", index === 1);
+    if (changed && !reduceMotion.matches) {
+        for (const [i, slide] of [...slides.firstElementChild.children].entries()) {
+            slide.getAnimations().forEach(animation => animation.cancel());
+            const start = i === index ? 100 : 0;
+            slide.animate([start, start - 100].map(x => ({
+                transform: `translateX(${x}%)`, visibility: "visible"
+            })), {duration:460, easing:"ease"});
+        }
+    }
+    dots.forEach((dot,i) => {
+        dot.setAttribute("aria-pressed", String(i === index));
+        slides.firstElementChild.children[i].inert = i !== index;
+    });
+    if (!reduceMotion.matches) slideTimer = setTimeout(() => {
+        const paused = document.hidden || dialog.open || slides.matches(":has(:focus-visible)") || touchStart != null;
+        changeSlide(paused ? index : 1-index);
+    }, 5000);
+}
+dots.forEach((dot,i) => dot.onclick = () => changeSlide(i));
+slides.ontouchstart = e => { touchStart = e.touches[0].clientX; };
+slides.ontouchcancel = () => { touchStart = null; };
+slides.ontouchend = e => {
+    if (touchStart != null && Math.abs(touchStart - e.changedTouches[0].clientX) > 40)
+        changeSlide(slides.classList.contains("show-rewards") ? 0 : 1);
+    touchStart = null;
+};
+changeSlide(0);
+select("invite-now").onclick = select("reward-pill").onclick = referralDialog;
+
+function rules(o) {
+    return o.enabled ? `You earn a random up to ₹${o.reward} per referral. Each new friend gets ₹${o.welcome} once. ${o.repeat?"Every":"The first"} ${o.target} successful referrals unlock a random up to ₹${o.max} gift. You also earn 2% of each approved deposit of ₹100 or more by a referred friend. One code per account. No deposit required to join. Tournament entry only, no direct withdrawals.` : "New referrals are paused.";
+}
+select("reward-help").onclick = async () => {
+    try { showDialog("How it works", element("p",rules(await api("/referral/offer")),"referral-rules")); }
+    catch (e) { message("feedback",e.message); }
+};
+function displayOffer(o) {
+    const copy = select("reward-copy");
+    if (o.enabled && o.target === 5 && o.welcome === 10 && o.min === 15 && o.max === 25 && o.repeat) {
+        copy.replaceChildren(element("strong","₹110 combined"));
+    } else {
+        copy.textContent = o.enabled ? `Up to ₹${o.target*o.reward+o.max} for ${o.target} friends. ₹${o.welcome} for each friend.` : "View your tournament rewards.";
+    }
+    select("pill-label").textContent = o.enabled ? "Refer ₹110" : "Rewards →";
+}
+api("/referral/offer").then(displayOffer).catch(() => {});
+function giftButton(key, amount) {
+    const open = button("🎁 Open surprise reward", () => {
+        const result = element("strong",`🎉 You won ₹${amount} · Already credited!`,"gift-reveal");
+        open.replaceWith(result);
+        localStorage.setItem(key,"seen");
+        if (!reduceMotion.matches) {
+            for (let i=0; i<18; i++) {
+                const spark = element("i",i%3?"✦":"●");
+                result.append(spark);
+                const anim = spark.animate([{transform:"translate(0,0)"},{transform:`translate(${Math.cos(i)*100}px,${Math.sin(i)*80}px)`,opacity:0}],{duration:850});
+                anim.onfinish = () => spark.remove();
+            }
+        }
+    });
+    open.classList.add("gift-open");
+    return open;
+}
+
 async function referralDialog() {
     if (!dashboard?.username) return authDialog(false, referralDialog);
-    const content = element("div", undefined, "stack");
-    const status = element("p", "Loading your code…");
-    status.setAttribute("role", "status");
+    const content = element("div", undefined, "stack reward-panel");
+    const status = element("small", "Loading rewards…");
+    status.setAttribute("role","status");
     content.append(status);
-    showDialog("Refer & earn", content);
+    showDialog("Refer & earn",content,"reward-dialog");
     try {
-        const { code, qualified, reward } = await api("/referral", { method: "POST" });
-        const copy = button("Copy code", async () => {
+        const o = await api("/referral",{method:"POST"});
+        displayOffer(o);
+        // Keep a completed round visible until the next successful referral.
+        const progress = o.repeat && o.count > 0 ? (o.count - 1) % o.target + 1 : Math.min(o.count, o.target);
+        const gifts = o.history.filter(r => r.gift);
+        const link = new URL("/gyro/app.html", location.origin);
+        link.searchParams.set("ref",o.code);
+        const text = `Join me on GYRO Esports! Use code ${o.code} for ₹${o.welcome} tournament bonus. Tournament entry only.`;
+        const hero = element("div",undefined,"round-art");
+        hero.append(element("small","GYRO REWARDS","home-eyebrow"),
+            element("h2",o.enabled ? "Up to ₹110" : "Paused"),
+            element("strong",`${progress} / ${o.target} friends`));
+        const track = element("div",undefined,"round-track");
+        track.setAttribute("role","progressbar");
+        track.setAttribute("aria-label","Successful referrals this round");
+        track.setAttribute("aria-valuemax",o.target);
+        track.setAttribute("aria-valuenow",progress);
+        for (let i=0;i<o.target;i++) track.append(element("span",i<progress?"✓":String(i+1),i<progress?"done":""));
+        async function copy(value, confirmation) {
             try {
-                await navigator.clipboard.writeText(code);
-                status.textContent = "Code copied.";
-            } catch {
-                status.textContent = "Select and copy the code above.";
+                await navigator.clipboard.writeText(value);
+                status.textContent = confirmation;
+            } catch { status.textContent = value; }
+        }
+        const share = element("div",undefined,"round-buttons");
+        const codeButton = button(o.code, () => copy(o.code,"Code copied!"), "secondary copy-referral");
+        codeButton.title = "Copy referral code";
+        codeButton.setAttribute("aria-label", "Copy referral code " + o.code);
+        const shareButton = button("", async () => {
+            if (navigator.share) {
+                try { await navigator.share({text,url:link.href}); return; }
+                catch (error) { if (error.name === "AbortError") return; }
             }
-        }, "secondary");
-        content.prepend(
-            element("strong", "Invite a friend and earn " + money.format(reward) + " each."),
-            element("p", "A new player can enter your code while creating an account or later from their profile. You both receive ₹5 right away as a locked tournament bonus; match winnings are withdrawable."),
-            element("code", code, "referral-code"),
-            element("p", "Qualified referrals: " + qualified), copy
-        );
-        status.textContent = "";
-    } catch (error) {
-        status.textContent = error.message;
-    }
+            await copy(link.href,"Link copied!");
+        }, "secondary invite-share");
+        shareButton.title = navigator.share ? "Share invite" : "Copy invite link";
+        shareButton.setAttribute("aria-label", shareButton.title);
+        const whatsapp = element("a","Invite via WhatsApp","button whatsapp");
+        share.append(whatsapp, shareButton);
+        whatsapp.href="https://wa.me/?text="+encodeURIComponent(text+" "+link.href);
+        whatsapp.target="_blank";
+        whatsapp.rel="noopener noreferrer";
+        status.textContent="";
+        const giftKey = gift => "gift:"+dashboard.username+":"+gift.date;
+        const currentGift = progress === o.target ? gifts[0] : null;
+        const box = element("div",undefined,"round-gift");
+        box.setAttribute("aria-live","polite");
+        if (currentGift) {
+            const key = giftKey(currentGift);
+            box.append(localStorage.getItem(key)
+                ? element("strong",`✓ ₹${currentGift.amount} reward received`,"gift-reveal")
+                : giftButton(key,currentGift.amount));
+        } else {
+            const left = o.target - progress;
+            const locked = button("🎁 Surprise reward", () => {}, "gift-open");
+            locked.disabled = true;
+            locked.append(element("small",left > 0
+                ? `🔒 Invite ${left} more ${left === 1 ? "friend" : "friends"} to unlock`
+                : "Reward pending"));
+            box.append(locked);
+        }
+        content.prepend(hero,track,box,element("p",rules(o),"referral-rules"));
+        if (o.enabled) content.append(codeButton, share, status);
+        content.append(element("strong",`₹${o.total} earned · ${o.qualified} joined · ${gifts.length} gift${gifts.length===1?"":"s"}`));
+        const commission = o.history.reduce((sum,row) => sum + (row.commission ? row.amount : 0), 0);
+        content.append(element("small", `Deposit commission included: ₹${commission}` +
+            (o.commissionPaise ? ` · ${o.commissionPaise} paise carried forward toward the next ₹1` : "")));
+        const details = element("details");
+        details.append(element("summary","Track referrals & rewards"));
+        for (const gift of gifts) {
+            if (gift === currentGift || localStorage.getItem(giftKey(gift))) continue;
+            const previous = giftButton(giftKey(gift),gift.amount);
+            previous.textContent = "🎁 Open previous round’s gift";
+            details.append(previous);
+        }
+        for (const r of o.history) details.append(element("p",`${r.commission?"Deposit commission":r.gift?"Surprise gift":r.name||"Friend"} · +₹${r.amount} · ${new Date(r.date).toLocaleDateString("en-IN")}`,"record"));
+        if (!o.history.length) details.append(element("p","Your first referral will appear here."));
+        content.append(details);
+    } catch(e) { status.textContent=e.message; }
 }
 
 function campaignCodeDialog() {
@@ -1007,9 +1148,9 @@ function campaignCodeDialog() {
 function signupReferralDialog(onDone) {
     const content = element("div", undefined, "stack referral-entry");
     content.append(
-        element("p", "Have an invite code? Enter it now. You and the player who invited you each get ₹5 in locked tournament funds."),
+        element("p", "Have an invite code? Enter it now. Both players get locked tournament bonuses."),
         form([
-            field("Referral code", "code", {
+            field("Referral code", "code", { value: inviteCode(),
                 maxLength: 16, minLength: 3, autocapitalize: "characters", autocomplete: "off",
                 hint: "You can skip this and add a code later from your profile."
             })
@@ -1401,7 +1542,12 @@ function renderHome(tournaments) {
 }
 
 function renderDashboard(next) {
+    const updateRound = dialog.open && dialog.classList.contains("reward-dialog") &&
+        next.username && next.username === dashboard?.username &&
+        next.activity.some(row => row.id?.startsWith("referral-bonus:") && !dashboard.activity.some(old => old.id === row.id));
     dashboard = next;
+    if (updateRound) void referralDialog();
+    if (next.username && !next.referral?.canApply) sessionStorage.removeItem("gyroInvite");
     dashboardSnapshot = JSON.stringify(next);
     const nextNotificationIdentity = next.username ? `${next.provider || "account"}:${next.username}` : null;
     if (notificationInbox.identity !== nextNotificationIdentity) {
@@ -1481,7 +1627,7 @@ function renderDashboard(next) {
     lastTournamentBucketSignature = tournamentBucketSignature(next.tournaments);
     const activity = next.activity.map(item => {
         const kind = { deposit: "Deposit", tournament_entry: "Entry fee", tournament_win: "Prize", withdrawal: "Withdrawal", referral_reward: "Locked referral bonus", campaign_reward: "Campaign code bonus" }[item.kind];
-        const title = item.tournamentName || kind;
+        const title = item.id?.startsWith("deposit-commission:") ? "Locked deposit commission" : item.tournamentName || kind;
         const bonus = item.kind === "deposit" && Number(item.bonusAmount) > 0
             ? ` · +${money.format(item.bonusAmount)} locked bonus`
             : "";
@@ -1489,6 +1635,16 @@ function renderDashboard(next) {
     });
     select("activity").replaceChildren(...(activity.length ? activity : [element("p", next.username ? "No wallet activity yet." : "Sign in to see your wallet activity.")]));
     renderRooms(next);
+    const gift = next.activity.find(row => row.id?.startsWith("challenge:") && row.status === "paid");
+    if (gift && !dialog.open && !next.showReferralPrompt && next.username) {
+        const key = "gift:"+next.username+":"+gift.createdAt;
+        if (!localStorage.getItem(key) && !sessionStorage.getItem(key)) {
+            const panel = element("div",undefined,"stack");
+            panel.append(element("div","Challenge completed!","round-art"),giftButton(key,gift.amount));
+            showDialog("Congratulations!",panel);
+            sessionStorage.setItem(key,"shown");
+        }
+    }
     if (next.showReferralPrompt && !referralPromptHandled) {
         referralPromptHandled = true;
         const continuation = referralPromptContinuation;
@@ -1554,7 +1710,6 @@ dialog.addEventListener("cancel", event => {
     if (select("close-dialog").disabled) event.preventDefault();
 });
 select("add-funds").addEventListener("click", depositDialog);
-select("referral").addEventListener("click", referralDialog);
 select("withdraw").addEventListener("click", withdrawalDialog);
 select("account").addEventListener("click", () => authDialog());
 select("profile-view-sign-in").addEventListener("click", () => authDialog());

@@ -7,6 +7,7 @@ const {
 } = require("./wallet");
 const { writeAdminAudit } = require("../gyro/adminAuth");
 const { notifyUser, notifyAdmins } = require("./gyroPushNotifications");
+const { creditDepositCommission } = require("./referrals");
 const { depositOfferBonus } = require("./depositOffer");
 const { safeProofUrl } = require("./paymentProof");
 const { normalizePaymentReference } = require("./paymentReference");
@@ -65,6 +66,7 @@ async function reviewWalletRequest({
 
         if (kind === "deposit" && nextStatus === "approved") {
             await creditLockedWallet(session, pending.guildId, pending.userId, pending.amount);
+            await creditDepositCommission(session, pending);
             if (bonusAmount > 0) {
                 await creditBonusWallet(session, pending.guildId, pending.userId, bonusAmount);
             }

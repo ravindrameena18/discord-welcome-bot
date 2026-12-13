@@ -301,13 +301,14 @@ test("dashboard projection omits private guest fields and only returns current r
     assert.equal((await read("gyro_session=" + "1".repeat(64))).room, null);
 });
 
-test("applying a signup referral credits ₹5 locked bonus to both players", async t => {
+test("applying a signup referral credits ₹10 to the new player and ₹5–₹10 to the inviter", async t => {
     const profile = model("ReferralProfile");
+    t.mock.method(model("ReferralOffer"), "findById", () => ({ session: () => ({lean: async () => null}) }));
     const session = {};
     t.mock.method(profile, "findOneAndUpdate", async (filter, update, options) => {
         assert.equal(options.session, session);
         assert.deepEqual(filter, { _id: "guild:inviter", code: "AB12" });
-        assert.deepEqual(update.$inc, { qualified: 1 });
+        assert.deepEqual(update.$inc, { qualified: 1, challengeCount: 1 });
         return { _id: "guild:inviter" };
     });
     t.mock.method(profile, "findById", () => assert.fail("Signup must not look up a profile outside the transaction"));
@@ -333,11 +334,13 @@ test("applying a signup referral credits ₹5 locked bonus to both players", asy
     t.mock.method(Wallet.collection, "updateOne", async () => ({ matchedCount: 1, modifiedCount: 1 }));
     assert.equal(await settleSignupReferral(session, "guild", "new-player", "inviter", " ab12 "), "inviter");
     assert.equal(createProfile.mock.callCount(), 1);
+    const amount = rewards[1].amount;
+    assert.ok(Number.isInteger(amount) && amount >= 5 && amount <= 10);
     assert.deepEqual(rewards.map(reward => [reward._id, reward.userId, reward.amount, reward.status]), [
         ["welcome:guild:new-player", "new-player", REFERRAL_REWARD, "paid"],
-        ["referral-bonus:guild:new-player", "inviter", REFERRAL_REWARD, "paid"]
+        ["referral-bonus:guild:new-player", "inviter", amount, "paid"]
     ]);
-    assert.deepEqual(credits, [["guild:new-player", REFERRAL_REWARD], ["guild:inviter", REFERRAL_REWARD]]);
+    assert.deepEqual(credits, [["guild:new-player", REFERRAL_REWARD], ["guild:inviter", amount]]);
 });
 
 test("deposit screenshot type must match its actual image signature", () => {
@@ -414,4 +417,40 @@ test("player preloads the four game cards and caches only public startup assets"
     }
     const api = await fetch(host + "/gyro/api/ad-config");
     assert.equal(api.headers.get("cache-control"), "no-store");
+});
+
+test("five new referrals unlock one locked gift each round, including round two", async t => {
+    const profile = model("ReferralProfile");
+    let count = 0;
+    t.mock.method(model("ReferralOffer"), "findById", () => ({ session: () => ({lean: async () => null}) }));
+    t.mock.method(profile, "findOneAndUpdate", async () => ({challengeCount: ++count}));
+    t.mock.method(profile, "create", async () => {});
+    const rows = [];
+    t.mock.method(WalletTransaction, "create", async ([row]) => rows.push(row));
+    let inviterBalance = 0;
+    t.mock.method(Wallet, "updateOne", async (filter, update) => {
+        if (filter._id === "g:host") inviterBalance += update.$inc?.bonusBalance || 0;
+        return {matchedCount:1, modifiedCount:1};
+    });
+    t.mock.method(Wallet.collection, "updateOne", async () => ({matchedCount:1, modifiedCount:1}));
+    for (let i=1; i<=10; i++) {
+        await settleSignupReferral({}, "g", "player"+i, "host", "ABC1");
+        const gifts = rows.filter(row => row._id.startsWith("challenge:"));
+        assert.equal(gifts.length, Math.floor(i/5));
+        assert.ok(gifts.every(row => row.amount >= 15 && row.amount <= 25 && row.userId === "host"));
+        const invites = rows.filter(row => row._id.startsWith("referral-bonus:"));
+        assert.equal(invites.length, i);
+        assert.ok(invites.every(row => Number.isInteger(row.amount) && row.amount >= 5 && row.amount <= 10));
+        assert.equal(inviterBalance, invites.reduce((sum,row)=>sum+row.amount,0) + gifts.reduce((total,row)=>total+row.amount,0));
+    }
+    assert.equal(new Set(rows.map(row=>row._id)).size,22);
+});
+
+test("2% deposit commission preserves paise across repeated deposits", () => {
+    const { splitCommission } = require("../services/referrals");
+    assert.deepEqual(splitCommission(100), {credit:2, remainder:0});
+    assert.deepEqual(splitCommission(125), {credit:2, remainder:50});
+    assert.deepEqual(splitCommission(125,50), {credit:3, remainder:0});
+    assert.deepEqual(splitCommission(99,50), {credit:0, remainder:50});
+    assert.throws(() => splitCommission(-1));
 });

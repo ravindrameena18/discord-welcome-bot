@@ -7,12 +7,73 @@ const { withWalletTransaction, creditBonusWallet } = require("./wallet");
 
 const schema = new mongoose.Schema({
     _id: String, guildId: String, userId: String, code: { type: String, unique: true },
-    qualified: { type: Number, default: 0 }, referredBy: String, referredAt: Date,
+    commissionPaise: {type:Number, default:0, min:0, max:99},
+    challengeCount: { type: Number, default: 0 }, qualified: { type: Number, default: 0 }, referredBy: String, referredAt: Date,
     appOnboarded: Boolean, promptPending: Boolean, referredCode: String
 });
 const Profile = mongoose.models.ReferralProfile || mongoose.model("ReferralProfile", schema);
 const marker = "GYRO_REFERRALS_V1";
-const REFERRAL_REWARD = 5;
+const REFERRAL_REWARD = 10;
+const referralAmounts = { rewardMin: 5, reward: 10, welcome: REFERRAL_REWARD };
+const defaults = { target: 5, min: 15, max: 25, repeat: true, enabled: true };
+const Offer = mongoose.models.ReferralOffer || mongoose.model("ReferralOffer", new mongoose.Schema({
+    _id: String, target: Number, min: Number, max: Number,
+    repeat: Boolean, enabled: Boolean
+}));
+async function getOffer(guildId, session = null) {
+    const row = await Offer.findById(guildId).session(session).lean();
+    return { ...referralAmounts, ...Object.fromEntries(Object.entries(defaults).map(([k,v]) => [k, row?.[k] ?? v])) };
+}
+async function saveOffer(guildId, body) {
+    const values = {};
+    for (const [key, value] of Object.entries(defaults)) {
+        const input = body?.[key];
+        if (typeof input !== typeof value || (typeof value === "number" &&
+            (!Number.isSafeInteger(input) || input < 1 || input > (key === "target" ? 10 : 10000)))) return null;
+        values[key] = input;
+    }
+    if (values.min > values.max) return null;
+    await Offer.updateOne({_id:guildId}, {$set: values}, {upsert:true});
+    return { ...referralAmounts, ...values };
+}
+
+// The wallet only accepts whole rupees. Carry sub-rupee earnings across all friends.
+function splitCommission(amount, carry = 0) {
+    const paise = (amount >= 100 ? amount * 2 : 0) + carry;
+    if (!Number.isSafeInteger(amount) || amount <= 0 || !Number.isSafeInteger(paise) ||
+        !Number.isInteger(carry) || carry < 0 || carry >= 100) throw new Error("Invalid deposit commission");
+    return { credit: Math.floor(paise / 100), remainder: paise % 100 };
+}
+
+async function creditDepositCommission(session, deposit) {
+    const {guildId, userId, createdAt} = deposit;
+    const friend = await Profile.findById(guildId + ":" + userId).select("referredBy referredAt").session(session).lean();
+    const owner = friend?.referredBy;
+    if (!owner || owner === userId || friend.referredAt > createdAt) return;
+    const profile = await Profile.findById(guildId + ":" + owner).session(session);
+    if (!profile) return;
+    const {credit,remainder} = splitCommission(deposit.amount, profile.commissionPaise);
+    if (!credit) return;
+    // Updating the same profile serializes concurrent approvals in the wallet transaction.
+    await Profile.updateOne({_id:profile._id}, {$set:{commissionPaise:remainder}}, {session});
+    await Ledger.create([{
+        _id:"deposit-commission:"+deposit._id, guildId, userId:owner,
+        kind:"referral_reward", status:"paid", amount:credit
+    }], {session});
+    await creditBonusWallet(session, guildId, owner, credit);
+}
+
+async function referralSummary(guildId, userId) {
+    const profile = await getReferralProfile(guildId, userId);
+    const rows = await Ledger.find({guildId,userId,kind:"referral_reward",status:"paid"})
+        .select("amount referralPlayerName createdAt").sort({createdAt:-1}).lean();
+    const history = rows.filter(r => !r._id.startsWith("welcome:")).map(r => ({
+        commission: r._id.startsWith("deposit-commission:"), gift: r._id.startsWith("challenge:"), amount:r.amount, name:r.referralPlayerName, date:r.createdAt
+    }));
+    return {code:profile.code, qualified:profile.qualified, count:profile.challengeCount || 0,
+        commissionPaise:profile.commissionPaise || 0, total:history.reduce((n,r)=>n+r.amount,0), history, ...await getOffer(guildId)};
+}
+
 async function ensureReferralPanel(client) {
     const channel = await client.channels.fetch(config.REFERRAL_CHANNEL_ID);
     const messages = await channel.messages.fetch({ limit: 100 });
@@ -20,7 +81,7 @@ async function ensureReferralPanel(client) {
     const payload = {
         embeds: [new EmbedBuilder().setColor("Gold").setTitle("🎮 GYRO Refer & Earn")
             .setDescription([
-                "**Invite a friend and earn ₹5 each.** Your friend can enter your code while creating an account or later from their profile. Both bonuses are credited right away as locked tournament funds; match winnings can be withdrawn.",
+                "**Invite a friend and earn tournament bonuses.** Your friend can enter your code while creating an account or later from their profile. Both bonuses are credited right away as locked tournament funds; match winnings can be withdrawn.",
                 "👇 **Tap “Referral Code” to get your code.**",
                 config.REFERRAL_INVITE_URL
             ].join("\n\n"))
@@ -114,14 +175,8 @@ async function applySignupReferral(guildId, userId, input, inviteeName) {
                 { session }
             );
             if (updated.modifiedCount !== 1) return { error: "A referral code has already been applied to this account." };
-            await Profile.updateOne({ _id: owner._id }, { $inc: { qualified: 1 } }, { session });
-            await Ledger.create([
-                { _id: welcomeId, guildId, userId, kind: "referral_reward", amount: REFERRAL_REWARD, status: "paid" },
-                { _id: "referral-bonus:" + guildId + ":" + userId, guildId, userId: owner.userId, kind: "referral_reward", amount: REFERRAL_REWARD, status: "paid", referralPlayerName: typeof inviteeName === "string" ? inviteeName.trim().slice(0, 80) : null }
-            ], { session, ordered: true });
-            await creditBonusWallet(session, guildId, userId, REFERRAL_REWARD);
-            await creditBonusWallet(session, guildId, owner.userId, REFERRAL_REWARD);
-            return { reward: REFERRAL_REWARD, referrerId: owner.userId };
+            const offer = await awardPair(session, guildId, userId, owner.userId, code, inviteeName);
+            return { ...offer, referrerId: owner.userId };
         });
     } catch (error) {
         if (error.code === 11000) return { error: "A referral reward was already recorded for this account." };
@@ -155,7 +210,7 @@ async function showReferral(i) {
     if (i.customId === "referral:link") return i.reply({...privateReply,content:"Copy this invite link:\n\u0060\u0060\u0060\n"+config.REFERRAL_INVITE_URL+"\n\u0060\u0060\u0060"});
     await i.deferReply(privateReply);
     const profile = await getReferralProfile(i.guildId, i.user.id);
-    await i.editReply("Your referral code: \u0060"+profile.code+"\u0060\nReferred accounts: "+profile.qualified+"\nYou and a new player each get ₹5 locked tournament funds when they enter your code while creating an account or later from their profile. Match winnings are withdrawable.");
+    await i.editReply("Your referral code: \u0060"+profile.code+"\u0060\nReferred accounts: "+profile.qualified+"\nYou and a new player get locked tournament funds when they enter your code while creating an account or later from their profile. Match winnings are withdrawable.");
 }
 function invalidReferralCode() {
     const error = new Error("Enter a valid referral code from another player, or leave it blank.");
@@ -194,12 +249,7 @@ async function settleSignupReferral(session, guildId, inviteeId, referrerId, ref
     if (!referrerId) return;
     const code = typeof referralCode === "string" ? referralCode.trim().toUpperCase() : "";
     if (!customCode.test(code) || inviteeId === referrerId) throw invalidReferralCode();
-    const profile = await Profile.findOneAndUpdate(
-        { _id: guildId + ":" + referrerId, code },
-        { $inc: { qualified: 1 } },
-        { new: true, session }
-    );
-    if (!profile) throw invalidReferralCode();
+    await awardPair(session, guildId, inviteeId, referrerId, code, inviteeName);
     await Profile.create([{
         _id: guildId + ":" + inviteeId,
         guildId,
@@ -209,15 +259,33 @@ async function settleSignupReferral(session, guildId, inviteeId, referrerId, ref
         referredCode: code,
         referredAt: new Date()
     }], { session });
-    async function reward(recipient, key, referralPlayerName) {
-        await Ledger.create([{
-            _id: key, guildId, userId: recipient, kind: "referral_reward", amount: REFERRAL_REWARD, status: "paid",
-            ...(typeof referralPlayerName === "string" ? { referralPlayerName: referralPlayerName.trim().slice(0, 80) } : {})
-        }], { session });
-        await creditBonusWallet(session,guildId,recipient,REFERRAL_REWARD);
-    }
-    await reward(inviteeId,"welcome:"+guildId+":"+inviteeId);
-    await reward(referrerId,"referral-bonus:"+guildId+":"+inviteeId,inviteeName);
     return referrerId;
 }
-module.exports = { ensureReferralPanel, showReferral, getReferralProfile, getReferralCodeUsed, getReferralCounterpartId, setCustomReferralCode, markReferralOnboarding, canApplySignupReferral, consumeReferralPrompt, applySignupReferral, resolveSignupReferrer, settleSignupReferral, REFERRAL_REWARD };
+
+async function awardPair(session, guildId, inviteeId, referrerId, code, inviteeName) {
+    const offer = await getOffer(guildId, session);
+    if (!offer.enabled) throw invalidReferralCode();
+    // Serialize the round boundary with both credits in the same wallet transaction.
+    const profile = await Profile.findOneAndUpdate(
+        { _id: guildId + ":" + referrerId, code },
+        { $inc: { qualified: 1, challengeCount: 1 } },
+        { returnDocument: "after", session }
+    );
+    if (!profile) throw invalidReferralCode();
+    async function reward(recipient, key, amount, referralPlayerName) {
+        await Ledger.create([{
+            _id: key, guildId, userId: recipient, kind: "referral_reward", amount, status: "paid",
+            ...(typeof referralPlayerName === "string" ? { referralPlayerName: referralPlayerName.trim().slice(0, 80) } : {})
+        }], { session });
+        await creditBonusWallet(session, guildId, recipient, amount);
+    }
+    await reward(inviteeId, "welcome:"+guildId+":"+inviteeId, offer.welcome);
+    const inviterAmount = randomInt(offer.rewardMin, offer.reward + 1);
+    await reward(referrerId, "referral-bonus:"+guildId+":"+inviteeId, inviterAmount, inviteeName);
+    const count = profile.challengeCount;
+    if (count % offer.target === 0 && (offer.repeat || count === offer.target)) {
+        await reward(referrerId, "challenge:"+guildId+":"+referrerId+":"+count, randomInt(offer.min, offer.max + 1));
+    }
+    return { welcome: offer.welcome, reward: inviterAmount };
+}
+module.exports = { creditDepositCommission, splitCommission, getOffer, saveOffer, referralSummary, ensureReferralPanel, showReferral, getReferralProfile, getReferralCodeUsed, getReferralCounterpartId, setCustomReferralCode, markReferralOnboarding, canApplySignupReferral, consumeReferralPrompt, applySignupReferral, resolveSignupReferrer, settleSignupReferral, REFERRAL_REWARD };

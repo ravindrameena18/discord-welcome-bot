@@ -83,7 +83,7 @@ function notificationEvent(type, details = {}) {
         },
         referral_reward_paid: {
             title: "Referral bonus received",
-            body: "₹5 in tournament bonus funds was added to your Gyro wallet.",
+            body: "Tournament bonus funds were added to your Gyro wallet.",
             target: "wallet",
             sound: "payment"
         },

@@ -23,7 +23,7 @@ const { notifyUser } = require("../services/gyroPushNotifications");
 const { withWalletTransaction, creditBonusWallet } = require("../services/wallet");
 const { normalizePaymentReference, isDuplicatePaymentReference } = require("../services/paymentReference");
 const { isSupportedProof } = require("../services/paymentProof");
-const { getReferralProfile, consumeReferralPrompt, canApplySignupReferral, applySignupReferral, REFERRAL_REWARD } = require("../services/referrals");
+const { getOffer, referralSummary, consumeReferralPrompt, canApplySignupReferral, applySignupReferral } = require("../services/referrals");
 
 const publicDir = path.join(__dirname, "public");
 const upload = multer({ limits: { fileSize: MAX_PROOF_BYTES, files: 1, fields: 4, parts: 6, fieldSize: 1024 } }).single("proof");
@@ -112,7 +112,7 @@ function mountGyro(app, client) {
         const routes = ["/gyro/" + file];
         if (file === "index.html") routes.push("/gyro/");
         app.get(routes, (req, res, next) => {
-            const version = { "app.js": "home-14", "gyro.css": "web-3" }[file];
+            const version = { "app.js": "home-15", "gyro.css": "web-4" }[file];
             if (version && req.query.v === version) res.set("Cache-Control", "public, max-age=86400, immutable");
             res.vary("Accept-Encoding");
             if (req.get("Range") || !req.get("Accept-Encoding") || req.acceptsEncodings("gzip", "identity") !== "gzip") return next();
@@ -223,9 +223,9 @@ function mountGyro(app, client) {
         res.type("png").send(qr);
     });
 
-    api.post("/referral", requireAccount, limitRequests(10, 10 * 60 * 1000), async (req, res) => {
-        const profile = await getReferralProfile(guildId, req.gyroUser._id);
-        res.json({ code: profile.code, qualified: profile.qualified, reward: REFERRAL_REWARD });
+    api.get("/referral/offer", async (req,res) => res.json(await getOffer(guildId)));
+    api.post("/referral", requireAccount, limitRequests(60, 10 * 60 * 1000), async (req, res) => {
+        res.json(await referralSummary(guildId, req.gyroUser._id));
     });
 
     api.post("/referral/apply", requireAccount, limitRequests(8, 10 * 60 * 1000), async (req, res) => {
@@ -236,7 +236,7 @@ function mountGyro(app, client) {
         if (result.error) return res.status(400).json({ error: result.error });
         void notifyUser(req.gyroUser._id, "referral_reward_paid", { guildId, id: "welcome:" + guildId + ":" + req.gyroUser._id });
         void notifyUser(result.referrerId, "referral_reward_paid", { guildId, id: "referral-bonus:" + guildId + ":" + req.gyroUser._id });
-        res.json({ message: `Referral code applied. You and your inviter each received ₹${REFERRAL_REWARD} locked for tournament entry.` });
+        res.json({ message: `Referral code applied. You received ₹${result.welcome} and your inviter received ₹${result.reward} locked for tournament entry.` });
     });
 
     api.post("/campaigns/redeem", requireAccount, limitRequests(6, 10 * 60 * 1000), async (req, res) => {

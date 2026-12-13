@@ -9,8 +9,8 @@
     <link rel="apple-touch-icon" href="/gyro/icon-192.png?v=silver-gr-clear">
     <script async fetchpriority="high" src="/gyro/startup.js?v=1"></script>
     <link rel="preload" as="image" href="/gyro/images/gyro-home-banner.jpg" fetchpriority="high">
-    <link rel="stylesheet" href="/gyro/gyro.css?v=web-3">
-    <script src="/gyro/app.js?v=home-14" defer></script>
+    <link rel="stylesheet" href="/gyro/gyro.css?v=web-4">
+    <script src="/gyro/app.js?v=home-15" defer></script>
     <link rel="preload" as="image" href="/gyro/images/gyro-mode-squad.jpg?v=20261211-room-info-header-v1" fetchpriority="low">
     <link rel="preload" as="image" href="/gyro/images/gyro-mode-solo.jpg?v=20261211-room-info-header-v1" fetchpriority="low">
     <link rel="preload" as="image" href="/gyro/images/gyro-mode-duo.jpg?v=20261211-room-info-header-v1" fetchpriority="low">
@@ -107,7 +107,7 @@
         <div class="dashboard-views">
             <section class="home-view" id="home">
                 <div class="home-overview" id="home-overview">
-                <section class="home-hero" aria-labelledby="home-hero-title">
+                <div id="slides"><div class="slide-track"><section class="home-hero" aria-labelledby="home-hero-title">
                     <div class="home-hero-copy">
                         <span class="home-eyebrow">GYRO ESPORTS</span>
                         <p class="home-welcome" id="home-welcome">Welcome to GYRO ESPORTS</p>
@@ -119,12 +119,25 @@
                         </div>
                     </div>
                 </section>
-                <section class="home-status-section" aria-labelledby="home-status-heading">
+                <section class="home-hero reward-hero" inert>
+                    <div class="home-hero-copy">
+                        <span class="home-eyebrow">GYRO REWARDS</span>
+                        <h2>REFER <span>&amp; EARN</span></h2>
+                        <p id="reward-copy">Invite friends for tournament bonuses.</p>
+                        <div class="home-hero-actions">
+                            <button class="button" id="invite-now">Invite Now</button>
+                            <button class="button secondary" id="reward-help">How it works</button>
+                        </div>
+                    </div>
+                </section></div>
+                <div class="slide-dots"><button aria-label="Games" aria-pressed="true"></button><button aria-label="Rewards" aria-pressed="false"></button></div></div>
+                <section class="home-status-section"  aria-labelledby="home-status-heading">
                     <h2 id="home-status-heading" class="sr-only">Tournament status</h2>
                     <div class="home-status-cards" id="home-status-cards"></div>
                 </section>
                 <section class="home-modes-section" id="home-modes-section" aria-labelledby="home-modes-heading">
-                    <div class="home-section-heading"><div><span class="home-eyebrow">PICK YOUR PLAYSTYLE</span><h2 id="home-modes-heading" tabindex="-1">Explore game modes</h2></div></div>
+                    <div class="home-section-heading"><div><span class="home-eyebrow">PICK YOUR PLAYSTYLE</span><h2 id="home-modes-heading" tabindex="-1">Explore game modes</h2></div>
+                    <button id="reward-pill"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 8h20v4H2zM4 12v9h16v-9M12 8v13M12 8C-3 8 8-5 12 8c15 0 4-13 0 0Z"/></svg><span id="pill-label">Refer →</span></button></div>
                     <div class="home-mode-cards" id="home-mode-cards" role="group" aria-label="Choose a game mode"></div>
                 </section>
                 <footer class="social-footer home-community-footer" aria-label="Join Gyro communities">
@@ -195,7 +208,6 @@
                 <div class="actions">
                     <button type="button" class="button" id="add-funds">Add funds</button>
                     <button type="button" class="button secondary" id="withdraw">Withdraw</button>
-                    <button type="button" class="button secondary" id="referral">Refer &amp; earn</button>
                 </div>
                 <h3>Recent activity</h3>
                 <div id="activity"><p>Sign in to see your wallet activity.</p></div>

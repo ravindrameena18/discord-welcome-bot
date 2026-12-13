@@ -138,6 +138,16 @@ function mountAdminApi(api, guildId, client) {
         res.sendStatus(204);
     });
 
+    const referrals = require("../services/referrals");
+    router.get("/campaigns/referrals", ownerOnly, readLimit, async (req,res) => {
+        res.json(await referrals.getOffer(guildId));
+    });
+    router.post("/campaigns/referrals", ownerOnly, writeLimit, async (req,res) => {
+        const offer = await referrals.saveOffer(guildId, req.body);
+        if (!offer) return res.status(400).json({error:"Check amounts, target and bonus range."});
+        res.json(offer);
+    });
+
     router.get("/campaigns/players", ownerOnly, readLimit, async (req, res) => {
         const query = typeof req.query.q === "string" ? req.query.q.trim().slice(0, 80) : "";
         if (!query) return res.json({ players: [] });
