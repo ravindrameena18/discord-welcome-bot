@@ -6,8 +6,8 @@ module.exports = function playerAds(html, env = process.env, root = __dirname) {
     const site = "https://gyro-esports-offers.onrender.com";
     const present = file => (fs.statSync(path.join(root, file), { throwIfNoEntry: false })?.size || 0) > 0;
     for (const [format, zone, label] of [
-        ["popunder", "12477538", "Sponsored page · opens another tab"],
-        ["push", "12477536", "Opt in to advertising notifications"]
+        ["popunder", "12477538", "Sponsored page ↗"],
+        ["push", "12477536", "Opt in to ad notifications ↗"]
     ]) {
         const file = "ad-host/" + format + ".html";
         if (env["GYRO_AD_" + format.toUpperCase()] !== "1" || !present(file)) continue;
@@ -25,5 +25,5 @@ module.exports = function playerAds(html, env = process.env, root = __dirname) {
         </dialog><link rel="stylesheet" href="/gyro/video-ad.css"><script defer src="/gyro/video-ad.js"></script>`);
     }
     return html.replace("<!-- optional-player-ads -->", actions.length ?
-        `<section aria-label="Optional advertisements">${actions.join(" ")}</section>` : "");
+        `<link rel="stylesheet" href="/gyro/ad-actions.css"><section class="ad-actions" aria-label="Optional advertisements"><div><strong>Sponsored offers</strong><small>Optional · Opens in browser ↗</small></div>${actions.join(" ")}</section>` : "");
 };

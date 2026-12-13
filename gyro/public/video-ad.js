@@ -6,7 +6,7 @@
         if (document.querySelector("dialog[open]")) return;
         status.textContent = "";
         dialog.showModal();
-        video.src = "/gyro/sponsor.mp4";
+        video.src = location.pathname.startsWith("/gyro/ad-preview/") ? "/gyro/ad-preview/sample.mp4" : "/gyro/sponsor.mp4";
         video.play().catch(() => {
             if (dialog.open && !video.error) status.textContent = "Press play to start.";
         });

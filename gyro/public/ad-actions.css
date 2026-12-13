@@ -1,0 +1,7 @@
+.ad-actions { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr)); gap:10px; padding:16px; border:1px solid #393f53; background:#191c27; border-radius:16px }
+.ad-actions>div { grid-column:1/-1; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:6px }
+.ad-actions strong { color:#ffdc87 }
+.ad-actions small { color:#c2c6d5 }
+.ad-actions>.button { gap:5px; color:#fff; background:#252938; border:1px solid #44495b; cursor:pointer }
+.ad-actions>.button:hover,.ad-actions>.button:focus-visible { border-color:#ffdc87 }
+.ad-actions>#watch-sponsor { background:#ffdc87; color:#191608 }
