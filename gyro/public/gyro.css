@@ -795,3 +795,14 @@ dialog.invite-options[open]{display:grid;grid-template-columns:1fr 1fr;gap:.7rem
 @media (any-pointer: coarse) {
     * { -webkit-tap-highlight-color: transparent; }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+    #reward-pill > svg {
+        transform-origin: 50% 80%;
+        animation: referral-gift-rock 1.15s ease-in-out infinite;
+    }
+}
+@keyframes referral-gift-rock {
+    0%, 100% { transform: rotate(-12deg); }
+    50% { transform: rotate(12deg); }
+}
