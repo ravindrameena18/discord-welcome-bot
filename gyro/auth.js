@@ -90,7 +90,11 @@ function mountAuth(api, guildId) {
         const id = sessionId(req);
         if (id) {
             const session = await Session.findOne({ _id: id, expiresAt: { $gt: new Date() } }).lean();
-            if (session && await GyroPlayerBlock.exists({ guildId, userId: session.userId })) {
+            const [blocked, account] = session ? await Promise.all([
+                GyroPlayerBlock.exists({ guildId, userId: session.userId }),
+                session.discordName ? null : Account.findById(session.userId).select("username handle handleVersion phone displayName").lean()
+            ]) : [false, null];
+            if (blocked) {
                 await Promise.all([
                     Session.deleteOne({ _id: id }),
                     GyroPushSubscription.deleteMany({ userId: session.userId })
@@ -105,7 +109,6 @@ function mountAuth(api, guildId) {
             if (session?.discordName) {
                 req.gyroUser = { _id: session.userId, username: session.discordName, displayName: session.discordName, provider: "discord", loginIdentifier: "Discord" };
             } else if (session) {
-                const account = await Account.findById(session.userId).select("username handle handleVersion phone displayName").lean();
                 if (account) {
                     if (account.handleVersion !== HANDLE_VERSION || !account.handle) {
                         const handle = await buildGyroHandle(account.displayName, account._id);

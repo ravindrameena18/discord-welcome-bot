@@ -236,13 +236,14 @@ function message(id, value) {
     node.hidden = !value;
 }
 
-async function api(endpoint, options = {}) {
+async function api(endpoint, options = {}, initialResponse = null) {
     const headers = { "X-Gyro-Request": "1" };
     if (options.body && !(options.body instanceof FormData)) {
         headers["Content-Type"] = "application/json";
         options.body = JSON.stringify(options.body);
     }
-    const response = await fetch("/gyro/api" + endpoint, { ...options, headers, redirect: "error" });
+    const response = await (initialResponse || fetch("/gyro/api" + endpoint, { ...options, headers, redirect: "error" }));
+    if (!response) throw new Error("Could not load Gyro.");
     if (response.status === 204) return null;
     const data = await response.json().catch(() => null);
     if (!response.ok || !data) {
@@ -1510,9 +1511,12 @@ function clearPlayerSession() {
 function refreshDashboard({ reuse = false } = {}) {
     if (reuse && dashboardRequest) return dashboardRequest;
     const sequence = ++refreshSequence;
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 12000);
-    dashboardRequest = api("/dashboard", { signal: controller.signal }).then(data => {
+    window.gyroDashboardStarted = true;
+    const startup = window.gyroStartup;
+    delete window.gyroStartup;
+    const controller = startup?.controller || new AbortController();
+    const timeout = startup?.timeout ?? setTimeout(() => controller.abort(), 12000);
+    dashboardRequest = api("/dashboard", { signal: controller.signal }, startup?.response).then(data => {
         if (sequence === refreshSequence && JSON.stringify(data) !== dashboardSnapshot) {
             inspectDashboardSounds(data);
             renderDashboard(data);

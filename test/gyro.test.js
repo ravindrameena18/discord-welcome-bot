@@ -397,3 +397,21 @@ test("player shell compresses static files while keeping HTML fresh and asset ve
         } else assert.equal(zipped.headers.get("cache-control"), "no-store");
     }
 });
+
+test("player preloads the four game cards and caches only public startup assets", async t => {
+    const app = express();
+    mountGyro(app, { isReady: () => false });
+    const host = await serve(t, app);
+    const html = await (await fetch(host + "/gyro/app.html")).text();
+    assert.match(html, /startup\.js\?v=1.*gyro\.css/s);
+    const cards = html.match(/\/gyro\/images\/gyro-mode-[\w-]+\.jpg\?v=[\w-]+/g);
+    assert.equal(new Set(cards).size, 4);
+    for (const path of [...cards, "/gyro/startup.js?v=1"]) {
+        const asset = await fetch(host + path);
+        assert.equal(asset.status, 200);
+        assert.match(asset.headers.get("cache-control"), /immutable/);
+        await asset.arrayBuffer();
+    }
+    const api = await fetch(host + "/gyro/api/ad-config");
+    assert.equal(api.headers.get("cache-control"), "no-store");
+});

@@ -82,12 +82,14 @@ async function canApplySignupReferral(guildId, userId) {
 }
 
 async function consumeReferralPrompt(guildId, userId) {
-    const pending = await Profile.findOneAndUpdate(
-        { _id: guildId + ":" + userId, promptPending: true },
-        { $set: { promptPending: false } },
-        { new: false }
-    ).select("_id").lean();
-    const canApply = await canApplySignupReferral(guildId, userId);
+    const [pending, canApply] = await Promise.all([
+        Profile.findOneAndUpdate(
+            { _id: guildId + ":" + userId, promptPending: true },
+            { $set: { promptPending: false } },
+            { new: false }
+        ).select("_id").lean(),
+        canApplySignupReferral(guildId, userId)
+    ]);
     return { canApply, showPrompt: Boolean(pending && canApply) };
 }
 
