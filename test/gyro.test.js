@@ -169,7 +169,7 @@ test("signup verifies email, rejects duplicate identities, and supports mobile l
     t.mock.method(Session, "findOne", ({ _id }) => ({ lean: async () => session?._id === _id ? session : null }));
     t.mock.method(Account, "findById", id => ({ select: () => ({ lean: async () => [...accounts.values()].find(account => account._id === id) }) }));
     t.mock.method(Session, "deleteOne", async ({ _id }) => { if (session?._id === _id) session = null; });
-    t.mock.method(require("../services/referrals"), "markReferralOnboarding", async () => true);
+    const onboarding = t.mock.method(require("../services/referrals"), "markReferralOnboarding", async () => true);
     const { mountAuth } = require("../gyro/auth");
     app.use(express.json());
     mountAuth(app);
@@ -234,6 +234,7 @@ test("signup verifies email, rejects duplicate identities, and supports mobile l
     assert.ok(attempts.every(response => response.status === 400));
     assert.equal(challenges.get(email).attempts, 5);
     assert.equal((await post("/auth/email-otp/verify", { email, code: codes.get(email) })).status, 400);
+    assert.equal(onboarding.mock.callCount(), 0, "mobile signup and login never open Discord onboarding");
 });
 
 test("wallet rejects invalid amounts and inconsistent refunds before writing", async t => {
@@ -479,4 +480,33 @@ test("iPhone installation launches the player and exposes correctly sized icons"
         const png = Buffer.from(await (await fetch(new URL(icon.src, response.url))).arrayBuffer());
         assert.equal(png.readUInt32BE(16) + "x" + png.readUInt32BE(20), icon.sizes);
     }
+});
+
+test("Discord referral prompt is issued once and skip revokes its session token", async t => {
+    const ref = require("../services/referrals");
+    const profile = model("ReferralProfile");
+    let pending = true;
+    let active;
+    t.mock.method(profile, "findOneAndUpdate", (filter, update) => ({
+        select: () => ({ lean: async () => {
+            if (!pending || filter.promptSession !== "first" || !filter.promptPending) return null;
+            pending = false;
+            active = update.$set.promptToken;
+            return { _id: "g:d" };
+        } })
+    }));
+    t.mock.method(profile, "updateOne", (filter, update) => {
+        assert.equal(filter.promptSession, "first");
+        assert.equal(filter.promptToken, active);
+        assert.ok(update.$unset.promptToken);
+        active = null;
+    });
+    t.mock.method(profile, "exists", async filter => filter.promptSession === "first" && filter.promptToken === active);
+    assert.equal(await ref.consumeReferralPrompt("g", "d", "other"), null);
+    const token = await ref.consumeReferralPrompt("g", "d", "first");
+    assert.ok(token);
+    assert.equal(await ref.consumeReferralPrompt("g", "d", "first"), null);
+    assert.ok((await ref.applySignupReferral("g", "d", "ABC", "demo", "other", token)).error);
+    await ref.skipSignupReferral("g", "d", "first", token);
+    assert.ok((await ref.applySignupReferral("g", "d", "ABC", "demo", "first", token)).error);
 });

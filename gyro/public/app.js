@@ -69,7 +69,6 @@ let lastPayoutRefreshAt = 0;
 let lastLeaderboardRefreshAt = 0;
 let leaderboardRequestVersion = 0;
 let referralPromptHandled = false;
-let referralPromptContinuation = null;
 let selectedHomeFormat = "";
 let activeHomeMode = "";
 let communityView = "leaderboard";
@@ -717,7 +716,7 @@ function authDialog(registering = false, afterSignIn) {
         emailError.setAttribute("role", "alert");
         emailField.append(emailError);
         const referralField = field("Referral code (optional)", "referralCode", {
-            value: inviteCode(), required: false, maxLength: 16, autocapitalize: "characters"
+            value: inviteCode(), hint: "Only available during signup. You cannot add it later.", required: false, maxLength: 16, autocapitalize: "characters"
         });
         emailField.classList.add("signup-wide");
         referralField.classList.add("signup-wide");
@@ -845,12 +844,8 @@ function authDialog(registering = false, afterSignIn) {
                 throw error;
             }
             dialog.close();
-            referralPromptContinuation = afterSignIn || null;
             await refreshDashboard();
-            if (dashboard?.username && !dashboard?.showReferralPrompt) {
-                referralPromptContinuation = null;
-                afterSignIn?.();
-            }
+            if (dashboard?.username) afterSignIn?.();
         }
         showDetailsStep();
         dialog.addEventListener("close", () => {
@@ -1015,7 +1010,7 @@ changeSlide(0);
 select("invite-now").onclick = select("reward-pill").onclick = referralDialog;
 
 function rules(o) {
-    return o.enabled ? `You earn a random up to ₹${o.reward} per referral. Each new friend gets ₹${o.welcome} once. ${o.repeat?"Every":"The first"} ${o.target} successful referrals unlock a random up to ₹${o.max} gift. You also earn 2% of each approved deposit of ₹100 or more by a referred friend. One code per account. No deposit required to join. Tournament entry only, no direct withdrawals.` : "New referrals are paused.";
+    return o.enabled ? `You earn a random up to ₹${o.reward} per referral. Each new friend gets ₹${o.welcome} once. ${o.repeat?"Every":"The first"} ${o.target} successful referrals unlock a random up to ₹${o.max} gift. You also earn 2% of each approved deposit of ₹100 or more by a referred friend. Enter one code at signup or immediately after your first Discord sign-in. No deposit required to join. Tournament entry only, no direct withdrawals.` : "New referrals are paused.";
 }
 select("reward-help").onclick = async () => {
     try { showDialog("How it works", element("p",rules(await api("/referral/offer")),"referral-rules")); }
@@ -1084,7 +1079,7 @@ async function referralDialog() {
         const gifts = o.history.filter(r => r.gift);
         const link = new URL("/gyro/app.html", location.origin);
         link.searchParams.set("ref",o.code);
-        const text = `Join me on GYRO Esports! Use code ${o.code} for ₹${o.welcome} tournament bonus. Tournament entry only.`;
+        const text = `Join me on GYRO Esports! Use code ${o.code} at signup or immediately after your first Discord sign-in for ₹${o.welcome} tournament bonus. Tournament entry only.`;
         const hero = element("div",undefined,"round-art");
         hero.append(element("small","GYRO REWARDS","home-eyebrow"),
             element("h2",o.enabled ? "Up to ₹110" : "Paused"),
@@ -1209,24 +1204,34 @@ function campaignCodeDialog() {
     showDialog("Redeem campaign code", content);
 }
 
-function signupReferralDialog(onDone) {
+function signupReferralDialog(promptToken) {
+    let applied = false;
     const content = element("div", undefined, "stack referral-entry");
     content.append(
         element("p", "Have an invite code? Enter it now. Both players get locked tournament bonuses."),
         form([
             field("Referral code", "code", { value: inviteCode(),
                 maxLength: 16, minLength: 3, autocapitalize: "characters", autocomplete: "off",
-                hint: "You can skip this and add a code later from your profile."
+                hint: "First Discord sign-in only. If you skip or close this window, you cannot add a code later."
             })
         ], "Apply code", async data => {
-            const result = await api("/referral/apply", { method: "POST", body: { code: data.get("code") } });
+            const result = await api("/referral/apply", { method: "POST", body: { code: data.get("code"), promptToken } });
+            applied = true;
             dialog.close();
             await refreshDashboard();
             message("feedback", result.message);
         })
     );
-    if (onDone) dialog.addEventListener("close", onDone, { once: true });
+    content.append(button("Skip referral", () => dialog.close(), "secondary"));
+    function finishPrompt() {
+        window.removeEventListener("pagehide", finishPrompt);
+        dialog.removeEventListener("close", finishPrompt);
+        sessionStorage.removeItem("gyroInvite");
+        if (!applied) void api("/referral/skip", { method: "POST", keepalive: true, body: { promptToken } }).catch(() => {});
+    }
     showDialog("Enter referral code", content);
+    dialog.addEventListener("close", finishPrompt);
+    window.addEventListener("pagehide", finishPrompt);
 }
 
 async function depositDialog() {
@@ -1615,7 +1620,7 @@ function renderDashboard(next) {
         void loadRewards().catch(() => {}); // A failed preload retries on tap.
         if (dialog.open && dialog.classList.contains("reward-dialog")) void referralDialog();
     }
-    if (next.username && !next.referral?.canApply) sessionStorage.removeItem("gyroInvite");
+    if (next.username && !next.showReferralPrompt) sessionStorage.removeItem("gyroInvite");
     dashboardSnapshot = JSON.stringify(next);
     const nextNotificationIdentity = next.username ? `${next.provider || "account"}:${next.username}` : null;
     if (notificationInbox.identity !== nextNotificationIdentity) {
@@ -1687,7 +1692,6 @@ function renderDashboard(next) {
     select("profile-account-tools").hidden = !next.username;
     select("profile-identity").textContent = profile.loginIdentifier || (profile.provider === "discord" ? "Discord account" : "Gyro account");
     select("edit-profile-name").hidden = !next.username || profile.provider === "discord";
-    select("enter-referral-code").hidden = !next.username || !next.referral?.canApply;
     select("redeem-campaign-code").hidden = !next.username;
     select("sign-out").hidden = !next.username;
     select("balance").textContent = next.username ? money.format(next.balance) : "—";
@@ -1720,9 +1724,8 @@ function renderDashboard(next) {
     }
     if (next.showReferralPrompt && !referralPromptHandled) {
         referralPromptHandled = true;
-        const continuation = referralPromptContinuation;
-        referralPromptContinuation = null;
-        setTimeout(() => signupReferralDialog(continuation), 0);
+        const promptToken = next.referral?.promptToken;
+        if (promptToken) signupReferralDialog(promptToken);
     }
 }
 
@@ -1798,7 +1801,6 @@ select("how-to-join").addEventListener("click", () => {
     content.append(steps, element("p", "A rejected paid entry returns its entry fee to your wallet."));
     showDialog("How to join a tournament", content);
 });
-select("enter-referral-code").addEventListener("click", () => signupReferralDialog());
 select("redeem-campaign-code").addEventListener("click", campaignCodeDialog);
 select("sign-out").addEventListener("click", async () => {
     select("sign-out").disabled = true;

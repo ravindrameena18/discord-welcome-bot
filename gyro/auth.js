@@ -70,6 +70,13 @@ async function startSession(req, res, userId, discordName, authMethod, authIdent
         ip, createdAt: now, lastSeenAt: now,
         expiresAt: new Date(now.getTime() + sessionAge)
     });
+    if (authMethod === "discord" && guildId) {
+        try {
+            await require("../services/referrals").markReferralOnboarding(guildId, userId, digest(accountSession));
+        } catch (error) {
+            console.error("Discord referral setup failed:", error.code || "database-error");
+        }
+    }
     if (ip && guildId) {
         try {
             await GyroPlayerIp.updateOne({ guildId, userId }, { $set: { ip, lastSeenAt: now } }, { upsert: true });
@@ -322,11 +329,6 @@ function mountAuth(api, guildId) {
             }).catch(error => {
                 console.error("GYRO EMAIL OTP CLEANUP FAILED:", error.message || error);
             });
-            try {
-                await require("../services/referrals").markReferralOnboarding(guildId, account._id);
-            } catch (error) {
-                console.error("GYRO REFERRAL ONBOARDING SETUP FAILED:", error.message || error);
-            }
         } else {
             account = await Account.findOne({ phone: { $in: phoneAliases } }).lean();
             const candidate = await hashPassword(password, account?.salt || "gyro-login-placeholder-salt", 64);

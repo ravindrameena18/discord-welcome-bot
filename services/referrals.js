@@ -1,5 +1,5 @@
 const mongoose = require("mongoose");
-const { randomInt } = require("node:crypto");
+const { randomInt, randomBytes } = require("node:crypto");
 const { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, MessageFlags } = require("discord.js");
 const config = require("../config/config.json");
 const Ledger = require("../models/WalletTransaction");
@@ -9,7 +9,8 @@ const schema = new mongoose.Schema({
     _id: String, guildId: String, userId: String, code: { type: String, unique: true },
     commissionPaise: {type:Number, default:0, min:0, max:99},
     challengeCount: { type: Number, default: 0 }, qualified: { type: Number, default: 0 }, referredBy: String, referredAt: Date,
-    appOnboarded: Boolean, promptPending: Boolean, referredCode: String
+    appOnboarded: Boolean, promptPending: Boolean, referredCode: String,
+    promptSession: String, promptToken: String
 });
 const Profile = mongoose.models.ReferralProfile || mongoose.model("ReferralProfile", schema);
 const marker = "GYRO_REFERRALS_V1";
@@ -67,7 +68,7 @@ async function ensureReferralPanel(client) {
     const payload = {
         embeds: [new EmbedBuilder().setColor("Gold").setTitle("🎮 GYRO Refer & Earn")
             .setDescription([
-                "**Invite a friend and earn tournament bonuses.** Your friend can enter your code while creating an account or later from their profile. Both bonuses are credited right away as locked tournament funds; match winnings can be withdrawn.",
+                "**Invite a friend and earn tournament bonuses.** Your friend can enter your code during signup or immediately after their first Discord sign-in. Both bonuses are credited right away as locked tournament funds; match winnings can be withdrawn.",
                 "👇 **Tap “Referral Code” to get your code.**",
                 config.REFERRAL_INVITE_URL
             ].join("\n\n"))
@@ -109,55 +110,63 @@ async function getReferralProfile(guildId, userId) {
     throw new Error("Unable to allocate a unique referral code.");
 }
 
-async function markReferralOnboarding(guildId, userId) {
+async function markReferralOnboarding(guildId, userId, sessionId) {
+    if (!sessionId) return false;
     const profile = await getReferralProfile(guildId, userId);
-    const updated = await Profile.findOneAndUpdate(
-        { _id: profile._id, appOnboarded: { $ne: true } },
-        { $set: { appOnboarded: true, promptPending: true } },
-        { new: true }
+    const result = await Profile.updateOne(
+        { _id: profile._id, appOnboarded: { $ne: true }, referredBy: { $exists: false } },
+        { $set: { appOnboarded: true, promptPending: true, promptSession: sessionId } }
     );
-    return Boolean(updated);
+    if (!result.modifiedCount) {
+        // A later Discord login must also invalidate an unfinished first login.
+        await Profile.updateOne({ _id: profile._id, promptSession: { $exists: true, $ne: sessionId } }, clearPrompt);
+    }
+    return result.modifiedCount === 1;
 }
 
-async function canApplySignupReferral(guildId, userId) {
-    const id = guildId + ":" + userId;
-    const [profile, welcomeReward] = await Promise.all([
-        Profile.findById(id).select("referredBy").lean(),
-        Ledger.exists({ _id: "welcome:" + guildId + ":" + userId })
-    ]);
-    return !profile?.referredBy && !welcomeReward;
+const clearPrompt = { $unset: { promptSession: 1, promptToken: 1, promptPending: 1 } };
+
+async function consumeReferralPrompt(guildId, userId, sessionId) {
+    if (!sessionId) return null;
+    const token = randomBytes(24).toString("hex");
+    const pending = await Profile.findOneAndUpdate(
+        { _id: guildId + ":" + userId, promptSession: sessionId, promptPending: true, referredBy: { $exists: false } },
+        { $set: { promptPending: false, promptToken: token } }
+    ).select("_id").lean();
+    return pending ? token : null;
 }
 
-async function consumeReferralPrompt(guildId, userId) {
-    const [pending, canApply] = await Promise.all([
-        Profile.findOneAndUpdate(
-            { _id: guildId + ":" + userId, promptPending: true },
-            { $set: { promptPending: false } },
-            { new: false }
-        ).select("_id").lean(),
-        canApplySignupReferral(guildId, userId)
-    ]);
-    return { canApply, showPrompt: Boolean(pending && canApply) };
+function promptFilter(guildId, userId, sessionId, token) {
+    if (!sessionId || typeof token !== "string" || !/^[a-f0-9]{48}$/.test(token)) return null;
+    return { _id: guildId + ":" + userId, promptSession: sessionId, promptToken: token,
+        promptPending: false, referredBy: { $exists: false } };
 }
 
-async function applySignupReferral(guildId, userId, input, inviteeName) {
+async function skipSignupReferral(guildId, userId, sessionId, token) {
+    const filter = promptFilter(guildId, userId, sessionId, token);
+    if (filter) await Profile.updateOne(filter, clearPrompt);
+}
+
+async function applySignupReferral(guildId, userId, input, inviteeName, sessionId, token) {
+    const filter = promptFilter(guildId, userId, sessionId, token);
+    const expired = { error: "Referral codes can only be entered during your first Discord sign-in." };
+    if (!filter || !await Profile.exists(filter)) return expired;
     if (typeof input !== "string") return { error: "Enter a valid referral code." };
     const code = input.trim().toUpperCase();
     if (!customCode.test(code)) return { error: "Use a 3–16 character referral code." };
     const owner = await Profile.findOne({ guildId, code }).select("_id userId").lean();
     if (!owner || owner.userId === userId) return { error: "That code is invalid or belongs to your account." };
-    const invitee = await getReferralProfile(guildId, userId);
     try {
         return await withWalletTransaction(async session => {
-            const current = await Profile.findOne({ _id: invitee._id, referredBy: { $exists: false } }).session(session);
-            if (!current) return { error: "A referral code has already been applied to this account." };
+            const current = await Profile.findOne(filter).session(session);
+            if (!current) return expired;
             const welcomeId = "welcome:" + guildId + ":" + userId;
             if (await Ledger.exists({ _id: welcomeId }).session(session)) {
                 return { error: "This account has already received its referral reward." };
             }
             const updated = await Profile.updateOne(
-                { _id: invitee._id, referredBy: { $exists: false } },
-                { $set: { referredBy: owner.userId, referredCode: code, referredAt: new Date(), promptPending: false, appOnboarded: true } },
+                filter,
+                { ...clearPrompt, $set: { referredBy: owner.userId, referredCode: code, referredAt: new Date() } },
                 { session }
             );
             if (updated.modifiedCount !== 1) return { error: "A referral code has already been applied to this account." };
@@ -196,7 +205,7 @@ async function showReferral(i) {
     if (i.customId === "referral:link") return i.reply({...privateReply,content:"Copy this invite link:\n\u0060\u0060\u0060\n"+config.REFERRAL_INVITE_URL+"\n\u0060\u0060\u0060"});
     await i.deferReply(privateReply);
     const profile = await getReferralProfile(i.guildId, i.user.id);
-    await i.editReply("Your referral code: \u0060"+profile.code+"\u0060\nReferred accounts: "+profile.qualified+"\nYou and a new player get locked tournament funds when they enter your code while creating an account or later from their profile. Match winnings are withdrawable.");
+    await i.editReply("Your referral code: \u0060"+profile.code+"\u0060\nReferred accounts: "+profile.qualified+"\nYou and a new player get locked tournament funds when they enter your code during signup or immediately after their first Discord sign-in. Match winnings are withdrawable.");
 }
 function invalidReferralCode() {
     const error = new Error("Enter a valid referral code from another player, or leave it blank.");
@@ -274,4 +283,4 @@ async function awardPair(session, guildId, inviteeId, referrerId, code, inviteeN
     }
     return { welcome: offer.welcome, reward: inviterAmount };
 }
-module.exports = { creditDepositCommission, splitCommission, getOffer, referralSummary, ensureReferralPanel, showReferral, getReferralProfile, getReferralCodeUsed, getReferralCounterpartId, setCustomReferralCode, markReferralOnboarding, canApplySignupReferral, consumeReferralPrompt, applySignupReferral, resolveSignupReferrer, settleSignupReferral, REFERRAL_REWARD };
+module.exports = { creditDepositCommission, splitCommission, getOffer, referralSummary, ensureReferralPanel, showReferral, getReferralProfile, getReferralCodeUsed, getReferralCounterpartId, setCustomReferralCode, markReferralOnboarding, skipSignupReferral, consumeReferralPrompt, applySignupReferral, resolveSignupReferrer, settleSignupReferral, REFERRAL_REWARD };

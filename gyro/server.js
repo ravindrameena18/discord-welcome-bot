@@ -23,7 +23,7 @@ const { notifyUser } = require("../services/gyroPushNotifications");
 const { withWalletTransaction, creditBonusWallet } = require("../services/wallet");
 const { normalizePaymentReference, isDuplicatePaymentReference } = require("../services/paymentReference");
 const { isSupportedProof } = require("../services/paymentProof");
-const { getOffer, referralSummary, consumeReferralPrompt, canApplySignupReferral, applySignupReferral } = require("../services/referrals");
+const { getOffer, referralSummary, consumeReferralPrompt, skipSignupReferral, applySignupReferral } = require("../services/referrals");
 
 const publicDir = path.join(__dirname, "public");
 const upload = multer({ limits: { fileSize: MAX_PROOF_BYTES, files: 1, fields: 4, parts: 6, fieldSize: 1024 } }).single("proof");
@@ -113,7 +113,7 @@ function mountGyro(app, client) {
         const routes = ["/gyro/" + file];
         if (file === "index.html") routes.push("/gyro/");
         app.get(routes, (req, res, next) => {
-            const version = { "app.js": "home-21", "gyro.css": "web-19" }[file];
+            const version = { "app.js": "home-22", "gyro.css": "web-20" }[file];
             if (version && req.query.v === version) res.set("Cache-Control", "public, max-age=86400, immutable");
             res.vary("Accept-Encoding");
             if (req.get("Range") || !req.get("Accept-Encoding") || req.acceptsEncodings("gzip", "identity") !== "gzip") return next();
@@ -173,13 +173,13 @@ function mountGyro(app, client) {
                 participants: { $elemMatch: { userId: user._id } }
             }).select("_id name startsAt status completedAt entryType entryFee participants.userId participants.status")
                 .sort({ startsAt: -1 }).limit(100).lean() : [],
-            user ? consumeReferralPrompt(guildId, user._id) : { canApply: false, showPrompt: false }
+            user?.provider === "discord" ? consumeReferralPrompt(guildId, user._id, req.gyroSession._id) : null
         ]);
         const tournaments = new Map(recentTournaments.map(match => [match._id, match]));
         for (const match of openTournaments) tournaments.set(match._id, match);
         res.json({
             username: user ? (user.handle || user.username) : null, provider: user?.provider || null, discordSignIn,
-            referral: { canApply: referral.canApply }, showReferralPrompt: referral.showPrompt,
+            referral: { promptToken: referral }, showReferralPrompt: Boolean(referral),
             profile: user ? {
                 displayName: user.displayName || user.username,
                 username: user.handle || user.username,
@@ -233,11 +233,19 @@ function mountGyro(app, client) {
         res.json(await referralSummary(guildId, req.gyroUser._id));
     });
 
-    api.post("/referral/apply", requireAccount, limitRequests(8, 10 * 60 * 1000), async (req, res) => {
-        if (!await canApplySignupReferral(guildId, req.gyroUser._id)) {
-            return res.status(409).json({ error: "A referral code has already been applied to this account." });
+    api.post("/referral/skip", requireAccount, async (req, res) => {
+        if (req.gyroUser.provider === "discord") {
+            await skipSignupReferral(guildId, req.gyroUser._id, req.gyroSession._id, req.body?.promptToken);
         }
-        const result = await applySignupReferral(guildId, req.gyroUser._id, req.body?.code, req.gyroUser.displayName);
+        res.sendStatus(204);
+    });
+
+    api.post("/referral/apply", requireAccount, limitRequests(8, 10 * 60 * 1000), async (req, res) => {
+        if (req.gyroUser.provider !== "discord") {
+            return res.status(403).json({ error: "Referral codes can only be entered when creating your account." });
+        }
+        const result = await applySignupReferral(guildId, req.gyroUser._id, req.body?.code,
+            req.gyroUser.displayName, req.gyroSession._id, req.body?.promptToken);
         if (result.error) return res.status(400).json({ error: result.error });
         void notifyUser(req.gyroUser._id, "referral_reward_paid", { guildId, id: "welcome:" + guildId + ":" + req.gyroUser._id });
         void notifyUser(result.referrerId, "referral_reward_paid", { guildId, id: "referral-bonus:" + guildId + ":" + req.gyroUser._id });

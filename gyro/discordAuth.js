@@ -114,13 +114,6 @@ function mountDiscordAuth(api, guildId, client) {
             : null;
         const complete = async (result, userId, discordName) => {
             if (result === "success" && await GyroPlayerBlock.exists({ guildId, userId })) result = "blocked";
-            if (result === "success") {
-                try {
-                    await require("../services/referrals").markReferralOnboarding(guildId, userId);
-                } catch (error) {
-                    console.error("GYRO DISCORD REFERRAL ONBOARDING SETUP FAILED:", error.message || error);
-                }
-            }
             if (!mobile) {
                 if (result === "success") await startSession(req, res, userId, discordName, "discord", userId, guildId);
                 return finish(result);
