@@ -239,3 +239,14 @@ test("Discord OAuth callback never creates admin access for a non-owner", async 
     assert.match(callback.headers.get("location"), /admin\.html\?login=not-authorized/);
     assert.doesNotMatch(callback.headers.get("set-cookie") || "", /gyro_admin_session=/);
 });
+
+test("Render ingress ignores spoofed prefixes and never identifies local addresses as players", () => {
+    const { playerIp } = require("../services/clientIp");
+    const request = chain => ({socket:{remoteAddress:"::ffff:127.0.0.1"}, headers:{"x-forwarded-for":chain}});
+    assert.equal(clientIp(request("203.0.113.2, 198.51.100.7, 172.64.3.5, 10.0.0.1"), true), "198.51.100.7");
+    assert.equal(clientIp(request("2001:db8::2, 2606:4700::1"), true), "2001:db8::2");
+    assert.equal(clientIp(request("203.0.113.2, bad"), true), null);
+    assert.equal(clientIp(request("203.0.113.2"), false), null);
+    assert.equal(clientIp(request(undefined), true), null);
+    for (const ip of ["127.0.0.1","::1","::ffff:127.0.0.1","10.0.0.1"]) assert.equal(playerIp(ip), null);
+});

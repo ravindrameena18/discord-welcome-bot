@@ -326,6 +326,11 @@
   function renderCampaignRecipientPicker() {
     const picker = $("#campaign-recipient-picker");
     if (!picker) return;
+    const tournament = state.campaignAudience === "tournament";
+    $("#campaign-tournament").hidden = !tournament;
+    const idInput = $("#campaign-tournament input");
+    idInput.disabled = !tournament;
+    idInput.required = tournament;
     picker.hidden = state.campaignAudience !== "selected";
     const recipients = [...state.campaignRecipients.values()];
     const chips = $("#campaign-recipient-chips");
@@ -340,6 +345,7 @@
     if (submit) {
       submit.textContent = state.campaignAudience === "all"
         ? "Send to all players"
+        : tournament ? "Send to tournament players"
         : "Send to " + recipients.length + " selected player" + (recipients.length === 1 ? "" : "s");
       submit.disabled = state.campaignAudience === "selected" && recipients.length === 0;
     }
@@ -402,7 +408,12 @@
           <fieldset class="campaign-audience"><legend>Send to</legend>
             <label class="campaign-audience-choice"><input type="radio" name="audience" value="all" checked><span>All players</span></label>
             <label class="campaign-audience-choice"><input type="radio" name="audience" value="selected"><span>Selected players</span></label>
+            <label class="campaign-audience-choice"><input type="radio" name="audience" value="tournament"><span>Tournament ID</span></label>
           </fieldset>
+          <div class="campaign-recipient-picker" id="campaign-tournament" hidden>
+            <label class="field">Tournament ID<input name="tournamentId" maxlength="64" autocomplete="off" placeholder="Paste the ID used in Tournament Roster" disabled></label>
+            <div class="campaign-picker-note">Only approved players in this tournament will receive the message.</div>
+          </div>
           <div class="campaign-recipient-picker" id="campaign-recipient-picker" ${state.campaignAudience === "selected" ? "" : "hidden"}>
             <label class="field" for="campaign-player-search">Find players<input id="campaign-player-search" type="search" maxlength="80" autocomplete="off" aria-controls="campaign-player-results" aria-autocomplete="list" placeholder="Search by name, username, or handle"></label>
             <div class="campaign-picker-note">Select up to 100 Gyro accounts. Device pop-ups depend on each player’s notification settings.</div>
@@ -503,6 +514,10 @@
           return;
         }
       }
+      if (state.campaignAudience === "tournament") {
+        payload.tournamentId = fields.get("tournamentId").trim();
+        if (!payload.tournamentId) return showMessage("Enter a tournament ID.", "error");
+      }
       const result = await api("/campaigns/notify", { method: "POST", body: payload });
       if (result.partial) {
         const retryIds = new Set(result.retryRecipientIds || []);
@@ -510,7 +525,9 @@
       }
       if (!result.partial || !state.campaignRecipients.size) {
         form.reset();
-        state.campaignAudience = "all";
+        state.campaignAudience = payload.audience === "tournament" ? "tournament" : "all";
+        form.elements.audience.value = state.campaignAudience;
+        if (payload.tournamentId) form.elements.tournamentId.value = payload.tournamentId;
         state.campaignRecipients.clear();
       }
       state.campaignSearchSequence += 1;

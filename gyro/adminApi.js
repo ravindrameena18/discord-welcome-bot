@@ -12,7 +12,7 @@ const PlayerBlock = require("../models/GyroPlayerBlock");
 const GyroPushSubscription = require("../models/GyroPushSubscription");
 const GyroNotification = require("../models/GyroNotification");
 const GyroCampaignCode = require("../models/GyroCampaignCode");
-const { clientIp, normalizeIp } = require("../services/clientIp");
+const { clientIp, normalizeIp, playerIp } = require("../services/clientIp");
 const { requireAdmin, requireOwner, revokeAdminSession, writeAdminAudit } = require("./adminAuth");
 const { reviewStatus, reviewWalletRequest } = require("../services/walletAdminReview");
 const { safeProofUrl } = require("../services/paymentProof");
@@ -161,9 +161,9 @@ function mountAdminApi(api, guildId, client) {
         const body = clean(req.body?.body);
         if (!title || title.length > 100) return res.status(400).json({ error: "Enter a notification title between 1 and 100 characters." });
         if (!body || body.length > 240) return res.status(400).json({ error: "Enter a message between 1 and 240 characters." });
-        const audience = req.body?.audience ?? "all";
-        if (!["all", "selected"].includes(audience)) {
-            return res.status(400).json({ error: "Choose all players or selected players." });
+        const audience = req.body?.audience;
+        if (!["all", "selected", "tournament"].includes(audience) || (audience !== "tournament" && req.body?.tournamentId !== undefined)) {
+            return res.status(400).json({ error: "Choose a valid audience." });
         }
 
         const id = randomBytes(16).toString("hex");
@@ -175,15 +175,31 @@ function mountAdminApi(api, guildId, client) {
             return res.status(201).json({ message: "Notification sent to Gyro players.", id, audience });
         }
 
-        const recipientIds = req.body?.recipientIds;
-        if (!Array.isArray(recipientIds) || recipientIds.length < 1 || recipientIds.length > 100 ||
-            !recipientIds.every(userId => typeof userId === "string" && /^[a-zA-Z0-9_-]{1,80}$/.test(userId)) ||
-            new Set(recipientIds).size !== recipientIds.length) {
-            return res.status(400).json({ error: "Select 1–100 different Gyro players." });
-        }
-        const accounts = await Account.find({ _id: { $in: recipientIds } }).select("_id").lean();
-        if (accounts.length !== recipientIds.length) {
-            return res.status(400).json({ error: "One or more selected players could not be found. Search and select them again." });
+        let recipientIds;
+        let tournamentId;
+        if (audience === "tournament") {
+            tournamentId = typeof req.body.tournamentId === "string" ? req.body.tournamentId.trim().toLowerCase() : "";
+            if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(tournamentId)) {
+                return res.status(400).json({ error: "Enter a valid tournament ID." });
+            }
+            const match = await Tournament.findOne({ _id: tournamentId, guildId })
+                .select("participants.userId participants.status").lean();
+            if (!match) return res.status(404).json({ error: "Tournament not found." });
+            const latest = new Map(match.participants.map(entry => [entry.userId, entry.status]));
+            recipientIds = [...latest].filter(([id, status]) => status === "approved" &&
+                typeof id === "string" && /^[a-zA-Z0-9_-]{1,80}$/.test(id)).map(([id]) => id);
+            if (!recipientIds.length) return res.status(400).json({ error: "No approved players in this tournament." });
+        } else {
+            recipientIds = req.body?.recipientIds;
+            if (!Array.isArray(recipientIds) || recipientIds.length < 1 || recipientIds.length > 100 ||
+                !recipientIds.every(userId => typeof userId === "string" && /^[a-zA-Z0-9_-]{1,80}$/.test(userId)) ||
+                new Set(recipientIds).size !== recipientIds.length) {
+                return res.status(400).json({ error: "Select 1–100 different Gyro players." });
+            }
+            const accounts = await Account.find({ _id: { $in: recipientIds } }).select("_id").lean();
+            if (accounts.length !== recipientIds.length) {
+                return res.status(400).json({ error: "One or more selected players could not be found. Search and select them again." });
+            }
         }
 
         const deliveries = [];
@@ -205,14 +221,14 @@ function mountAdminApi(api, guildId, client) {
         const message = partial
             ? "Saved in " + savedCount + " of " + recipientIds.length + " player inboxes. " +
                 (pushOnlyCount ? "A device pop-up was delivered to " + pushOnlyCount + " additional player" + (pushOnlyCount === 1 ? ". " : "s. ") : "") +
-                (retryRecipientIds.length ? "Only players with neither an inbox copy nor a delivered pop-up remain selected for retry." : "No recipients remain selected for retry.")
+                (tournamentId ? "Check delivery before resending." : retryRecipientIds.length ? "Only players with neither an inbox copy nor a delivered pop-up remain selected for retry." : "No recipients remain selected for retry.")
             : "Notification saved for " + savedCount + " selected players. Device pop-ups depend on each player's notification settings.";
         await writeAdminAudit(req.gyroAdmin, "campaign.notification.send", id, null, {
-            title, length: body.length, audience, recipientCount: recipientIds.length, savedCount,
+            title, length: body.length, audience, tournamentId, recipientCount: recipientIds.length, savedCount,
             pushOnlyCount, retryCount: retryRecipientIds.length
         });
         return res.status(partial ? 207 : 201).json({
-            message, id, audience, recipientCount: recipientIds.length, savedCount, partial, retryRecipientIds
+            message, id, audience, tournamentId, recipientCount: recipientIds.length, savedCount, partial, retryRecipientIds
         });
     });
 
@@ -568,7 +584,8 @@ function mountAdminApi(api, guildId, client) {
 
         const accountsPerIp = new Map();
         for (const player of players.values()) {
-            const ip = typeof player.ip === "string" ? player.ip.trim().toLowerCase() : "";
+            player.ip = playerIp(player.ip);
+            const ip = player.ip;
             if (ip) accountsPerIp.set(ip, (accountsPerIp.get(ip) || 0) + 1);
         }
         for (const player of players.values()) {
@@ -636,7 +653,7 @@ function mountAdminApi(api, guildId, client) {
             joinedAt,
             joinedSource: account ? "Account created" : "First recorded activity",
             lastSeenAt: session?.lastSeenAt || session?.createdAt || null,
-            lastIp: latestIp?.ip || ipSession?.ip || null,
+            lastIp: playerIp(latestIp?.ip || ipSession?.ip),
             referralCodeUsed,
             accountBlocked: Boolean(playerBlock),
             accountBlockReason: playerBlock?.reason || null,
@@ -828,7 +845,7 @@ function mountAdminApi(api, guildId, client) {
     });
 
     router.post("/ip-blocks", ownerOnly, writeLimit, async (req, res) => {
-        const ip = normalizeIp(req.body?.ip);
+        const ip = playerIp(req.body?.ip);
         const reason = typeof req.body?.reason === "string" ? req.body.reason.trim() : "";
         const durationMs = { "1d": 86400000, "7d": 7 * 86400000, "30d": 30 * 86400000 }[req.body?.duration];
         if (!ip) return res.status(400).json({ error: "Enter one valid IPv4 or IPv6 address." });
