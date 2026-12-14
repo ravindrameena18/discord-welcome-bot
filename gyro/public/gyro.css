@@ -856,3 +856,33 @@ dialog.cup-modal{padding:0;border-color:#ceab65;background:#10131c;width:min(460
 .cup-modal .dialog-header{z-index:3}
 
 .cup-modal .cup-join:disabled { cursor: default; }
+
+.download-page .landing-brand { display:flex; gap:.6rem; }
+.download-page .landing-brand img { width:4rem; height:3.3rem; }
+.download-page .topbar { min-height:4rem; }
+.landing-cup {
+    display:block; margin-top:clamp(1rem,2vw,1.75rem); padding:clamp(1.4rem,3vw,2.75rem);
+    border:1px solid #946a24; border-radius:1.3rem; color:#fff; text-decoration:none;
+    background:linear-gradient(90deg,#060b15 22%,transparent 68%),#030913 url("/gyro/cup.png") right center/auto 110% no-repeat;
+}
+.landing-cup time { color:var(--accent); font-size:.85rem; font-weight:800; letter-spacing:.16em; }
+.landing-cup h2 { margin:.55rem 0 .2rem; font-size:clamp(2rem,4.3vw,4rem); font-weight:950; font-style:italic; letter-spacing:-.045em; line-height:1.1; }
+.landing-cup div { display:flex; align-items:baseline; gap:.8rem; font-weight:700; }
+.landing-cup .gold-number { font-size:clamp(2.5rem,5vw,4.6rem); }
+.landing-cup .cup-free { display:inline-block; margin-top:1.2rem; color:var(--accent); font-weight:900; letter-spacing:.13em; font-size:1rem; }
+@media(max-width:760px){
+    .landing-cup { padding:1.2rem .9rem; background-size:100% 100%,auto 100%; background-image:linear-gradient(90deg,#050a14 10%,#050a14bb 44%,transparent 72%),url("/gyro/cup.png"); background-position:center, right -2rem center; }
+    .landing-cup time { font-size:.68rem; }
+    .landing-cup h2 { font-size:clamp(1.12rem,5.5vw,2rem); }
+    .landing-cup div { display:block; font-size:.85rem; }
+    .landing-cup .gold-number { display:block; font-size:clamp(2rem,9vw,3rem); }
+    .landing-cup .cup-free { font-size:.8rem; margin-top:.85rem; }
+}
+
+.landing-intro { margin-top:clamp(1.4rem,2.5vw,2rem); }
+.landing-intro h1 { font-size:clamp(2.7rem,5vw,4.5rem); margin:0; }
+.landing-intro em { display:inline-block; }
+.download-page .hero { min-height:0; padding-block:1.5rem; align-items:start; }
+.download-page .hero-art { aspect-ratio:2; }
+.download-page .hero-art img { width:45%; }
+.download-page .hero-copy > p:first-child:not(.eyebrow) { margin-top:0; }
