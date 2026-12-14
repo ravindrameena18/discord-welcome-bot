@@ -784,6 +784,13 @@ dialog.reward-dialog:focus{outline:2px solid #b99352;outline-offset:1px}
 #reward-copy strong{display:block;color:#ffdb83;font-size:clamp(1.05rem,2vw,1.45rem);line-height:1.25}
 #reward-copy span{display:block;color:#e1e4ef;font-size:clamp(.78rem,1.15vw,.94rem);line-height:1.35;margin-top:.25rem;text-wrap:balance}
 
+@media(min-width:960px){
+    .reward-hero .home-eyebrow{font-size:.8rem;letter-spacing:.2em;margin-bottom:1rem}
+    .slide-track .reward-hero h2{font-size:clamp(2.6rem,4.4vw,3.65rem);margin-bottom:.85rem}
+    .reward-hero .home-hero-copy > #reward-copy{margin-bottom:1.55rem}
+    #reward-copy strong{font-size:clamp(1.5rem,2.2vw,1.9rem)}
+}
+
 /* Hide scrollbar chrome while preserving native scrolling and focus navigation. */
 * { scrollbar-width: none !important; }
 *::-webkit-scrollbar { display: none !important; width: 0 !important; height: 0 !important; }
