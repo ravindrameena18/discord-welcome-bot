@@ -5,22 +5,22 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#10121a">
     <link rel="manifest" href="/gyro/manifest.webmanifest">
-    <meta name="apple-mobile-web-app-title" content="GYRO Esports">
     <meta name="mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-capable" content="yes">
     <title>Gyro | Player app</title>
     <link rel="icon" href="/gyro/icon-192.png?v=silver-gr-clear">
-    <link rel="apple-touch-icon" href="/gyro/icon-192.png?v=silver-gr-clear">
     <script async fetchpriority="high" src="/gyro/startup.js?v=1"></script>
     <link rel="preload" as="image" href="/gyro/images/gyro-home-banner.jpg" fetchpriority="high">
     <link rel="preload" as="image" href="/gyro/cup-v1.webp" type="image/webp" fetchpriority="high">
     <link rel="preload" as="image" href="/gyro/reward-v1.webp" type="image/webp" fetchpriority="high">
-    <link rel="stylesheet" href="/gyro/gyro.css?v=web-24">
-    <script src="/gyro/app.js?v=home-22" defer></script>
-    <link rel="preload" as="image" href="/gyro/images/gyro-mode-squad.jpg?v=20261211-room-info-header-v1" fetchpriority="low">
-    <link rel="preload" as="image" href="/gyro/images/gyro-mode-solo.jpg?v=20261211-room-info-header-v1" fetchpriority="low">
-    <link rel="preload" as="image" href="/gyro/images/gyro-mode-duo.jpg?v=20261211-room-info-header-v1" fetchpriority="low">
-    <link rel="preload" as="image" href="/gyro/images/gyro-mode-custom.jpg?v=20261211-room-info-header-v1" fetchpriority="low">
+    <link rel="stylesheet" href="/gyro/gyro.css?v=web-26">
+    <script src="/gyro/app.js?v=home-24" defer></script>
+    <link rel="preload" as="image" href="/gyro/images/gyro-mode-full-map.webp?v=20261215-mode-art-v2" fetchpriority="low">
+    <link rel="preload" as="image" href="/gyro/images/gyro-mode-lone-wolf.webp?v=20261215-mode-art-v2" fetchpriority="low">
+    <link rel="preload" as="image" href="/gyro/images/gyro-mode-2vs2.webp?v=20261215-mode-art-v2" fetchpriority="low">
+    <link rel="preload" as="image" href="/gyro/images/gyro-mode-custom.webp?v=20261215-mode-art-v2" fetchpriority="low">
+    <link rel="preload" as="image" href="/gyro/images/gyro-format-solo.webp?v=20261215-mode-art-v2" fetchpriority="low">
+    <link rel="preload" as="image" href="/gyro/images/gyro-format-duo.webp?v=20261215-mode-art-v2" fetchpriority="low">
+    <link rel="preload" as="image" href="/gyro/images/gyro-format-squad.webp?v=20261215-mode-art-v2" fetchpriority="low">
 </head>
 <body class="player-page is-booting">
     <div class="startup-skeleton" id="startup-skeleton" role="status" aria-label="Loading Gyro" aria-busy="true">
@@ -101,6 +101,7 @@
                 <span class="nav-wide">Profile</span><span class="nav-compact">Profile</span>
             </a>
         </nav>
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="cash-invite" viewBox="0 0 32 28"><circle cx="9" cy="8" r="4.5"/><path d="M1 24v-2a8 8 0 0 1 14-5M16 4h6m-3-3v6"/><circle cx="22" cy="18" r="9" fill="#ffc928" stroke="#ffe58c"/><path d="M18.5 13.5h7m-7 3h7m-6-3c5 0 5 6 0 6l4 4" stroke="#241609" stroke-width="1.65"/></symbol><symbol id="cash-wallet" viewBox="0 0 24 24"><path d="M20 8V5H5a2 2 0 0 0 0 4h16v12H5a2 2 0 0 1-2-2V7m18 6h-5a2 2 0 0 0 0 4h5" /></symbol><symbol id="cash-crown" viewBox="0 0 24 24"><path d="M3 7l5 4 4-7 4 7 5-4-2 10H5zM6 20h12M3 6h.1M21 6h.1M12 3h.1" fill="currentColor"/></symbol><symbol id="cash-deposit" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 .01 0M7.5 12h9M12 7.5v9" /></symbol><symbol id="cash-campaign_reward" viewBox="0 0 24 24"><path d="M2 8h20v4H2zM4 12v9h16v-9M12 8v13M12 8C-3 8 8-5 12 8c15 0 4-13 0 0Z" /></symbol><symbol id="cash-referral_reward" viewBox="0 0 24 24"><path d="M9 3a4 4 0 1 0 .01 0M2 21v-2a7 6 0 0 1 14 0v2zM16 4a4 4 0 0 1 0 7m2 3q4 1 4 6" /></symbol><symbol id="cash-withdrawal" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13" /></symbol><symbol id="cash-tournament_entry" viewBox="0 0 24 24"><path d="M7 3h10v7a5 5 0 0 1-10 0zM7 6H3q0 7 5 7m9-7h4q0 7-5 7m-4 2v6m-5 0h10" /></symbol><symbol id="cash-clock" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 .01 0M12 7v5l4 2" /></symbol><symbol id="cash-coins" viewBox="0 0 24 24"><path d="M3 7a9 4 0 1 0 18 0 9 4 0 1 0-18 0v10a9 4 0 0 0 18 0V7M3 12a9 4 0 0 0 18 0" /></symbol><symbol id="cash-ticket" viewBox="0 0 24 24"><path d="M2 5h20v5a2 2 0 0 0 0 4v5H2v-5a2 2 0 0 0 0-4zM15 6v2m0 3v2m0 3v2" /></symbol></svg>
     <main class="dashboard">
         <h1 class="sr-only">Gyro Esports player app</h1>
         <p role="status" class="feedback" id="feedback" hidden></p>
@@ -178,19 +179,29 @@
                 </section>
             </section>
             <section class="panel player-profile-view" id="profile-view" hidden>
-                <header class="player-profile-heading">
-                    <span class="player-profile-avatar" id="profile-view-avatar" aria-hidden="true">G</span>
-                    <div><span class="home-eyebrow">YOUR GYRO ACCOUNT</span><h2 id="profile-view-name">Player profile</h2><p id="profile-view-handle">Sign in to manage your account.</p></div>
+                <header class="player-profile-cover">
+                    <div class="player-profile-heading">
+                        <span class="player-profile-avatar" id="profile-view-avatar" aria-hidden="true">G</span>
+                        <div class="player-profile-identity"><span class="home-eyebrow">GYRO ESPORTS PLAYER</span><h2 id="profile-view-name">Player profile</h2><p class="profile-handle-line"><span id="profile-view-handle">Sign in to manage your account.</span><svg id="profile-check" hidden aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" d="M21.66 9.41 Q25.40 12.00 21.66 14.59 Q23.60 18.70 19.07 19.07 Q18.70 23.60 14.59 21.66 Q12.00 25.40 9.41 21.66 Q5.30 23.60 4.93 19.07 Q0.40 18.70 2.34 14.59 Q-1.40 12.00 2.34 9.41 Q0.40 5.30 4.93 4.93 Q5.30 0.40 9.41 2.34 Q12.00 -1.40 14.59 2.34 Q18.70 0.40 19.07 4.93 Q23.60 5.30 21.66 9.41Z"/><path d="m7.25 12.2 3.1 3.1 6.5-6.6" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></p><span class="player-profile-provider" id="profile-identity">Gyro account</span></div>
+                    </div>
+                    <p id="profile-view-note">Sign in to review your account and tournament entries.</p>
                 </header>
-                <p id="profile-view-note">Sign in to review your account and tournament entries.</p>
-                <div class="actions player-profile-actions">
-                    <button class="button" type="button" id="profile-view-sign-in">Sign in</button>
-                </div>
-                <div class="profile-login" id="profile-view-login" hidden>
-                    <span>Signed in with</span>
-                    <strong id="profile-identity"></strong>
+                
+                <button class="button player-profile-sign-in" type="button" id="profile-view-sign-in">Sign in</button>
+                <div class="player-profile-stats" id="profile-account-stats" hidden aria-label="Your tournament stats">
+                    <div><span aria-hidden="true">🏆</span><strong id="profile-stat-entries">0</strong><small>Tournaments</small></div>
+                    <div><span aria-hidden="true">🎮</span><strong id="profile-stat-approved">0</strong><small>Active</small></div>
+                    <div><span aria-hidden="true">✓</span><strong id="profile-stat-completed">0</strong><small>Completed</small></div>
+                    <div><span aria-hidden="true">₹</span><strong id="profile-stat-wallet">₹0</strong><small>Wallet</small></div>
                 </div>
                 <div id="profile-account-tools" hidden>
+                    <div class="player-profile-shortcuts" aria-label="Account shortcuts">
+                        <a class="player-profile-card" href="#wallet"><span class="player-profile-card-icon" aria-hidden="true"><svg><use href="#cash-wallet"/></svg></span><strong>My Wallet</strong><small id="profile-card-wallet">₹0</small><span class="player-profile-card-arrow" aria-hidden="true">›</span></a>
+                        <button class="player-profile-card" type="button" id="profile-referral"><span class="player-profile-card-icon" aria-hidden="true"><svg><use href="#cash-invite"/></svg></span><strong>Refer &amp; earn</strong><small>Invite &amp; earn</small><span class="player-profile-card-arrow" aria-hidden="true">›</span></button>
+                        <button class="player-profile-card" type="button" id="profile-redeem"><span class="player-profile-card-icon" aria-hidden="true"><svg><use href="#cash-campaign_reward"/></svg></span><strong>Redeem code</strong><small>Use a bonus code</small><span class="player-profile-card-arrow" aria-hidden="true">›</span></button>
+                    </div>
+                    <button class="player-profile-invite" type="button" id="profile-invite-banner"><span class="player-profile-invite-icon" aria-hidden="true">🎁</span><span><strong>Invite friends &amp; earn rewards</strong><small>See your referral progress</small></span><span aria-hidden="true">›</span></button>
+                        <button class="player-profile-card" type="button" id="profile-settings"><span class="player-profile-card-icon" aria-hidden="true">⚙</span><strong>Account settings</strong><small>Update your details</small><span class="player-profile-card-arrow" aria-hidden="true">›</span></button>
                     <nav class="profile-tools" aria-label="Player profile tools">
                         <button type="button" class="button secondary profile-tool" id="push-enable" hidden>
                             <span class="profile-tool-mark" aria-hidden="true">ALERT</span>
@@ -205,21 +216,31 @@
                     </div>
                 </div>
             </section>
-            <section class="panel" id="wallet" hidden>
-                <h2>Wallet</h2>
-                <p id="player-account"></p>
-                <div class="wallet-balance">
-                    <p>Withdrawable winnings</p>
-                    <p class="balance" id="balance">—</p>
+            <section class="panel wallet-view" id="wallet" hidden>
+                
+                <header class="wallet-page-hero">
+                    <div><span class="wallet-page-icon" aria-hidden="true"><svg aria-hidden="true"><use href="#cash-wallet"/></svg></span><h2>Wallet</h2><p>Manage your balance, deposits and winnings</p></div>
+                    <span class="home-eyebrow">GYRO ESPORTS</span>
+                </header>
+                <p id="player-account" class="wallet-account-label"></p>
+                <div class="wallet-balance wallet-balance-featured">
+                    <div><p>Withdrawable winnings</p><p class="balance" id="balance">—</p></div>
+                    <button type="button" class="button wallet-withdraw-action" id="withdraw">Withdraw</button>
                 </div>
-                <p id="locked-balance" class="muted"></p>
-                <p id="bonus-balance" class="muted"></p>
-                <div class="actions">
-                    <button type="button" class="button" id="add-funds">Add funds</button>
-                    <button type="button" class="button secondary" id="withdraw">Withdraw</button>
+                <div class="wallet-locked-grid">
+                    <article class="wallet-locked-card wallet-deposit-card"><span aria-hidden="true"><svg aria-hidden="true"><use href="#cash-coins"/></svg></span><div><strong>Locked deposits</strong><b id="wallet-locked-value">₹0.00</b><small>Use to join tournaments</small></div></article>
+                    <article class="wallet-locked-card wallet-bonus-card"><span aria-hidden="true"><svg aria-hidden="true"><use href="#cash-ticket"/></svg></span><div><strong>Locked tournament bonus</strong><b id="wallet-bonus-value">₹0.00</b><small>Use to join tournaments</small></div></article>
                 </div>
-                <h3>Recent activity</h3>
-                <div id="activity"><p>Sign in to see your wallet activity.</p></div>
+                <p id="locked-balance" hidden></p><p id="bonus-balance" hidden></p>
+                <div class="wallet-shortcuts" aria-label="Wallet actions">
+                    <button type="button" class="wallet-shortcut-card wallet-add-action" id="add-funds"><span aria-hidden="true"><svg aria-hidden="true"><use href="#cash-deposit"/></svg></span><strong>Add funds</strong></button>
+                    <button type="button" class="wallet-shortcut-card" id="wallet-redeem"><span aria-hidden="true"><svg aria-hidden="true"><use href="#cash-campaign_reward"/></svg></span><strong>Redeem code</strong></button>
+                    <button type="button" class="wallet-shortcut-card" id="wallet-referral"><span aria-hidden="true"><svg aria-hidden="true"><use href="#cash-invite"/></svg></span><strong>Refer &amp; earn</strong></button>
+                </div>
+                <section class="wallet-activity-section" id="wallet-activity">
+                    <header><div><span class="wallet-page-icon" aria-hidden="true"><svg aria-hidden="true"><use href="#cash-clock"/></svg></span><h3>Recent activity</h3></div><button type="button" id="wallet-view-all">View all <span aria-hidden="true">→</span></button></header>
+                    <div id="activity"><p>Sign in to see your wallet activity.</p></div>
+                </section>
             </section>
             <section class="panel community-panel" id="announcements" hidden>
                 <header class="community-heading">
@@ -255,7 +276,12 @@
                 </div>
             </section>
             <section class="panel" id="rooms" hidden>
-                <h2>Room information</h2>
+                <header class="room-page-hero">
+                    <div class="room-page-hero-copy"><span class="home-eyebrow">FREE FIRE TOURNAMENT</span><h2>Room Information</h2><p>Your approved matches and private room details.</p></div>
+                </header>
+                <div class="room-empty-scene" id="room-empty-scene" hidden>
+                    <div class="room-empty-card"><span class="room-megaphone" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13v7h6l14 6V7l-14 6H4Z"/><path d="m10 20 2 8h5l-3-6M27 12l3-2M27 19l3 2"/></svg></span><span class="home-eyebrow">TOURNAMENT UPDATE</span><h3>No room is ready yet.</h3><p><strong>Room ID</strong> and <strong>Password</strong> will appear here after your entry is approved and the room is shared.</p></div>
+                </div>
                 <div id="room-list" class="room-list"></div>
                 <button type="button" class="button secondary profile-tool room-history-tool" id="room-history" hidden>
                     <span class="profile-tool-mark" aria-hidden="true">RH</span>
@@ -276,3 +302,4 @@
     </dialog>
 </body>
 </html>
+

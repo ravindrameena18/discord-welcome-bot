@@ -4,17 +4,13 @@ A full-featured Discord community bot built with [Discord.js v14](https://discor
 
 ## Gyro Esports
 
-**[Install GYRO on iPhone](https://discord-welcome-bot-nnox.onrender.com/gyro/#iphone-install)**
-
-Open the link in Safari, tap Share, choose Add to Home Screen, and tap Add. Leave Open as Web App on if shown. Launch GYRO from the Home Screen to play. For optional alerts on iOS 16.4 or later, sign in and select Profile → Enable notifications.
-
 [Downloads](https://discord-welcome-bot-nnox.onrender.com/gyro/) · [Code signing policy](CODE_SIGNING.md) · [Privacy policy](https://discord-welcome-bot-nnox.onrender.com/gyro/privacy.html)
 
 The project's original software, including the server, web, Android and Windows source, is available under the [ISC license](LICENSE). Keep the copyright and permission notices in copies. Third-party libraries, SDKs and media retain their own terms. The license grants no trademark rights or access to production accounts or player data.
 
 ## Gyro player app
 
-The bot hosts the download page at `/gyro/`, the installable app at `/gyro/app.html`, and a health check at `/health`. Use the existing Node service and MongoDB deployment. After installing dependencies with `npm ci`, run `npm start`. The local download page is at http://localhost:3000/gyro/ when using the default port. On the public service, use HTTPS for browser installation and secure session cookies. **Download Gyro** opens the browser install prompt on supported devices. On iOS, use Safari's **Share → Add to Home Screen**.
+The bot hosts the download page at `/gyro/`, the installable app at `/gyro/app.html`, and a health check at `/health`. Use the existing Node service and MongoDB deployment. After installing dependencies with `npm ci`, run `npm start`. The local download page is at http://localhost:3000/gyro/ when using the default port. On the public service, use HTTPS for browser installation and secure session cookies. **Download Gyro** opens the browser install prompt on supported devices.
 
 - Keep `GUILD_ID`, `TOKEN`, `MONGODB_URI` and the configured staff channels set for the same Discord server. Paid entries and wallet approvals require a MongoDB replica set or Atlas cluster that supports transactions.
 - Set `WALLET_UPI_ID`, `WALLET_QR_IMAGE_BASE64` or both to enable the deposit form. The existing Discord wallet approval buttons process app deposits. Match the screenshot against the actual bank payment and check for reused receipts before approving.

@@ -407,7 +407,7 @@ test("player preloads the four game cards and caches only public startup assets"
     const host = await serve(t, app);
     const html = await (await fetch(host + "/gyro/app.html")).text();
     assert.match(html, /startup\.js\?v=1.*gyro\.css/s);
-    const cards = html.match(/\/gyro\/images\/gyro-mode-[\w-]+\.jpg\?v=[\w-]+/g);
+    const cards = html.match(/\/gyro\/images\/gyro-mode-[\w-]+\.webp\?v=[\w-]+/g);
     assert.equal(new Set(cards).size, 4);
     for (const path of [...cards, "/gyro/startup.js?v=1"]) {
         const asset = await fetch(host + path);
@@ -461,14 +461,14 @@ test("referral rewards always use the fixed repeatable five-friend offer", async
         target: 5, min: 15, max: 25, repeat: true, enabled: true });
 });
 
-test("iPhone installation launches the player and exposes correctly sized icons", async t => {
+test("Gyro pages provide a cross-platform install manifest without iPhone-only setup", async t => {
     const app = express();
     mountGyro(app, { isReady: () => false });
     const host = await serve(t, app);
     for (const path of ["/gyro/", "/gyro/app.html"]) {
         const html = await (await fetch(host + path)).text();
         assert.ok(html.includes('rel="manifest" href="/gyro/manifest.webmanifest"'));
-        assert.ok(html.includes('rel="apple-touch-icon"'));
+        assert.doesNotMatch(html, /apple-touch-icon|iphone-install|iphone-guide|Install on iPhone/i);
     }
     const response = await fetch(host + "/gyro/manifest.webmanifest");
     assert.match(response.headers.get("content-type"), /manifest\+json/);

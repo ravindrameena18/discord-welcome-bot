@@ -6,15 +6,12 @@
     <meta name="theme-color" content="#10121a">
     <meta name="description" content="Install the Gyro web app, download Gyro for Windows, or play in your browser.">
     <link rel="manifest" href="/gyro/manifest.webmanifest">
-    <meta name="apple-mobile-web-app-title" content="GYRO Esports">
     <meta name="mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-capable" content="yes">
     <title>Gyro Esports | Download or play online</title>
     <link rel="icon" href="/gyro/icon-192.png?v=silver-gr-clear">
-    <link rel="apple-touch-icon" href="/gyro/icon-192.png?v=silver-gr-clear">
     <link rel="preload" as="image" href="/gyro/cup-v1.webp" type="image/webp" fetchpriority="high">
     <link rel="stylesheet" href="/gyro/gyro.css?v=web-24">
-    <script defer src="/gyro/install.js?v=2"></script>
+    <script defer src="/gyro/install.js?v=3"></script>
     <script defer src="/gyro/visit.js"></script>
 </head>
 <body class="download-page">
@@ -43,10 +40,6 @@
                         <svg viewBox="0 0 24 24" fill="#65db58" aria-hidden="true"><path fill-rule="evenodd" d="M1 19a11 11 0 0 1 22 0H1ZM6 14a1 1 0 1 0 2 0 1 1 0 1 0-2 0m10 0a1 1 0 1 0 2 0 1 1 0 1 0-2 0"/><path d="m4 5 3 5m13-5-3 5" stroke="#65db58" stroke-linecap="round"/></svg>
                         Download Android APK
                     </a>
-                    <button class="button" id="iphone-install" type="button" aria-haspopup="dialog" aria-controls="iphone-guide">
-                        <svg viewBox="0 0 24 24" fill="white" aria-hidden="true"><path d="M17.1 1c.2 2.6-2.1 5.2-4.8 5.1C12 3.7 14.4 1.2 17.1 1ZM20.9 8.7c-3.3 2-3.1 6.6.6 8.1-.6 1.9-3.1 6.2-5.3 6.2-1.5 0-2.3-.9-4-.9s-2.6.9-4 .9C5.5 23 2 16.9 2 12.7 2 9 4.4 6.3 7.7 6.3c1.8 0 3.2 1.1 4.4 1.1 1.1 0 2.8-1.2 4.6-1.2 1.8 0 3.3.9 4.2 2.5Z"/></svg>
-                        Install on iPhone
-                    </button>
                     <a class="button" href="https://github.com/ravindrameena18/discord-welcome-bot/releases/latest/download/Gyro-Windows.exe">
                         <svg viewBox="0 0 24 24" fill="#1da1ff" aria-hidden="true"><path d="M1 4.1 10 3v8.4H1zm10.2-1.3L23 1.2v10.2H11.2zM1 12.6h9V21l-9-1.2zm10.2 0H23v10.2l-11.8-1.6z"/></svg>
                         Download Windows EXE
@@ -104,20 +97,5 @@
             <a href="https://github.com/ravindrameena18/discord-welcome-bot/blob/main/CODE_SIGNING.md">Code signing policy</a> · <a href="/gyro/privacy.html">Privacy policy</a> · <a href="https://github.com/ravindrameena18/discord-welcome-bot">Source code</a>
         </footer>
     </main>
-    <dialog id="iphone-guide" aria-labelledby="guide-heading">
-        <form method="dialog">
-            <header><img src="/gyro/icon-192.png?v=silver-gr-clear" width="54" height="54" alt="">
-                <span>GYRO ESPORTS</span><button aria-label="Close" class="guide-close">×</button></header>
-            <h2 id="guide-heading">Install on iPhone</h2>
-            <p>Open this page in Safari on your iPhone.</p>
-            <ol>
-                <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 9H4v13h16V9h-4M12 15V2m-5 5 5-5 5 5"/></svg><div>Tap <strong>Share</strong><small>Look in the toolbar or the ••• menu.</small></div></li>
-                <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 7v10M7 12h10"/></svg><div>Select <strong>Add to Home Screen</strong><small>Scroll down in the share menu.</small></div></li>
-                <li><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m7 12 3 3 7-7"/></svg><div>Tap <strong>Add</strong><small>Keep Open as Web App on if shown.</small></div></li>
-            </ol>
-            <p class="guide-note">For match alerts on iOS 16.4+, open GYRO from your Home Screen and go to Profile → Enable notifications.</p>
-            <button class="button">Got it</button>
-        </form>
-    </dialog>
 </body>
 </html>

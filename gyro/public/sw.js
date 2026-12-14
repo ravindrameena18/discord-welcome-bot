@@ -1,10 +1,15 @@
 const shell = [
-    "/gyro/manifest.webmanifest", "/gyro/install.js?v=2", "/gyro/cup-v1.webp", "/gyro/reward-v1.webp",
-    "/gyro/", "/gyro/app.html", "/gyro/app.js?v=home-22",
-    "/gyro/gyro.css?v=web-24", "/gyro/audio/entry_approved.wav", "/gyro/audio/entry_cancelled.wav",
+    "/gyro/manifest.webmanifest", "/gyro/install.js?v=3", "/gyro/cup-v1.webp", "/gyro/reward-v1.webp",
+    "/gyro/images/gyro-mode-full-map.webp?v=20261215-mode-art-v2", "/gyro/images/gyro-mode-lone-wolf.webp?v=20261215-mode-art-v2",
+    "/gyro/images/gyro-mode-2vs2.webp?v=20261215-mode-art-v2", "/gyro/images/gyro-mode-custom.webp?v=20261215-mode-art-v2",
+    "/gyro/images/gyro-format-solo.webp?v=20261215-mode-art-v2", "/gyro/images/gyro-format-duo.webp?v=20261215-mode-art-v2",
+    "/gyro/images/gyro-format-squad.webp?v=20261215-mode-art-v2",
+    "/gyro/images/gyro-room-hero.webp?v=20261215-room-art-v1",
+    "/gyro/", "/gyro/app.html", "/gyro/app.js?v=home-24",
+    "/gyro/gyro.css?v=web-26", "/gyro/audio/entry_approved.wav", "/gyro/audio/entry_cancelled.wav",
     "/gyro/icon-192.png?v=silver-gr-clear", "/gyro/icon-512.png?v=silver-gr-clear", "/gyro/icon-maskable-512.png?v=silver-gr-clear"
 ];
-const cacheName = "gyro-shell-v47";
+const cacheName = "gyro-shell-v49";
 
 function safeNotification(data) {
     const allowed = new Set(["deposit_approved", "withdrawal_paid", "deposit_rejected", "withdrawal_rejected", "referral_reward_paid", "campaign_announcement", "campaign_reward_paid", "tournament_created", "tournament_entry_approved", "tournament_entry_rejected", "room_ready", "tournament_win"]);
@@ -50,7 +55,7 @@ self.addEventListener("push", event => {
         const visible = windows.find(client => client.visibilityState === "visible" &&
             new URL(client.url).pathname === "/gyro/app.html");
         // WebKit needs a system notification even with a visible client.
-        if (visible && !/iPhone|iPad|Macintosh/.test(self.navigator.userAgent)) {
+        if (visible && !/Macintosh/.test(self.navigator.userAgent)) {
             visible.postMessage({ kind: "gyro-push", notification });
             return;
         }
@@ -80,3 +85,4 @@ self.addEventListener("notificationclick", event => {
         return self.clients.openWindow(target);
     })());
 });
+

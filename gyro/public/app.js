@@ -1244,12 +1244,15 @@ async function depositDialog() {
     const content = element("div", undefined, "deposit-layout");
     const method = element("div", undefined, "deposit-method");
     const instructions = element("div", undefined, "deposit-instructions");
-    instructions.append(element("strong", "Pay with UPI"));
-    if (payment.upi) instructions.append(element("p", payment.upi, "deposit-upi"));
+    instructions.append(element("strong", payment.demo ? "Local preview · no real payment" : "Pay with UPI"));
+    if (payment.demo) instructions.append(element("p", "Use this screen to review the request flow. No money will be transferred.", "muted"));
+    else if (payment.upi) instructions.append(element("p", payment.upi, "deposit-upi"));
     const minimum = element("div", undefined, "deposit-minimum");
     minimum.append(element("span", "Minimum deposit"), element("strong", money.format(payment.minimum)));
     instructions.append(minimum);
-    instructions.append(element("p", "Send your receipt after paying. Staff will verify it and add your deposit to locked tournament funds. Only match winnings can be withdrawn."));
+    instructions.append(element("p", payment.demo
+        ? "Demo only: submitting this form will not transfer money or add funds."
+        : "Send your receipt after paying. Staff will verify it and add your deposit to locked tournament funds. Only match winnings can be withdrawn."));
     method.append(instructions);
     if (payment.qr) {
         const qr = element("img", undefined, "payment-qr");
@@ -1378,15 +1381,19 @@ function renderRooms(next) {
         card.append(details);
         return card;
     };
+    select("room-empty-scene").hidden = available.length > 0;
     select("room-list").replaceChildren(...(available.length
         ? available.map(roomCard)
-        : [element("p", next.username
-            ? "No room is ready yet. Room ID and password will appear here after your entry is approved and the room is shared."
-            : "Sign in and join a tournament to see your room information here.", "home-empty-state room-empty-state")]));
+        : next.username ? [] : [element("p", "Sign in to see your tournament room information.", "room-sign-in-note")]));
 }
 
 function matchCard(match) {
     const article = element("article", undefined, "match match-card-compact");
+    const art = element("div", undefined, "match-game-art");
+    const fullMap = (match.gameType || tournamentGameType(match)) === "Full Map";
+    art.style.backgroundImage = `linear-gradient(90deg,#090d18dd,#090d1855),url('/gyro/images/${fullMap ? "gyro-mode-full-map.webp" : "gyro-mode-lone-wolf.webp"}?v=20261215-mode-art-v2')`;
+    art.append(element("span", match.status === "open" ? "UPCOMING" : String(match.status || "MATCH").toUpperCase(), "match-art-status"), element("strong", match.name, "match-art-name"), element("span", match.map || "BERMUDA", "match-art-map"));
+    article.append(art);
     const header = element("div", undefined, "match-header");
     const title = element("div", undefined, "match-title-block");
     const bucket = tournamentBucket(match);
@@ -1538,7 +1545,8 @@ function renderHomeModes(tournaments) {
         card.id = "home-mode-" + slug;
         card.setAttribute("aria-label", `${name}, ${count} upcoming ${count === 1 ? "match" : "matches"}`);
         const image = element("img");
-        image.src = "/gyro/images/gyro-mode-" + (imageSlug || slug) + ".jpg?v=20261211-room-info-header-v1";
+        const artSlug = slug === "full-map" ? "full-map" : slug === "lone-wolf" ? "lone-wolf" : slug === "2-vs-2" ? "2vs2" : "custom";
+        image.src = "/gyro/images/gyro-mode-" + artSlug + ".webp?v=20261215-mode-art-v2";
         image.alt = "";
         image.loading = "eager";
         image.decoding = "async";
@@ -1557,15 +1565,19 @@ function renderFullMapFormats(tournaments) {
     picker.replaceChildren(...fullMapFormats.map(format => {
         const count = tournaments.filter(match => tournamentBucket(match) === "upcoming"
             && matchesMode(match, "Full Map") && tournamentPlayerFormat(match) === format).length;
-        const choice = button(format, () => {
+        const choice = button("", () => {
             selectedHomeFormat = format;
             renderHomeModeMatches(dashboard?.tournaments || tournaments, "Full Map");
         }, "secondary home-format-choice");
-        choice.replaceChildren(
+        const art = element("span", undefined, "home-format-art home-format-art-" + format.toLowerCase());
+        art.setAttribute("aria-hidden", "true");
+        const copy = element("span", undefined, "home-format-copy");
+        copy.append(
             element("strong", format, "home-format-name"),
             element("span", formatDetails[format], "home-format-detail"),
             element("span", count + (count === 1 ? " match" : " matches"), "home-format-count")
         );
+        choice.replaceChildren(art, copy);
         choice.setAttribute("aria-label", `${format}, ${count} upcoming ${count === 1 ? "match" : "matches"}`);
         choice.setAttribute("aria-pressed", String(selectedHomeFormat === format));
         return choice;
@@ -1597,6 +1609,7 @@ function renderHomeModeMatches(tournaments, gameType) {
     list.replaceChildren(...(matches.length
         ? matches.map(matchCard)
         : empty ? [element("p", empty, "home-empty-state")] : []));
+    list.classList.toggle("home-mode-needs-format", isFullMap && !selectedHomeFormat);
 }
 
 function renderHome(tournaments) {
@@ -1653,9 +1666,6 @@ function renderDashboard(next) {
     select("account").hidden = Boolean(next.username);
     select("room-history").hidden = !next.username;
     select("push-enable").hidden = !installedWebApp || !next.username;
-    if (installedWebApp && next.username && !("PushManager" in window)) {
-        pushStatus("On iPhone, alerts need iOS 16.4 or later.");
-    }
     const accountName = next.username
         ? (next.provider === "discord" ? "Discord · " : "Gyro · ") + (next.profile?.displayName || next.username)
         : "";
@@ -1676,41 +1686,49 @@ function renderDashboard(next) {
         }
     }
     const profile = next.profile || {};
+    const profileProvider = profile.provider || next.provider;
     const profileDisplayName = String(profile.displayName || profile.username || next.username || "").trim();
     select("profile-trigger-name").textContent = profile.displayName || profile.username || next.username || "GYRO";
     select("profile-trigger-name").hidden = !next.username;
     select("profile-view-name").textContent = profileDisplayName || "Your Gyro profile";
     select("profile-view-avatar").textContent = Array.from(profileDisplayName)[0]?.toLocaleUpperCase() || "G";
     select("profile-view-handle").textContent = next.username
-        ? (profile.username ? "@" + profile.username + " · " : "") + (profile.provider === "discord" ? "Discord account" : "Gyro account")
+        ? "@" + (profile.username || next.username)
         : "Sign in to manage your account.";
     select("profile-view-note").textContent = next.username
-        ? "Check Room information for ready room credentials and your tournament entries."
+        ? "Your wallet, tournament entries and rewards at a glance."
         : "Sign in to review your account and tournament entries.";
     select("profile-view-sign-in").hidden = Boolean(next.username);
-    select("profile-view-login").hidden = !next.username;
+    select("profile-check").toggleAttribute("hidden", !next.username);
     select("profile-account-tools").hidden = !next.username;
-    select("profile-identity").textContent = profile.loginIdentifier || (profile.provider === "discord" ? "Discord account" : "Gyro account");
-    select("edit-profile-name").hidden = !next.username || profile.provider === "discord";
+    select("profile-identity").textContent = profileProvider === "discord" ? "Discord account" : profile.loginIdentifier || "Gyro account";
+    select("profile-identity").hidden = !next.username;
+    const profileHistory = Array.isArray(next.matchHistory) ? next.matchHistory : [];
+    const approvedEntries = profileHistory.filter(match => ["approved", "ongoing"].includes(match.status)).length;
+    const completedEntries = profileHistory.filter(match => match.status === "closed").length;
+    const profileWallet = next.totalBalance ?? next.balance ?? 0;
+    select("profile-stat-entries").textContent = String(profileHistory.length);
+    select("profile-stat-approved").textContent = String(approvedEntries);
+    select("profile-stat-completed").textContent = String(completedEntries);
+    select("profile-stat-wallet").textContent = money.format(profileWallet);
+    select("profile-card-wallet").textContent = money.format(profileWallet);
+
+    select("profile-account-stats").hidden = !next.username;
+    select("edit-profile-name").hidden = !next.username || profileProvider === "discord";
     select("redeem-campaign-code").hidden = !next.username;
     select("sign-out").hidden = !next.username;
     select("balance").textContent = next.username ? money.format(next.balance) : "—";
     select("locked-balance").textContent = next.username ? `Locked deposits: ${money.format(next.lockedBalance || 0)} · Enter a tournament with these funds; match winnings are withdrawable.` : "";
     select("bonus-balance").textContent = next.username ? `Locked tournament bonuses: ${money.format(next.bonusBalance || 0)} · Use them to join tournaments; match winnings are withdrawable.` : "";
+    select("wallet-locked-value").textContent = money.format(next.lockedBalance || 0);
+    select("wallet-bonus-value").textContent = money.format(next.bonusBalance || 0);
     select("wallet-shortcut").hidden = !next.username;
     select("wallet-shortcut-value").textContent = money.format(next.totalBalance ?? next.balance);
     renderHome(next.tournaments);
     renderCup(next.tournaments);
     lastTournamentBucketSignature = tournamentBucketSignature(next.tournaments);
-    const activity = next.activity.map(item => {
-        const kind = { deposit: "Deposit", tournament_entry: "Entry fee", tournament_win: "Prize", withdrawal: "Withdrawal", referral_reward: "Locked referral bonus", campaign_reward: "Campaign code bonus" }[item.kind];
-        const title = item.id?.startsWith("deposit-commission:") ? "Locked deposit commission" : item.tournamentName || kind;
-        const bonus = item.kind === "deposit" && Number(item.bonusAmount) > 0
-            ? ` · +${money.format(item.bonusAmount)} locked bonus`
-            : "";
-        return element("p", title + " · " + money.format(item.amount) + bonus + " · " + item.status, "record");
-    });
-    select("activity").replaceChildren(...(activity.length ? activity : [element("p", next.username ? "No wallet activity yet." : "Sign in to see your wallet activity.")]));
+    select("activity").replaceChildren(...next.activity.slice(0,4).map(walletRecord));
+    if (!next.activity.length) select("activity").append(element("p", next.username ? "No wallet activity yet." : "Sign in to see your wallet activity."));
     renderRooms(next);
     const gift = next.activity.find(row => row.id?.startsWith("challenge:") && row.status === "paid");
     if (gift && !dialog.open && !next.showReferralPrompt && next.username) {
@@ -1789,6 +1807,45 @@ select("add-funds").addEventListener("click", depositDialog);
 select("withdraw").addEventListener("click", withdrawalDialog);
 select("account").addEventListener("click", () => authDialog());
 select("profile-view-sign-in").addEventListener("click", () => authDialog());
+select("profile-referral").addEventListener("click", referralDialog);
+select("profile-invite-banner").addEventListener("click", referralDialog);
+select("profile-redeem").addEventListener("click", () => select("redeem-campaign-code").click());
+
+select("profile-settings").addEventListener("click", () => {
+    if (!select("edit-profile-name").hidden) return select("edit-profile-name").click();
+    const content = element("div", undefined, "stack");
+    content.append(element("p", "Your display name is managed by your linked Discord account."));
+    content.append(element("p", select("profile-identity").textContent, "muted"));
+    showDialog("Account settings", content);
+});
+select("wallet-redeem").addEventListener("click", () => select("redeem-campaign-code").click());
+select("wallet-referral").addEventListener("click", referralDialog);
+function walletRecord(item) {
+    const titles = {deposit:"Deposit", withdrawal:"Withdrawal", tournament_entry:"Tournament entry", tournament_win:"Prize", referral_reward:"Locked referral bonus", campaign_reward:"Campaign bonus"};
+    const title = item.id?.startsWith("deposit-commission:") ? "Locked deposit commission" : item.tournamentName || titles[item.kind];
+    const debit = ["withdrawal","tournament_entry"].includes(item.kind);
+    const settled = ["approved","paid"].includes(item.status);
+    const tone = settled ? "success" : item.status === "rejected" ? "declined" : "waiting";
+    const row = element("article", undefined, "cash-row " + tone);
+    const icon = element("span");
+    const key = item.kind === "tournament_win" ? "crown" : item.kind;
+    if (Object.hasOwn(titles,item.kind)) icon.innerHTML = '<svg aria-hidden="true"><use href="#cash-'+key+'"/></svg>';
+    const copy = element("div");
+    copy.append(element("strong",title));
+    if (item.createdAt && Number.isFinite(Date.parse(item.createdAt))) copy.append(element("small",date.format(new Date(item.createdAt))+" IST"));
+    if (item.kind === "deposit" && item.bonusAmount > 0) copy.append(element("small",money.format(item.bonusAmount)+" locked bonus"));
+    const sign = settled && item.amount > 0 ? (debit ? "−" : "+") : "";
+    row.append(icon,copy,element("b",sign+money.format(item.amount),sign === "−" ? "outgoing" : sign ? "" : "neutral"),
+        element("small",item.status === "pending" ? "Waiting" : item.status,"cash-status"));
+    return row;
+}
+select("wallet-view-all").addEventListener("click", () => {
+        const list = element("div");
+        const rows = dashboard?.activity || [];
+        list.append(...rows.map(walletRecord));
+        if (!rows.length) list.append(element("p", select("activity").textContent));
+        showDialog("Transactions",list);
+    });
 select("how-to-join").addEventListener("click", () => {
     const content = element("div", undefined, "stack how-to-join-content");
     const steps = element("ol");
