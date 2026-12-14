@@ -459,3 +459,24 @@ test("referral rewards always use the fixed repeatable five-friend offer", async
     assert.deepEqual(await referrals.getOffer(), { rewardMin: 5, reward: 10, welcome: 10,
         target: 5, min: 15, max: 25, repeat: true, enabled: true });
 });
+
+test("iPhone installation launches the player and exposes correctly sized icons", async t => {
+    const app = express();
+    mountGyro(app, { isReady: () => false });
+    const host = await serve(t, app);
+    for (const path of ["/gyro/", "/gyro/app.html"]) {
+        const html = await (await fetch(host + path)).text();
+        assert.ok(html.includes('rel="manifest" href="/gyro/manifest.webmanifest"'));
+        assert.ok(html.includes('rel="apple-touch-icon"'));
+    }
+    const response = await fetch(host + "/gyro/manifest.webmanifest");
+    assert.match(response.headers.get("content-type"), /manifest\+json/);
+    const manifest = await response.json();
+    assert.equal(manifest.start_url, "/gyro/app.html");
+    assert.equal(manifest.display, "standalone");
+    assert.equal(manifest.scope, "/gyro/");
+    for (const icon of manifest.icons) {
+        const png = Buffer.from(await (await fetch(new URL(icon.src, response.url))).arrayBuffer());
+        assert.equal(png.readUInt32BE(16) + "x" + png.readUInt32BE(20), icon.sizes);
+    }
+});

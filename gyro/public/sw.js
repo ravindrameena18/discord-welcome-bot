@@ -1,9 +1,10 @@
 const shell = [
-    "/gyro/", "/gyro/app.html", "/gyro/app.js?v=home-20",
-    "/gyro/gyro.css?v=web-14", "/gyro/audio/entry_approved.wav", "/gyro/audio/entry_cancelled.wav",
+    "/gyro/manifest.webmanifest", "/gyro/install.js?v=1", "/gyro/cup-v1.webp",
+    "/gyro/", "/gyro/app.html", "/gyro/app.js?v=home-21",
+    "/gyro/gyro.css?v=web-15", "/gyro/audio/entry_approved.wav", "/gyro/audio/entry_cancelled.wav",
     "/gyro/icon-192.png?v=silver-gr-clear", "/gyro/icon-512.png?v=silver-gr-clear", "/gyro/icon-maskable-512.png?v=silver-gr-clear"
 ];
-const cacheName = "gyro-shell-v35";
+const cacheName = "gyro-shell-v36";
 
 function safeNotification(data) {
     const allowed = new Set(["deposit_approved", "withdrawal_paid", "deposit_rejected", "withdrawal_rejected", "referral_reward_paid", "campaign_announcement", "campaign_reward_paid", "tournament_created", "tournament_entry_approved", "tournament_entry_rejected", "room_ready", "tournament_win"]);
@@ -48,7 +49,8 @@ self.addEventListener("push", event => {
         const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
         const visible = windows.find(client => client.visibilityState === "visible" &&
             new URL(client.url).pathname === "/gyro/app.html");
-        if (visible) {
+        // WebKit needs a system notification even with a visible client.
+        if (visible && !/iPhone|iPad|Macintosh/.test(self.navigator.userAgent)) {
             visible.postMessage({ kind: "gyro-push", notification });
             return;
         }

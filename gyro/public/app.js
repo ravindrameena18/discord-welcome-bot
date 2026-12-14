@@ -549,6 +549,12 @@ function pushStatus(text) {
     select("push-status").textContent = text;
 }
 
+const installedWebApp = !window.GyroAndroidPush && !isGyroWindows &&
+    (navigator.standalone || window.matchMedia("(display-mode: standalone)").matches);
+if (installedWebApp && "serviceWorker" in navigator) {
+    navigator.serviceWorker.register("/gyro/sw.js").catch(() => pushStatus("Reopen GYRO online to set up alerts."));
+}
+
 async function getPushWorker() {
     const registration = await navigator.serviceWorker.register("/gyro/sw.js");
     return registration.active ? registration : navigator.serviceWorker.ready;
@@ -588,7 +594,8 @@ async function registerPush(promptPermission) {
         subscription = await registration.pushManager.subscribe(options);
     }
     await api("/push/register", { method: "POST", body: { transport: "webpush", subscription: subscription.toJSON() } });
-    pushStatus("Notifications are enabled in this browser.");
+    select("push-enable").querySelector("strong").textContent = "Notifications enabled";
+    pushStatus("Payment and tournament alerts are on.");
 }
 
 function updatePushRegistration(promptPermission) {
@@ -605,7 +612,7 @@ function updatePushRegistration(promptPermission) {
     }
     pushRegistration = registerPush(promptPermission)
         .catch(error => {
-            button.hidden = true;
+            button.hidden = !installedWebApp;
             pushStatus(error.message || "Notifications could not be enabled on this device.");
         })
         .finally(() => {
@@ -1640,7 +1647,10 @@ function renderDashboard(next) {
     document.body.classList.remove("is-booting");
     select("account").hidden = Boolean(next.username);
     select("room-history").hidden = !next.username;
-    select("push-enable").hidden = true;
+    select("push-enable").hidden = !installedWebApp || !next.username;
+    if (installedWebApp && next.username && !("PushManager" in window)) {
+        pushStatus("On iPhone, alerts need iOS 16.4 or later.");
+    }
     const accountName = next.username
         ? (next.provider === "discord" ? "Discord · " : "Gyro · ") + (next.profile?.displayName || next.username)
         : "";
@@ -1648,6 +1658,7 @@ function renderDashboard(next) {
     const pushIdentity = next.username ? (next.provider || "account") + ":" + next.username : null;
     if (!pushIdentity) {
         pushSyncIdentity = null;
+        select("push-enable").querySelector("strong").textContent = "Enable notifications";
         seenPushEvents.clear();
         select("gyro-push-toast").hidden = true;
         select("push-enable").hidden = true;

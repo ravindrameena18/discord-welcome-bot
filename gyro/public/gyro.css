@@ -886,3 +886,26 @@ dialog.cup-modal{padding:0;border-color:#ceab65;background:#10131c;width:min(460
 .download-page .hero-art { aspect-ratio:2; }
 .download-page .hero-art img { width:45%; }
 .download-page .hero-copy > p:first-child:not(.eyebrow) { margin-top:0; }
+
+.install-actions.actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.65rem; }
+.install-actions .button { gap:.45rem; padding-inline:.5rem; }
+.install-actions.ios-actions a[href$=".apk"], .install-actions.ios-actions a[href$=".exe"] { display:none; }
+#iphone-guide { width:min(25rem,calc(100% - 1.5rem)); padding:1.35rem; border-color:#796038; border-radius:1.35rem; background:linear-gradient(150deg,#222431,#141620 65%); }
+#iphone-guide header { display:flex; align-items:center; gap:.55rem; color:var(--accent); font-size:.72rem; letter-spacing:.14em; font-weight:850; }
+.guide-close { margin-left:auto; width:44px; height:44px; border-radius:50%; background:#ffffff08; border:1px solid var(--line); color:white; font-size:1.5rem; }
+#iphone-guide h2 { margin:.8rem 0 .35rem; font-size:1.65rem; letter-spacing:-.04em; }
+#iphone-guide p, #iphone-guide small { display:block; color:var(--muted); font-size:.9rem; line-height:1.5; }
+#iphone-guide ol { padding:0; margin:1rem 0; list-style:none; }
+#iphone-guide li { display:flex; align-items:center; gap:.9rem; padding:.9rem 0; border-top:1px solid var(--line); }
+#iphone-guide svg { width:1.55rem; flex:none; fill:none; stroke:var(--accent); stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+#iphone-guide strong { color:var(--accent); }
+#iphone-guide small { margin-top:.25rem; font-size:.8rem; }
+#iphone-guide .guide-note { font-size:.83rem; padding:.85rem; background:#ffffff07; border-radius:.75rem; margin-bottom:1rem; }
+#iphone-guide .button { width:100%; }
+@media(max-width:480px) {
+    .install-actions .button { font-size:.82rem; padding-inline:.25rem; }
+    .install-actions.ios-actions { grid-template-columns:1fr; }
+    .install-actions.ios-actions .button { font-size:.95rem; min-height:3rem; }
+}
+
+#iphone-guide form { display:block; }

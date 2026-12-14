@@ -4,6 +4,10 @@ A full-featured Discord community bot built with [Discord.js v14](https://discor
 
 ## Gyro Esports
 
+**[Install GYRO on iPhone](https://discord-welcome-bot-nnox.onrender.com/gyro/#iphone-install)**
+
+Open the link in Safari, tap Share, choose Add to Home Screen, and tap Add. Leave Open as Web App on if shown. Launch GYRO from the Home Screen to play. For optional alerts on iOS 16.4 or later, sign in and select Profile → Enable notifications.
+
 [Downloads](https://discord-welcome-bot-nnox.onrender.com/gyro/) · [Code signing policy](CODE_SIGNING.md) · [Privacy policy](https://discord-welcome-bot-nnox.onrender.com/gyro/privacy.html)
 
 The project's original software, including the server, web, Android and Windows source, is available under the [ISC license](LICENSE). Keep the copyright and permission notices in copies. Third-party libraries, SDKs and media retain their own terms. The license grants no trademark rights or access to production accounts or player data.
