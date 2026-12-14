@@ -805,10 +805,15 @@ dialog.invite-options[open]{display:grid;grid-template-columns:1fr 1fr;gap:.7rem
     25%, 58.333% { transform: rotate(12deg); }
 }
 
-.slide-track .cup-hero,.cup-top{background:#030913 url("/gyro/cup-v1.webp") center right/auto 100% no-repeat}
-.slide-track .cup-hero{align-items:center}
+.cup-top{background:#030913 url("/gyro/cup-v1.webp") center right/auto 100% no-repeat}
+.slide-track .cup-hero{align-items:center;background:#030913}
+.slide-track .cup-hero::before{
+    content:"";position:absolute;inset:0 0 0 auto;height:100%;aspect-ratio:2;z-index:-1;
+    background:linear-gradient(90deg,#030913,transparent 45%),url("/gyro/cup-v1.webp") center/cover no-repeat;
+}
+.gold-number{padding-inline:.06em .16em;margin-inline-start:-.06em;white-space:nowrap}
 .cup-hero b,.cup-hero time,.gold-number,#cup-feature strong,#cup-feature small{display:block}
-.gold-number{font-size:clamp(2.1rem,8vw,4.5rem);font-weight:950;letter-spacing:-.05em;line-height:1.15;font-style:italic;color:#ffdb75;background:linear-gradient(#fff4c5,#ffcc50 52%,#f8a821 55%,#ffdf83);background-clip:text;-webkit-text-fill-color:transparent}
+.gold-number{font-size:clamp(2.1rem,8vw,4.5rem);font-weight:950;letter-spacing:-.018em;line-height:1.18;font-style:italic;color:#ffdb75;background:linear-gradient(#fff4c5 8%,#ffda70 46%,#ffb52c 90%);background-clip:text;-webkit-text-fill-color:transparent}
 .cup-hero b{font-size:clamp(1rem,4vw,2rem);font-weight:950;font-style:italic}
 .cup-hero time{font-weight:700;letter-spacing:.08em;margin:.2rem 0 .8rem;font-size:.9rem}
 .cup-hero .button,#cup-feature .button,.cup-join:not(.secondary){background:linear-gradient(155deg,#ffe89a,#ffc44b);color:#181107}
@@ -840,7 +845,8 @@ dialog.cup-modal{padding:0;border-color:#ceab65;background:#10131c;width:min(460
 .cup-success{color:#86ebbc}
 .cup-join{width:100%}
 @media(max-width:620px){
-.slide-track .cup-hero{background-size:100% auto;padding-block:1rem 1.6rem}
+.slide-track .cup-hero{padding-block:1rem 1.6rem}
+.slide-track .cup-hero::before{width:100%;height:auto;top:50%;bottom:auto;transform:translateY(-50%);mask-image:linear-gradient(transparent,#000 10% 90%,transparent)}
 .cup-hero .home-eyebrow,#cup-feature .home-eyebrow{font-size:clamp(.52rem,2.3vw,.68rem);letter-spacing:.12em}
 #cup-feature{padding:.8rem .7rem}
 #cup-feature small{font-size:clamp(.62rem,2.8vw,.78rem)}
