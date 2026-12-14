@@ -572,7 +572,7 @@
     const start = cup ? new Date(Date.parse(cup.startsAt)+330*60000).toISOString().slice(0,16) : "2027-01-01T19:00";
     const closed = cup && (cup.status !== "open" || Date.parse(cup.startsAt)<=Date.now());
     const number = (key,label,value,min=0,max=10000000) =>
-      `<label class="field">${label}<input type="number" name="${key}" min="${min}" max="${max}" required value="${value}"></label>`;
+      `<label class="field">${label}<input type="number" name="${key}" min="${min}" ${max == null ? "" : `max="${max}"`} required value="${value}"></label>`;
     $("#view-root").innerHTML = pageHead("New Year Cup", "Full Map · Solo · All times are in India Standard Time (IST).") + `
       <section class="panel campaign-panel">
       <div class="panel-head"><div><h2 class="panel-title">${cup ? cup.reserved+" / "+cup.capacity+" slots reserved" : "Not published"}</h2>
@@ -580,7 +580,7 @@
       ${cup ? '<button id="cup-roster" class="button primary" type="button">View players</button>' : ""}</div>
       <form id="cup-settings" class="campaign-form">
       <label class="field">Map<input name="map" required maxlength="48" value="${escapeHtml(cup?.map || "Bermuda")}"></label>
-      ${number("capacity","Player slots",cup?.capacity ?? 48,2,100)}
+      ${number("capacity","Player slots",cup?.capacity ?? 48,2,null)}
       <label class="field">Start date and time (IST)<input type="datetime-local" name="startsAt" required value="${start}"></label>
       ${number("entryFee","Entry fee ₹ (0 for free)",cup?.entryFee ?? 0,0,10000)}
       ${number("pool","Total prize pool ₹",cup?.prizes.pool ?? 10000,1)}

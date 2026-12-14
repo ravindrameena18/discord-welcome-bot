@@ -13,8 +13,18 @@ test("cup uses IST and fixed Solo format with a guild-specific roster ID",()=>{
     assert.notEqual(cupId("a"),cupId("b"));
 });
 test("cup rejects invalid slots, dates, fees and mismatched prize totals",()=>{
-    for (const change of [{capacity:101},{capacity:1},{capacity:5.5},{entryFee:-1},
+    for (const change of [{capacity:Number.MAX_SAFE_INTEGER+1},{capacity:1},{capacity:5.5},{entryFee:-1},
         {pool:9999},{startsAt:"2027-02-30T19:00"},{map:" "},{rules:""}])
         assert.throws(()=>cupSettings({...settings,...change},0));
     assert.throws(()=>cupSettings(settings,Date.parse("2027-01-02")));
+});
+test("only the special cup accepts more than 100 slots",()=>{
+    const Tournament = require("../models/Tournament");
+    for (const capacity of [101,1500,10001,10000001]) {
+        const cup = cupSettings({...settings,capacity},0);
+        const match = new Tournament({...cup, guildId:"a", _id:cupId("a")});
+        assert.equal(match.validateSync(["capacity"]),undefined);
+        match._id = "regular";
+        assert.ok(match.validateSync(["capacity"]).errors.capacity);
+    }
 });

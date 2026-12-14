@@ -33,7 +33,13 @@ const tournamentSchema = new mongoose.Schema({
     prizes: { perKill: Number, pool: Number, first: Number, second: Number, third: Number },
     entryFee: { type: Number, min: 0, default: 0 },
     startsAt: { type: Date, required: true, index: true },
-    capacity: { type: Number, required: true, min: 2, max: 100 },
+    capacity: { type: Number, required: true, min: 2, validate: {
+        validator(value) {
+            return Number.isSafeInteger(value) && (value <= 100 ||
+                (this.guildId && this._id === require("../gyro/newYearCup").cupId(this.guildId)));
+        },
+        message: "Invalid player capacity for this tournament."
+    } },
     status: { type: String, enum: ["open", "ongoing", "closed"], default: "open", index: true },
     completedAt: { type: Date, default: null },
     completedBy: { type: String, default: null },

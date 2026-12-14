@@ -9,7 +9,7 @@ function cupId(guildId) {
 function cupSettings(body, now = Date.now()) {
     const {capacity, pool, startsAt, map, first, second, third, rules, entryFee} = body || {};
     const valid = (n,min,max) => Number.isSafeInteger(n) && n>=min && n<=max;
-    if (!valid(capacity,2,100)) throw Error("Choose 2–100 player slots.");
+    if (!Number.isSafeInteger(capacity) || capacity < 2) throw Error("Choose a whole number of at least 2 player slots.");
     if (!valid(pool,1,10000000) || !valid(entryFee,0,10000)) throw Error("Check the prize pool and entry fee.");
     if (![first,second,third].every(n=>valid(n,0,pool)) || first+second+third !== pool ||
         first < second || second < third || (capacity === 2 && third))
