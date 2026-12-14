@@ -303,7 +303,6 @@ test("dashboard projection omits private guest fields and only returns current r
 
 test("applying a signup referral credits ₹10 to the new player and ₹5–₹10 to the inviter", async t => {
     const profile = model("ReferralProfile");
-    t.mock.method(model("ReferralOffer"), "findById", () => ({ session: () => ({lean: async () => null}) }));
     const session = {};
     t.mock.method(profile, "findOneAndUpdate", async (filter, update, options) => {
         assert.equal(options.session, session);
@@ -422,7 +421,6 @@ test("player preloads the four game cards and caches only public startup assets"
 test("five new referrals unlock one locked gift each round, including round two", async t => {
     const profile = model("ReferralProfile");
     let count = 0;
-    t.mock.method(model("ReferralOffer"), "findById", () => ({ session: () => ({lean: async () => null}) }));
     t.mock.method(profile, "findOneAndUpdate", async () => ({challengeCount: ++count}));
     t.mock.method(profile, "create", async () => {});
     const rows = [];
@@ -453,4 +451,11 @@ test("2% deposit commission preserves paise across repeated deposits", () => {
     assert.deepEqual(splitCommission(125,50), {credit:3, remainder:0});
     assert.deepEqual(splitCommission(99,50), {credit:0, remainder:50});
     assert.throws(() => splitCommission(-1));
+});
+
+test("referral rewards always use the fixed repeatable five-friend offer", async () => {
+    const referrals = require("../services/referrals");
+    assert.equal(referrals.saveOffer, undefined);
+    assert.deepEqual(await referrals.getOffer(), { rewardMin: 5, reward: 10, welcome: 10,
+        target: 5, min: 15, max: 25, repeat: true, enabled: true });
 });

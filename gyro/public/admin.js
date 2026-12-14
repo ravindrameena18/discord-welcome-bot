@@ -389,34 +389,10 @@
   async function renderCampaigns() {
     const root = $("#view-root");
     const notifyActive = state.campaignTab === "notify";
-    const referralActive = state.campaignTab === "referrals";
-    if (referralActive) {
-      const offer = await api("/campaigns/referrals");
-      if (state.view !== "campaigns" || state.campaignTab !== "referrals") return;
-      root.innerHTML = pageHead("Referral settings", "Inviter ₹5–₹10 at random. New player ₹10 once. Changes apply to new credits. Changing the target recalculates progress using all challenge invites.") + `
-        <button type="button" class="campaign-tab" data-campaign-tab="notify">← Campaigns</button>
-        <section class="panel campaign-panel"><form id="offer-settings" class="campaign-form">
-        ${Object.entries({target:"Friends per round (1–10)",min:"Minimum gift ₹",max:"Maximum gift ₹"}).map(([key,label]) =>
-          `<label class="field">${label}<input type="number" min="1" max="${key==="target"?10:10000}" required name="${key}" value="${offer[key]}"></label>`).join("")}
-        <label><input type="checkbox" name="repeat" ${offer.repeat?"checked":""}> Repeat rounds</label>
-        <label><input type="checkbox" name="enabled" ${offer.enabled?"checked":""}> Accept referrals</label>
-        <button class="campaign-tab active">Save settings</button></form></section>`;
-      $("#offer-settings").onsubmit = async event => {
-        event.preventDefault();
-        const fields = event.target.elements;
-        for (const key in offer) if (fields[key]) offer[key] = fields[key].type === "checkbox" ? fields[key].checked : fields[key].valueAsNumber;
-        try {
-          await api("/campaigns/referrals", {method:"POST",body:offer});
-          showMessage("Referral settings saved.");
-        } catch (err) { showMessage(err.message); }
-      };
-      return;
-    }
     root.innerHTML = pageHead("Campaigns", "Send player updates and manage one-time wallet reward codes.") + `
       <div class="campaign-tabs" role="tablist" aria-label="Campaign tools">
         <button class="campaign-tab ${notifyActive ? "active" : ""}" type="button" role="tab" aria-selected="${notifyActive}" data-campaign-tab="notify">Send notification</button>
         <button class="campaign-tab ${!notifyActive ? "active" : ""}" type="button" role="tab" aria-selected="${!notifyActive}" data-campaign-tab="codes">Redeem codes</button>
-        <button class="campaign-tab" type="button" data-campaign-tab="referrals">Referral settings</button>
       </div>
       <section class="panel campaign-panel" ${notifyActive ? "" : "hidden"}>
         <div class="panel-head"><div><div class="panel-title">Send a notification</div><div class="panel-sub">This message appears in players’ Gyro notification bell. Background push depends on their device permission.</div></div></div>
