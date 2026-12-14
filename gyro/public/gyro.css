@@ -718,7 +718,12 @@ input::-webkit-inner-spin-button, input::-webkit-outer-spin-button { -webkit-app
 .slide-track .home-hero{align-items:flex-end;flex:0 0 100%;padding-bottom:2rem;box-sizing:border-box}
 .slide-track .home-hero-actions{flex-wrap:nowrap}
 .slide-track .home-hero-actions .button{white-space:nowrap;line-height:1.25;min-height:46px}
-.slide-track .reward-hero,.round-art{background:#070a13 url("/gyro/reward-v1.webp") right center/auto 100% no-repeat}
+.round-art{background:#070a13 url("/gyro/reward-v1.webp") right center/auto 100% no-repeat}
+.slide-track .reward-hero{background:#070a13}
+.slide-track .reward-hero::before{
+    content:"";position:absolute;inset:0 0 0 auto;height:100%;aspect-ratio:2;z-index:-1;
+    background:linear-gradient(90deg,#070a13,transparent 46%),url("/gyro/reward-v1.webp") center/cover no-repeat;
+}
 .reward-hero .home-hero-copy{width:100%}
 #reward-copy{width:56%;max-width:19rem;text-shadow:0 1px 4px black}
 .slide-dots{position:absolute;bottom:0;left:50%;transform:translateX(-50%);display:flex}
@@ -751,7 +756,7 @@ dialog.reward-dialog:focus{outline:2px solid #b99352;outline-offset:1px}
 #home-modes-heading{font-size:clamp(.97rem,4.65vw,1.3rem)}
 .slide-track .home-hero-copy{width:100%}
 .slide-track .home-hero h2{font-size:clamp(1.23rem,5.8vw,2rem)}
-.slide-track .reward-hero{background-size:100% auto}
+.slide-track .reward-hero::before{width:100%;height:auto;top:50%;bottom:auto;transform:translateY(-50%);mask-image:linear-gradient(transparent,#000 8% 92%,transparent)}
 .slide-track .home-hero-actions .button{font-size:clamp(.69rem,3.25vw,.87rem);padding:.5rem .58rem;min-height:40px}
 .slide-track .home-hero{min-height:0;padding:1.25rem .95rem 1.8rem}
 }
