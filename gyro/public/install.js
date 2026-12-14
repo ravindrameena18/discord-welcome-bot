@@ -16,8 +16,6 @@
         browser.classList.add("secondary");
         button.after(browser);
         document.getElementById("download-note").textContent = "Use Safari to add GYRO to your Home Screen. No App Store download needed.";
-    } else {
-        actions.querySelector('a[href="/gyro/app.html"]').before(button);
     }
     button.addEventListener("click", () => guide.showModal());
     if (location.hash === "#iphone-install") guide.showModal();
