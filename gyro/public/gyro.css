@@ -723,16 +723,6 @@ input::-webkit-inner-spin-button, input::-webkit-outer-spin-button { -webkit-app
 .slide-track .home-hero-actions .button{white-space:nowrap;line-height:1.25;min-height:46px}
 .slide-track .reward-hero,.round-art{background:#070a13 url("/gyro/reward-v1.webp") right center/auto 100% no-repeat}
 .reward-hero .home-hero-copy{width:100%}
-@media(min-width:960px){
-    .slide-track .reward-hero{
-        --gift-inset:clamp(24px,calc(6vw - 28px),56px);
-        background-position:right var(--gift-inset) center;
-    }
-    .slide-track .reward-hero::before{
-        content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
-        background:linear-gradient(to left,#070a13 var(--gift-inset),transparent calc(var(--gift-inset) + 12px));
-    }
-}
 #reward-copy{width:56%;max-width:19rem;text-shadow:0 1px 4px black}
 .slide-dots{position:absolute;bottom:0;left:50%;transform:translateX(-50%);display:flex}
 .slide-dots button{border:none;background:none;cursor:pointer;padding:10px 4px}
