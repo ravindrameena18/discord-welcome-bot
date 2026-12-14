@@ -887,8 +887,21 @@ dialog.cup-modal{padding:0;border-color:#ceab65;background:#10131c;width:min(460
 .download-page .hero-art img { width:45%; }
 .download-page .hero-copy > p:first-child:not(.eyebrow) { margin-top:0; }
 
-.install-actions.actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.65rem; }
-.install-actions .button { gap:.45rem; padding-inline:.5rem; }
+.install-actions.actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.65rem; container-type:inline-size; align-items:stretch; }
+.install-actions .button {
+    gap:.72rem; padding:.7rem .5rem; min-height:3.1rem; font-size:.95rem; font-weight:800;
+    background:linear-gradient(120deg,#1b1e29,#151722); border:1px solid #ffda85;
+    border-radius:.77rem; color:#fff;
+}
+.install-actions .button svg { width:1.65rem; height:1.65rem; flex:none; }
+.install-actions .button:hover { background:#272938; }
+@container (max-width: 525px) {
+    .install-actions .button { font-size:.84rem; gap:.45rem; }
+    .install-actions .button svg { width:1.35rem; height:1.35rem; }
+}
+@container (max-width: 465px) {
+    .install-actions .button { grid-column:1/-1; font-size:.94rem; }
+}
 .install-actions.ios-actions a[href$=".apk"], .install-actions.ios-actions a[href$=".exe"] { display:none; }
 #iphone-guide { width:min(25rem,calc(100% - 1.5rem)); padding:1.35rem; border-color:#796038; border-radius:1.35rem; background:linear-gradient(150deg,#222431,#141620 65%); }
 #iphone-guide header { display:flex; align-items:center; gap:.55rem; color:var(--accent); font-size:.72rem; letter-spacing:.14em; font-weight:850; }
@@ -902,10 +915,4 @@ dialog.cup-modal{padding:0;border-color:#ceab65;background:#10131c;width:min(460
 #iphone-guide small { margin-top:.25rem; font-size:.8rem; }
 #iphone-guide .guide-note { font-size:.83rem; padding:.85rem; background:#ffffff07; border-radius:.75rem; margin-bottom:1rem; }
 #iphone-guide .button { width:100%; }
-@media(max-width:480px) {
-    .install-actions .button { font-size:.82rem; padding-inline:.25rem; }
-    .install-actions.ios-actions { grid-template-columns:1fr; }
-    .install-actions.ios-actions .button { font-size:.95rem; min-height:3rem; }
-}
-
 #iphone-guide form { display:block; }

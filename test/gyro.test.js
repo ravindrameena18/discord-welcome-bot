@@ -364,7 +364,7 @@ test("public pages and native player cannot load external ad frames or old spons
             assert.match(response.headers.get("content-security-policy"), /frame-src 'none'/);
             const html = await response.text();
             assert.doesNotMatch(html, /openinapp|monetag|uplcm|gyro-esports-offers|<iframe|<script[^>]+src="https?:|offers\.js|gyro-sponsor/i);
-            if (path === "/gyro/") assert.ok(html.includes('href="/gyro/app.html">Open in browser'));
+            if (path === "/gyro/") assert.match(html, /href="\/gyro\/app\.html">\s*<svg\b[^>]*aria-hidden="true"[^>]*>.*?<\/svg>\s*Open in browser\s*<\/a>/s);
         }
     }
     for (const file of ["ad-preview/", "offers.js", "video-ad.js", "landing-ad", "ad-preview/sample.mp4"]) {
