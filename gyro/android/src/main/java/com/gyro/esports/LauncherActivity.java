@@ -33,6 +33,50 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 
 public final class LauncherActivity extends Activity {
+    private WebView notificationGate;
+
+    private boolean notificationsAllowed() {
+        return (Build.VERSION.SDK_INT < 33 ||
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
+            && getSystemService(android.app.NotificationManager.class).areNotificationsEnabled();
+    }
+
+    private void openNotificationSettings() {
+        if (Build.VERSION.SDK_INT >= 26) {
+            Intent settings = new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName());
+            try {
+                startActivity(settings);
+                return;
+            } catch (android.content.ActivityNotFoundException ignored) {
+                // Some OEMs only expose the app details screen.
+            }
+        }
+        startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.parse("package:" + getPackageName())));
+    }
+
+    private void showNotificationGate(LinearLayout layout) {
+        // Isolated local page without scripts, network or the player bridge.
+        notificationGate = new WebView(this);
+        notificationGate.setBackgroundColor(GYRO_BACKGROUND);
+        notificationGate.getSettings().setBlockNetworkLoads(true);
+        notificationGate.getSettings().setAllowFileAccess(false);
+        notificationGate.getSettings().setAllowContentAccess(false);
+        notificationGate.setWebViewClient(new WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                String action = request.getUrl().toString();
+                if ("gyro:settings".equals(action)) openNotificationSettings();
+                if ("gyro:exit".equals(action)) finish();
+                return true;
+            }
+        });
+        layout.addView(notificationGate, new LinearLayout.LayoutParams(-1, -1));
+        setContentView(layout);
+        notificationGate.loadUrl("file:///android_asset/notifications.html");
+        maybeRequestNotificationPermission();
+    }
+
     private final GyroUpdate updates = new GyroUpdate(this);
     private static final int GYRO_BACKGROUND = 0xff10121a;
     private static final int REQUEST_PUSH_PERMISSION = 13;
@@ -86,6 +130,10 @@ public final class LauncherActivity extends Activity {
             if (Build.VERSION.SDK_INT >= 28) getWindow().setNavigationBarDividerColor(GYRO_BACKGROUND);
         }
 
+        if (!notificationsAllowed()) {
+            showNotificationGate(layout);
+            return;
+        }
         try {
             web = new WebView(this);
             web.setVerticalScrollBarEnabled(false);
@@ -186,9 +234,6 @@ public final class LauncherActivity extends Activity {
         layout.addView(webLayer, new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
         setContentView(layout);
-        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
-            maybeRequestNotificationPermission();
-        }
         if (getIntent().hasExtra("pushTarget")) navigateFromNotification(getIntent());
         else if (getIntent().getBooleanExtra("showRooms", false)) loadPlayerPage(app + "#rooms");
         else if (savedInstanceState == null || web.restoreState(savedInstanceState) == null) loadPlayerPage(app.toString());
@@ -292,13 +337,20 @@ public final class LauncherActivity extends Activity {
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
-        if (web == null) return;
+        if (web == null || !notificationsAllowed()) return;
         if (intent.hasExtra("pushTarget")) navigateFromNotification(intent);
         if (intent.getBooleanExtra("showRooms", false)) loadPlayerPage(getString(R.string.gyro_url) + "#rooms");
     }
 
     @Override protected void onResume() {
         super.onResume();
+        boolean locked = !notificationsAllowed();
+        if (locked != (notificationGate != null)) {
+            if (web != null) web.setVisibility(View.GONE);
+            recreate();
+            return;
+        }
+        if (locked) return;
         updates.resume();
         foreground = this;
         roomHandler.post(roomPoll);
@@ -381,7 +433,7 @@ public final class LauncherActivity extends Activity {
     }
 
     private void maybeRequestNotificationPermission() {
-        if (Build.VERSION.SDK_INT < 33 || !GyroApplication.isConfigured() || notificationPermissionPending ||
+        if (Build.VERSION.SDK_INT < 33 || notificationPermissionPending ||
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED ||
             getPreferences(MODE_PRIVATE).getBoolean("firstPushPermissionAsked", false)) return;
         getPreferences(MODE_PRIVATE).edit().putBoolean("firstPushPermissionAsked", true).apply();
@@ -474,6 +526,10 @@ public final class LauncherActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (notificationGate != null) {
+            ((LinearLayout) notificationGate.getParent()).removeView(notificationGate);
+            notificationGate.destroy();
+        }
         updates.destroy();
         cancelPageRequests();
         roomHandler.removeCallbacksAndMessages(null);
