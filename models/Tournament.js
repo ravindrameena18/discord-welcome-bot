@@ -25,6 +25,7 @@ const tournamentSchema = new mongoose.Schema({
     _id: { type: String, required: true },
     guildId: { type: String, required: true, index: true },
     name: { type: String, required: true, trim: true },
+    cupRules: {type:String, maxlength:1000},
     map: { type: String, required: true, trim: true },
     gameType: { type: String, trim: true, default: "" },
     mode: { type: String, required: true },

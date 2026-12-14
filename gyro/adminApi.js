@@ -409,6 +409,48 @@ function mountAdminApi(api, guildId, client) {
         });
     });
 
+    const {cupId, cupSettings} = require("./newYearCup");
+    const cupKey = {_id:cupId(guildId), guildId};
+    router.get("/new-year-cup", ownerOnly, readLimit, async (req,res) => {
+        const cup = await Tournament.findOne(cupKey)
+            .select("map capacity startsAt prizes entryFee status cupRules updatedAt participants.status").lean();
+        if (!cup) return res.json({cup:null});
+        const {participants,...settings} = cup;
+        res.json({cup:{...settings, reserved:participants.filter(p=>p.status!=="rejected").length}});
+    });
+    router.post("/new-year-cup", ownerOnly, writeLimit, async (req,res) => {
+        let settings;
+        try { settings = cupSettings(req.body); }
+        catch (err) { return res.status(400).json({error:err.message}); }
+        const conflict = "Cup changed or already started. Refresh and check the latest settings.";
+        try {
+            const result = await withWalletTransaction(async session => {
+                const current = await Tournament.findOne(cupKey).session(session);
+                if ((current?.updatedAt?.toISOString() || null) !== (req.body.version || null) ||
+                    (current && (current.status!=="open" || +current.startsAt<=Date.now()))) return conflict;
+                if (current) {
+                    const reserved = current.participants.filter(p=>p.status!=="rejected");
+                    if (reserved.length && current.entryFee!==settings.entryFee) return "Entry fee is locked after registration.";
+                    if (reserved.length > settings.capacity || reserved.some(p=>p.slotNumber>settings.capacity))
+                        return "Capacity cannot be lower than existing reservations or assigned slots.";
+                    current.set(settings);
+                    await current.save({session});
+                } else {
+                    await Tournament.create([{...cupKey,...settings, createdBy:req.gyroAdmin.id,
+                        channelId:require("../config/config.json").TOURNAMENT_INFO_CHANNEL_ID}],{session});
+                }
+                await writeAdminAudit(req.gyroAdmin,current?"cup.update":"cup.publish",cupKey._id,null,
+                    {capacity:settings.capacity,pool:settings.prizes.pool,startsAt:settings.startsAt,entryFee:settings.entryFee},session);
+                return null;
+            });
+            if (result) return res.status(409).json({error:result});
+            res.json({id:cupKey._id});
+        } catch(error) {
+            if (error.code===11000) return res.status(409).json({error:conflict});
+            throw error;
+        }
+    });
+
     router.get("/tournaments/:tournamentId/roster", ownerOnly, readLimit, async (req, res) => {
         const tournamentId = req.params.tournamentId.trim().toLowerCase();
         if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(tournamentId)) {

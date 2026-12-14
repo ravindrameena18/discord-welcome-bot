@@ -344,6 +344,8 @@ async function handleTournamentJoinSubmit(interaction, tournamentId, announcemen
 
 async function submitTournamentJoin(client, tournament, userId, gameName, gameUid, { fromGyro = false } = {}) {
     const { guildId, _id: tournamentId } = tournament;
+    if (tournament.cupRules && +tournament.startsAt <= Date.now())
+        return { ok:false, message:"New Year Cup registration is closed." };
     const appPlayer = userId.startsWith("gyro_");
     const reply = message => ({ ok: false, message });
     const success = message => ({ ok: true, message });
@@ -369,6 +371,7 @@ async function submitTournamentJoin(client, tournament, userId, gameName, gameUi
         status: "open",
         entryType: tournament.entryType,
         entryFee: tournament.entryFee,
+        ...(tournament.cupRules ? {startsAt:{$gt:now,$eq:tournament.startsAt}, map:tournament.map} : {}),
         participants: { $not: { $elemMatch: { userId, status: { $in: ["pending", "approved"] } } } },
         $expr: {
             $lt: [

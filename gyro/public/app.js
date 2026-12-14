@@ -947,7 +947,9 @@ function joinDialog(match) {
         dialog.close();
         message("feedback", result.message);
         await refreshDashboard();
+        if (match.cupRules) cupDetails();
     }));
+    if (match.cupRules) content.append(button("Back to details",cupDetails,"secondary"));
     showDialog("Join " + match.name, content);
 }
 
@@ -965,12 +967,15 @@ const dots = [...slides.querySelectorAll(".slide-dots button")];
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
 let slideTimer, touchStart;
 function changeSlide(index, direction = -1) {
+    if (dots[index].hidden) index = direction > 0 ? dots.length - 1 : 1;
     clearTimeout(slideTimer);
-    const changed = slides.classList.contains("show-rewards") !== (index === 1);
+    const previous = dots.findIndex(dot => dot.getAttribute("aria-pressed") === "true");
+    const changed = index !== previous;
     slides.classList.toggle("show-rewards", index === 1);
     if (changed && !reduceMotion.matches) {
         for (const [i, slide] of [...slides.firstElementChild.children].entries()) {
             slide.getAnimations().forEach(animation => animation.cancel());
+            if (i !== previous && i !== index) continue;
             const start = i === index ? -100 * direction : 0;
             slide.animate([start, start + 100 * direction].map(x => ({
                 transform: `translateX(${x}%)`, visibility: "visible"
@@ -983,7 +988,7 @@ function changeSlide(index, direction = -1) {
     });
     if (!reduceMotion.matches) slideTimer = setTimeout(() => {
         const paused = document.hidden || dialog.open || slides.matches(":has(:focus-visible)") || touchStart != null;
-        changeSlide(paused ? index : 1-index);
+        changeSlide(paused ? index : (index+1)%dots.length);
     }, 5000);
 }
 dots.forEach((dot,i) => dot.onclick = () => changeSlide(i));
@@ -996,7 +1001,7 @@ slides.ontouchend = e => {
     const dy = end.clientY - touchStart.clientY;
     touchStart = null;
     if (Math.abs(dx) > Math.max(40, Math.abs(dy))) {
-        changeSlide(slides.classList.contains("show-rewards") ? 0 : 1, Math.sign(dx));
+        changeSlide((dots.findIndex(dot=>dot.getAttribute("aria-pressed")==="true")-Math.sign(dx)+dots.length)%dots.length, Math.sign(dx));
     }
 };
 changeSlide(0);
@@ -1290,7 +1295,7 @@ async function depositDialog() {
 }
 
 function joinable(match) {
-    return match.status === "open" && match.reserved < match.capacity;
+    return match.status === "open" && match.reserved < match.capacity && (!match.cupRules || Date.parse(match.startsAt)>Date.now());
 }
 
 function withdrawalDialog() {
@@ -1680,6 +1685,7 @@ function renderDashboard(next) {
     select("wallet-shortcut").hidden = !next.username;
     select("wallet-shortcut-value").textContent = money.format(next.totalBalance ?? next.balance);
     renderHome(next.tournaments);
+    renderCup(next.tournaments);
     lastTournamentBucketSignature = tournamentBucketSignature(next.tournaments);
     const activity = next.activity.map(item => {
         const kind = { deposit: "Deposit", tournament_entry: "Entry fee", tournament_win: "Prize", withdrawal: "Withdrawal", referral_reward: "Locked referral bonus", campaign_reward: "Campaign code bonus" }[item.kind];
@@ -1997,3 +2003,102 @@ setInterval(() => {
         refreshPayouts();
     }
 }, 10000);
+
+const cupDay = new Intl.DateTimeFormat("en-IN",{day:"numeric",month:"short",year:"numeric",timeZone:"Asia/Kolkata"});
+const cupTime = new Intl.DateTimeFormat("en-IN",{hour:"numeric",minute:"2-digit",hour12:true,timeZone:"Asia/Kolkata"});
+const cupMoney = n => "₹" + n.toLocaleString("en-IN");
+function activeCup(matches) {
+    const cup = matches.find(m => m.cupRules);
+    if (cup) return cup.status === "closed" ? null : cup;
+    // The announced date and pool are public. Only a published match can accept entries.
+    if (Date.now() >= Date.parse("2027-01-02T00:00:00+05:30")) return null;
+    return {announcement:true, name:"New Year Cup", startsAt:"2027-01-01T00:00:00+05:30", prizes:{pool:10000}};
+}
+function cupAction(match) {
+    if (match.entry?.status === "approved") return "Joined ✓";
+    if (match.entry?.status === "pending") return "Pending review";
+    if (match.status !== "open" || Date.parse(match.startsAt)<=Date.now()) return "Registration closed";
+    if (match.reserved >= match.capacity) return "All slots filled";
+    return match.entry?.status === "rejected" ? "Request again" : "Join Tournament →";
+}
+function renderCup(matches) {
+    const match = activeCup(matches);
+    const hero = slides.querySelector(".cup-hero");
+    const feature = select("cup-feature");
+    const wasHidden = hero.hidden;
+    hero.hidden = feature.hidden = dots[0].hidden = !match;
+    if (!match) {
+        if (!wasHidden) changeSlide(1);
+        if (dialog.open && dialog.classList.contains("cup-modal")) dialog.close();
+        return;
+    }
+    const day = cupDay.format(new Date(match.startsAt));
+    const pool = cupMoney(match.prizes.pool);
+    hero.querySelector(".gold-number").textContent = pool;
+    hero.querySelector("time").textContent = day.toUpperCase();
+    feature.querySelector("small").textContent = day + " · " + pool + " Prize Pool";
+    const canJoin = joinable(match) && (!match.entry || match.entry.status==="rejected");
+    hero.querySelector(".cup-entry").textContent = canJoin ? "Join Tournament →" : "View details →";
+    feature.querySelector(".cup-entry").textContent = canJoin ? "Join Now →" : "Details →";
+    if (wasHidden) changeSlide(0);
+    if (dialog.open && dialog.classList.contains("cup-modal") && dialog.dataset.cup !== JSON.stringify(match)) cupDetails();
+}
+function cupDetails() {
+    const match = activeCup(dashboard?.tournaments || []);
+    if (!match) return;
+    const start = new Date(match.startsAt);
+    const panel = element("div",undefined,"cup-body");
+    const top = element("div",undefined,"cup-top");
+    top.append(element("span","GYRO ESPORTS","home-eyebrow"),element("h2",match.name),element("strong",cupDay.format(start)));
+    const inside = element("div",undefined,"cup-inside");
+    panel.append(top,inside);
+    const pool = element("div",undefined,"cup-pool");
+    pool.append(element("span","TOTAL PRIZE POOL","home-eyebrow"),element("strong",cupMoney(match.prizes.pool),"gold-number"));
+    const clock = element("div","Starts in","cup-clock");
+    const remaining = element("strong");
+    clock.append(remaining);
+    function row(label,value) {
+        const line = element("div",label,"cup-line");
+        line.append(element("b",value));
+        return line;
+    }
+    if (match.announcement) {
+        inside.append(pool,row("Game mode","Full Map · Solo"),
+            element("strong","Registration opens soon","cup-success"),
+            element("p","Slots, start time and entry details will appear here when registration opens."));
+        dialog.dataset.cup = JSON.stringify(match);
+        showDialog(match.name,panel,"cup-modal");
+        return;
+    }
+    const progress = element("progress");
+    progress.max = match.capacity;
+    progress.value = match.reserved;
+    progress.setAttribute("aria-label","Reserved slots");
+    inside.append(pool,clock,row("Start time",cupTime.format(start)+" IST"),row("Game mode","Full Map · Solo"),
+        row("Map",match.map),row("Entry fee",match.entryFee ? cupMoney(match.entryFee) : "Free"),
+        row("Reserved",match.reserved+"/"+match.capacity+" · "+Math.max(0,match.capacity-match.reserved)+" slots left"),progress);
+    const prizes = element("details"), rules = element("details");
+    prizes.append(element("summary","Prize breakdown"));
+    for (const [key,label] of [["first","1st"],["second","2nd"],["third","3rd"]]) {
+        if (match.prizes[key]) prizes.append(row(label+" place",cupMoney(match.prizes[key])));
+    }
+    rules.append(element("summary","Tournament rules"),element("p",match.cupRules,"cup-rules"));
+    const join = button(cupAction(match),()=>joinDialog(match),"cup-join");
+    inside.append(prizes,rules);
+    if (match.entry?.slot) inside.append(element("strong","Your slot · "+match.entry.slot,"cup-success"));
+    inside.append(join);
+    dialog.dataset.cup = JSON.stringify(match);
+    showDialog(match.name,panel,"cup-modal");
+    function tick() {
+        if (!panel.isConnected || !dialog.open) return;
+        const seconds = Math.max(0,Math.ceil((start-Date.now())/1000));
+        const pad = n=>String(n).padStart(2,"0");
+        remaining.textContent = Math.floor(seconds/86400)+"d "+pad(Math.floor(seconds/3600)%24)+"h "+pad(Math.floor(seconds/60)%60)+"m "+pad(seconds%60)+"s";
+        join.disabled = !joinable(match) || Boolean(match.entry && match.entry.status!=="rejected");
+        if (seconds) setTimeout(tick,1000);
+        else join.textContent = cupAction(match);
+    }
+    tick();
+}
+select("cup-feature").onclick = cupDetails;
+document.querySelector(".cup-hero button").onclick = cupDetails;

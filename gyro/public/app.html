@@ -9,8 +9,8 @@
     <link rel="apple-touch-icon" href="/gyro/icon-192.png?v=silver-gr-clear">
     <script async fetchpriority="high" src="/gyro/startup.js?v=1"></script>
     <link rel="preload" as="image" href="/gyro/images/gyro-home-banner.jpg" fetchpriority="high">
-    <link rel="stylesheet" href="/gyro/gyro.css?v=web-10">
-    <script src="/gyro/app.js?v=home-19" defer></script>
+    <link rel="stylesheet" href="/gyro/gyro.css?v=web-11">
+    <script src="/gyro/app.js?v=home-20" defer></script>
     <link rel="preload" as="image" href="/gyro/images/gyro-mode-squad.jpg?v=20261211-room-info-header-v1" fetchpriority="low">
     <link rel="preload" as="image" href="/gyro/images/gyro-mode-solo.jpg?v=20261211-room-info-header-v1" fetchpriority="low">
     <link rel="preload" as="image" href="/gyro/images/gyro-mode-duo.jpg?v=20261211-room-info-header-v1" fetchpriority="low">
@@ -107,7 +107,10 @@
         <div class="dashboard-views">
             <section class="home-view" id="home">
                 <div class="home-overview" id="home-overview">
-                <div id="slides"><div class="slide-track"><section class="home-hero" aria-labelledby="home-hero-title">
+                <div id="slides"><div class="slide-track"><section class="home-hero cup-hero" hidden inert>
+<div><span class="home-eyebrow">GYRO NEW YEAR CUP</span><strong class="gold-number"></strong><b>PRIZE POOL</b><time></time>
+<button class="button cup-entry">Join Tournament →</button></div></section>
+<section class="home-hero" aria-labelledby="home-hero-title">
                     <div class="home-hero-copy">
                         <span class="home-eyebrow">GYRO ESPORTS</span>
                         <p class="home-welcome" id="home-welcome">Welcome to GYRO ESPORTS</p>
@@ -130,12 +133,13 @@
                         </div>
                     </div>
                 </section></div>
-                <div class="slide-dots"><button aria-label="Games" aria-pressed="true"></button><button aria-label="Rewards" aria-pressed="false"></button></div></div>
+                <div class="slide-dots"><button aria-label="New Year Cup" hidden aria-pressed="false"></button><button aria-label="Games" aria-pressed="true"></button><button aria-label="Rewards" aria-pressed="false"></button></div></div>
                 <section class="home-status-section"  aria-labelledby="home-status-heading">
                     <h2 id="home-status-heading" class="sr-only">Tournament status</h2>
                     <div class="home-status-cards" id="home-status-cards"></div>
                 </section>
-                <section class="home-modes-section" id="home-modes-section" aria-labelledby="home-modes-heading">
+                <button id="cup-feature" hidden><span><span class="home-eyebrow">★ FEATURED TOURNAMENT</span><strong>New Year Cup</strong><small></small></span><b class="button cup-entry">Join Now →</b></button>
+<section class="home-modes-section" id="home-modes-section" aria-labelledby="home-modes-heading">
                     <div class="home-section-heading"><div><span class="home-eyebrow">PICK YOUR PLAYSTYLE</span><h2 id="home-modes-heading" tabindex="-1">Explore game modes</h2></div>
                     <button id="reward-pill"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 8h20v4H2zM4 12v9h16v-9M12 8v13M12 8C-3 8 8-5 12 8c15 0 4-13 0 0Z"/></svg><span id="pill-label">Refer →</span></button></div>
                     <div class="home-mode-cards" id="home-mode-cards" role="group" aria-label="Choose a game mode"></div>

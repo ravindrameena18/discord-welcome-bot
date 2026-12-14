@@ -68,6 +68,7 @@ function tournamentView(tournament, userId) {
         : null;
     return {
         id, name, map, gameType, mode, entryType, entryFee, prizes, startsAt, capacity, status: lifecycleStatus, room,
+        ...(tournament.cupRules ? {cupRules:tournament.cupRules} : {}),
         reserved: participants.filter(active).length,
         entry: entry ? {
             status: entry.status,
@@ -112,7 +113,7 @@ function mountGyro(app, client) {
         const routes = ["/gyro/" + file];
         if (file === "index.html") routes.push("/gyro/");
         app.get(routes, (req, res, next) => {
-            const version = { "app.js": "home-19", "gyro.css": "web-10" }[file];
+            const version = { "app.js": "home-20", "gyro.css": "web-11" }[file];
             if (version && req.query.v === version) res.set("Cache-Control", "public, max-age=86400, immutable");
             res.vary("Accept-Encoding");
             if (req.get("Range") || !req.get("Accept-Encoding") || req.acceptsEncodings("gzip", "identity") !== "gzip") return next();
@@ -153,7 +154,7 @@ function mountGyro(app, client) {
         const visibility = [{ startsAt: { $gte: new Date(Date.now() - 7 * 86400000) } }];
         visibility.push({ status: "ongoing" }, { status: "closed", completedAt: null });
         if (user) visibility.push({ participants: { $elemMatch: { userId: user._id, status: { $in: ["pending", "approved"] } } } });
-        const tournamentFields = "name map gameType mode entryType entryFee prizes startsAt capacity status completedAt participants.status";
+        const tournamentFields = "name cupRules map gameType mode entryType entryFee prizes startsAt capacity status completedAt participants.status";
         const privateFields = " participants.userId participants.gameName participants.gameUid participants.slotNumber participants.reviewedAt participants.joinedAt participants.reviewMessageId roomCredentials";
         const fields = tournamentFields + (user ? privateFields : "");
         const [openTournaments, recentTournaments, wallet, activity, matchHistory, referral] = await Promise.all([
