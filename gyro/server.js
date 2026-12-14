@@ -113,7 +113,7 @@ function mountGyro(app, client) {
         const routes = ["/gyro/" + file];
         if (file === "index.html") routes.push("/gyro/");
         app.get(routes, (req, res, next) => {
-            const version = { "app.js": "home-20", "gyro.css": "web-13" }[file];
+            const version = { "app.js": "home-20", "gyro.css": "web-14" }[file];
             if (version && req.query.v === version) res.set("Cache-Control", "public, max-age=86400, immutable");
             res.vary("Accept-Encoding");
             if (req.get("Range") || !req.get("Accept-Encoding") || req.acceptsEncodings("gzip", "identity") !== "gzip") return next();
@@ -123,6 +123,10 @@ function mountGyro(app, client) {
     app.get(["/gyro/images/gyro-mode-:mode.jpg", "/gyro/images/gyro-home-banner.jpg", "/gyro/startup.js"], (req, res, next) => {
         const versioned = req.params.mode ? req.query.v === "20261211-room-info-header-v1" : req.path === "/gyro/startup.js" && req.query.v === "1";
         res.set("Cache-Control", versioned ? "public, max-age=86400, immutable" : "public, max-age=3600");
+        next();
+    });
+    app.get("/gyro/cup-v1.webp", (req, res, next) => {
+        res.set("Cache-Control", "public, max-age=31536000, immutable");
         next();
     });
     app.use("/gyro", express.static(publicDir));
