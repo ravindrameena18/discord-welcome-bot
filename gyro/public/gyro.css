@@ -854,3 +854,5 @@ dialog.cup-modal{padding:0;border-color:#ceab65;background:#10131c;width:min(460
 .cup-rules{white-space:pre-line;overflow-wrap:anywhere}
 .cup-modal .cup-line b{text-align:right;overflow-wrap:anywhere}
 .cup-modal .dialog-header{z-index:3}
+
+.cup-modal .cup-join:disabled { cursor: default; }
