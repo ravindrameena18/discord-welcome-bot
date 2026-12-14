@@ -721,7 +721,7 @@ input::-webkit-inner-spin-button, input::-webkit-outer-spin-button { -webkit-app
 .slide-track .home-hero{align-items:flex-end;flex:0 0 100%;padding-bottom:2rem;box-sizing:border-box}
 .slide-track .home-hero-actions{flex-wrap:nowrap}
 .slide-track .home-hero-actions .button{white-space:nowrap;line-height:1.25;min-height:46px}
-.slide-track .reward-hero,.round-art{background:#070a13 url("/gyro/reward.png") right center/auto 100% no-repeat}
+.slide-track .reward-hero,.round-art{background:#070a13 url("/gyro/reward-v1.webp") right center/auto 100% no-repeat}
 .reward-hero .home-hero-copy{width:100%}
 #reward-copy{width:56%;max-width:19rem;text-shadow:0 1px 4px black}
 .slide-dots{position:absolute;bottom:0;left:50%;transform:translateX(-50%);display:flex}

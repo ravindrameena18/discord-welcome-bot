@@ -113,7 +113,7 @@ function mountGyro(app, client) {
         const routes = ["/gyro/" + file];
         if (file === "index.html") routes.push("/gyro/");
         app.get(routes, (req, res, next) => {
-            const version = { "app.js": "home-21", "gyro.css": "web-16" }[file];
+            const version = { "app.js": "home-21", "gyro.css": "web-17" }[file];
             if (version && req.query.v === version) res.set("Cache-Control", "public, max-age=86400, immutable");
             res.vary("Accept-Encoding");
             if (req.get("Range") || !req.get("Accept-Encoding") || req.acceptsEncodings("gzip", "identity") !== "gzip") return next();
@@ -125,7 +125,7 @@ function mountGyro(app, client) {
         res.set("Cache-Control", versioned ? "public, max-age=86400, immutable" : "public, max-age=3600");
         next();
     });
-    app.get("/gyro/cup-v1.webp", (req, res, next) => {
+    app.get(["/gyro/cup-v1.webp", "/gyro/reward-v1.webp"], (req, res, next) => {
         res.set("Cache-Control", "public, max-age=31536000, immutable");
         next();
     });
