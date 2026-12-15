@@ -1008,6 +1008,7 @@ slides.ontouchend = e => {
 };
 changeSlide(0);
 select("invite-now").onclick = select("reward-pill").onclick = referralDialog;
+select("deposit-offer-open").onclick = depositDialog;
 
 function rules(o) {
     return o.enabled ? `You earn a random up to ₹${o.reward} per referral. Each new friend gets ₹${o.welcome} once. ${o.repeat?"Every":"The first"} ${o.target} successful referrals unlock a random up to ₹${o.max} gift. You also earn 2% of each approved deposit of ₹100 or more by a referred friend. Enter one code at signup or immediately after your first Discord sign-in. No deposit required to join. Tournament entry only, no direct withdrawals.` : "New referrals are paused.";
@@ -1728,7 +1729,7 @@ function renderDashboard(next) {
         ? "Your wallet, tournament entries and rewards at a glance."
         : "Sign in to review your account and tournament entries.";
     select("profile-view-sign-in").hidden = Boolean(next.username);
-    select("profile-check").toggleAttribute("hidden", !next.username);
+    select("profile-check").toggleAttribute("hidden", true);
     select("profile-account-tools").hidden = !next.username;
     select("profile-identity").textContent = profileProvider === "discord" ? "Discord account" : profile.loginIdentifier || "Gyro account";
     select("profile-identity").hidden = !next.username;

@@ -729,6 +729,8 @@ input::-webkit-inner-spin-button, input::-webkit-outer-spin-button { -webkit-app
 .slide-track .home-hero-actions .button{white-space:nowrap;line-height:1.25;min-height:46px}
 .round-art{position:relative;isolation:isolate;overflow:hidden;background:#070a13}
 .slide-track .reward-hero{background:#070a13}
+.slide-track .deposit-offer-hero{background:linear-gradient(90deg,#090d18f5 0%,#090d18d8 48%,#090d1860 100%),url('/gyro/images/gyro-home-banner.jpg') center 42%/cover no-repeat}
+.slide-track .deposit-offer-hero h2{color:#ffda79;font-style:italic}
 .round-art::before,
 .slide-track .reward-hero::before{
     content:"";position:absolute;inset:0 0 0 auto;height:100%;aspect-ratio:2;z-index:-1;
@@ -937,10 +939,10 @@ dialog.cup-modal{padding:0;border-color:#ceab65;background:#10131c;width:min(460
 .home-mode-count{font-size:.85rem;color:#ffda57}
 .home-mode-full-map{border-color:#e6b934}.home-mode-lone-wolf{border-color:#ee6576}.home-mode-2-vs-2{border-color:#58b9ef}.home-mode-custom{border-color:#bd74ef}
 .home-format-choice{position:relative;isolation:isolate;display:flex;align-items:end;min-height:10rem;overflow:hidden;padding:0;border-radius:1rem;background:#141725;text-align:left}
-.home-format-art{position:absolute;inset:0;z-index:-1;background-size:cover;background-position:center;transition:transform .2s ease}
+.home-format-art{position:absolute;inset:0;z-index:-1;background-size:cover;background-position:center 30%;transition:transform .2s ease}
 .home-format-art::after{position:absolute;inset:0;background:linear-gradient(0deg,#090d18ed,#090d1833 84%);content:""}
-.home-format-art-solo{background-image:url('/gyro/images/gyro-format-solo.webp?v=20261215-mode-art-v2')}
-.home-format-art-duo{background-image:url('/gyro/images/gyro-format-duo.webp?v=20261215-mode-art-v2')}
+.home-format-art-solo{background-image:url('/gyro/images/gyro-format-solo.webp?v=20261215-mode-art-v2');background-position:center 24%}
+.home-format-art-duo{background-image:url('/gyro/images/gyro-format-duo.webp?v=20261215-mode-art-v2');background-position:center 22%}
 .home-format-art-squad{background-image:url('/gyro/images/gyro-format-squad.webp?v=20261215-mode-art-v2')}
 .home-format-copy{display:grid;gap:.15rem;width:100%;padding:.8rem}
 .home-format-name{font-size:1.12rem}.home-format-detail,.home-format-count{color:#f5f4fc}.home-format-choice[aria-pressed="true"]{border-color:#ffda45;box-shadow:inset 0 0 0 2px #ffda45,0 0 1rem #ffbc3244;color:white}
@@ -982,7 +984,7 @@ dialog.cup-modal{padding:0;border-color:#ceab65;background:#10131c;width:min(460
 
 /* Player profile dashboard */
 .player-profile-view{display:grid;gap:1rem;overflow:hidden;padding:0;border:1px solid #7b6338;background:#11131c}
-.player-profile-cover{position:relative;isolation:isolate;display:flex;min-height:14rem;flex-direction:column;justify-content:end;gap:.65rem;overflow:hidden;padding:clamp(1rem,4vw,2rem);background:linear-gradient(90deg,#090d18f2 0%,#090d18c7 52%,#090d1833 100%),linear-gradient(0deg,#090d18dc,transparent 65%),url('/gyro/images/gyro-mode-lone-wolf.webp?v=20261215-mode-art-v2') center 36%/cover no-repeat}
+.player-profile-cover{position:relative;isolation:isolate;display:flex;min-height:14rem;flex-direction:column;justify-content:end;gap:.65rem;overflow:hidden;padding:clamp(1rem,4vw,2rem);background:linear-gradient(90deg,#090d18f2 0%,#090d18c7 52%,#090d1833 100%),linear-gradient(0deg,#090d18dc,transparent 65%),url('/gyro/images/gyro-mode-lone-wolf.webp?v=20261215-mode-art-v2') center 22%/cover no-repeat}
 .player-profile-heading{display:flex;align-items:center;gap:1rem;margin:0}
 .player-profile-avatar{width:5.25rem;height:5.25rem;border:2px solid #ffd344;border-radius:1.2rem;background:linear-gradient(145deg,#47351a,#171b28);box-shadow:0 0 1.3rem #ffb80078;color:#ffdc62;font-size:2rem}
 .player-profile-identity{min-width:0}
@@ -1092,6 +1094,7 @@ dialog.cup-modal{padding:0;border-color:#ceab65;background:#10131c;width:min(460
 .profile-handle-line{display:flex;gap:.28rem;align-items:center}
 #profile-view-handle,#profile-view-name{overflow-wrap:anywhere}
 #profile-check{flex:none;width:1.24em;height:1.24em;color:#09b96b}
+#profile-check[hidden]{display:none}
 #profile-check[hidden]{display:none}
 .player-profile-card-icon svg{display:block;width:1.8rem;height:1.8rem;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #profile-settings{width:100%;grid-column:1/-1;grid-template-columns:auto 1fr;align-items:center;gap:.15rem .85rem;min-height:4.6rem;padding:.8rem 1rem;font:inherit}
