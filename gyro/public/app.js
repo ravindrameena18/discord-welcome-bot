@@ -1923,7 +1923,9 @@ select("room-history").addEventListener("click", () => {
     let activeFilter = "all";
     const renderHistory = () => {
         content.replaceChildren();
-        const filteredHistory = history.filter(match => activeFilter === "all" || (activeFilter === "completed" ? ["closed", "rejected"].includes(match.status) : ["pending", "approved", "ongoing"].includes(match.status)));
+        const isTournamentComplete = match => match.status === "closed" || match.status === "rejected";
+        const isTournamentUpcoming = match => !isTournamentComplete(match);
+        const filteredHistory = history.filter(match => activeFilter === "all" || (activeFilter === "completed" ? isTournamentComplete(match) : isTournamentUpcoming(match)));
         if (!filteredHistory.length) {
             content.append(element("p", history.length ? "No tournaments in this section." : "You do not have any room entries yet.", "match-history-empty"));
             return;
@@ -1932,18 +1934,23 @@ select("room-history").addEventListener("click", () => {
         for (const match of filteredHistory) {
             const card = element("article", undefined, "match-history-item");
             const info = element("div", undefined, "match-history-info");
-            const badge = element("span", activeFilter === "upcoming" ? (match.status === "pending" ? "Pending" : "Upcoming") : (match.status === "rejected" ? "Declined" : "Completed"), "match-history-badge " + (match.status === "pending" ? "pending" : match.status === "rejected" ? "rejected" : "completed"));
+            const tournamentComplete = isTournamentComplete(match);
+            const badgeText = match.status === "rejected" ? "Declined" : tournamentComplete ? "Completed" : match.status === "pending" ? "Pending" : "Upcoming";
+            const badgeTone = match.status === "rejected" ? "rejected" : tournamentComplete ? "completed" : "upcoming";
+            const badge = element("span", badgeText, "match-history-badge " + badgeTone);
             card.append(element("h3", match.name), badge);
             info.append(element("p", date.format(new Date(match.startsAt)) + " IST", "match-history-meta"));
             info.append(element("p", "Entry fee · " + (match.entryFee > 0 ? money.format(match.entryFee) : "Free"), "match-history-meta"));
-            info.append(element("p", "Status · " + (statuses[match.status] || match.status), "match-history-meta"));
+        info.append(element("p", "Status · " + (statuses[match.status] || match.status), "match-history-meta"));
             card.append(info);
             const idRow = element("div", "Tournament ID · " + match.tournamentId, "match-history-id");
             card.append(idRow);
             content.append(card);
         }
     };
-    for (const [filter, label] of [["all", "All (" + history.length + ")"], ["completed", "Completed (" + history.filter(match => ["closed", "rejected"].includes(match.status)).length + ")"], ["upcoming", "Upcoming (" + history.filter(match => ["pending", "approved", "ongoing"].includes(match.status)).length + ")"]]) {
+    const completedCount = history.filter(match => match.status === "closed" || match.status === "rejected").length;
+    const upcomingCount = history.length - completedCount;
+    for (const [filter, label] of [["all", "All (" + history.length + ")"], ["completed", "Completed (" + completedCount + ")"], ["upcoming", "Upcoming (" + upcomingCount + ")"]]) {
         const tab = button(label, () => {
             activeFilter = filter;
             for (const child of tabs.children) child.classList.toggle("is-selected", child === tab);

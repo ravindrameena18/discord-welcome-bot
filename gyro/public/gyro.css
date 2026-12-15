@@ -123,7 +123,7 @@ h1, h2, h3, p { margin: 0 0 .75rem; overflow-wrap: anywhere; }
 .match-history-id{grid-column:1/-1;overflow-wrap:anywhere;padding:.55rem .65rem;border:1px solid var(--line);border-radius:.6rem;background:#191c28;color:#cbd0df;font-size:.78rem}
 .match-history-badge{padding:.28rem .6rem;border:1px solid;border-radius:999px;font-size:.72rem;font-weight:800;white-space:nowrap}
 .match-history-badge.completed{border-color:#20b45c;background:#0e2e20;color:#83f1a9}
-.match-history-badge.pending{border-color:#ad7d20;background:#352810;color:#ffdc7a}
+.match-history-badge.pending,.match-history-badge.upcoming{border-color:#ad7d20;background:#352810;color:#ffdc7a}
 .match-history-badge.rejected{border-color:#9a4957;background:#351c25;color:#ff9aaa}
 .match-history-meta { margin: .45rem 0 0; color: var(--muted); font-size: .875rem; }
 .room-history-tool { margin: 1rem 0; }
