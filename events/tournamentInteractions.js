@@ -267,7 +267,7 @@ async function handleTournamentCreate(interaction) {
     for (const key of Object.keys(labels)) {
         const amount = options.getInteger(optionNames[key]);
         if (amount == null) {
-            return interaction.reply({ content: "Reopen /tournament-create to load the Prize pool field.", flags: MessageFlags.Ephemeral });
+            return interaction.reply({ content: "Reopen /tournament-create to load all prize fields.", flags: MessageFlags.Ephemeral });
         }
         prizes[key] = amount;
     }

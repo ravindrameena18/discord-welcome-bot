@@ -43,7 +43,7 @@ const money = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR
 const date = new Intl.DateTimeFormat("en-IN", {
     dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata"
 });
-const prizeLabels = { perKill: "Per kill", pool: "Prize pool" };
+const prizeLabels = { perKill: "Per kill", pool: "Prize pool", first: "1st", second: "2nd", third: "3rd" };
 let dashboard;
 const dashboardSounds = {
     notification: new Audio("/gyro/audio/notification.mp3"),
@@ -1468,11 +1468,7 @@ function matchCard(match) {
     progress.append(progressValue);
     seatSummary.append(seatLabel, progress);
     article.append(seatSummary);
-    const legacyPrizeLabels = { first: "1st", second: "2nd", third: "3rd" };
-    const displayedPrizeLabels = match.prizes?.pool != null
-        ? Object.entries(prizeLabels)
-        : [...Object.entries(prizeLabels), ...Object.entries(legacyPrizeLabels)];
-    const prizes = displayedPrizeLabels.filter(([key]) => match.prizes?.[key] != null);
+    const prizes = Object.entries(prizeLabels).filter(([key]) => match.prizes?.[key] != null);
     if (prizes.length) {
         const prizeList = element("div", undefined, "match-prizes");
         prizeList.append(element("strong", "Prizes"));
