@@ -745,29 +745,8 @@ input::-webkit-inner-spin-button, input::-webkit-outer-spin-button { -webkit-app
 .deposit-promo-deals>div{display:flex;align-items:center;justify-content:space-between;gap:.4rem;padding:.65rem .8rem;border:1px solid #c99537;border-radius:.85rem;background:linear-gradient(140deg,#362316,#19151f 72%);box-shadow:inset 0 0 1rem #ffbd3020,0 .2rem .8rem #0005}
 .deposit-promo-deals strong{font-size:clamp(1.1rem,2.7vw,1.7rem);color:#fff}
 .deposit-promo-deals b{color:#ffd76b;font-size:clamp(.75rem,1.5vw,1rem);text-transform:uppercase}
-.deposit-promo-copy>p{max-width:34rem;margin:.55rem 0 .8rem;color:#e7ddeb;font-size:.9rem}
 .deposit-promo-copy #deposit-offer-open{min-height:46px;padding:.5rem .65rem;font-size:.9rem}
-.deposit-promo-orbit{position:absolute;right:7%;top:50%;display:grid;place-items:center;width:clamp(8rem,21vw,15rem);aspect-ratio:1;transform:translateY(-50%);border:1px solid #ffc94c80;border-radius:50%;background:radial-gradient(circle at 50% 48%,#f4ac2852 0 16%,#602c3260 17% 40%,#17111cdd 72%);box-shadow:0 0 2rem #ffb72e4a,inset 0 0 2rem #ffa82429}
-.deposit-promo-orbit::before,.deposit-promo-orbit::after{position:absolute;inset:12%;content:"";border:1px solid #ffcf6280;border-radius:50%;transform:rotate(-35deg) scaleX(1.5)}
-.deposit-promo-orbit::after{transform:rotate(35deg) scaleX(1.5)}
-.deposit-promo-orbit span{position:absolute;bottom:23%;z-index:1;color:#ffd764;font-size:.58rem;font-weight:950;letter-spacing:.2em}
-.deposit-promo-orbit b{z-index:1;color:#fff1ae;font-size:clamp(3rem,9vw,6.5rem);font-style:italic;text-shadow:0 0 1rem #ffb72e,0 0 2rem #ffb72e}
-.deposit-promo-orbit i{position:absolute;top:14%;right:10%;color:#ffe27a;font-size:1.4rem;text-shadow:0 0 1rem #ffb72e}
-.deposit-welcome-dialog{position:fixed;inset:50% auto auto 50%;transform:translate(-50%,-50%);width:min(35rem,calc(100vw - 1.5rem));max-height:calc(100dvh - 2rem);overflow:auto;padding:clamp(1.2rem,4vw,1.8rem);border:1px solid #e5b732;border-radius:1.2rem;background:radial-gradient(ellipse at 88% 12%,#68354b 0,transparent 42%),linear-gradient(145deg,#17101e,#11141e 75%);color:#f7f4fc;box-shadow:0 0 2rem #ffbc3850,0 1.5rem 5rem #000c}
-.deposit-welcome-dialog::backdrop{background:#070811d9;backdrop-filter:blur(7px)}
-.deposit-welcome-dialog h2{position:relative;margin:.2rem 0 .8rem;color:#fff;font-size:clamp(1.65rem,7vw,2.2rem);font-style:italic;font-weight:950;text-transform:uppercase}
-.deposit-welcome-dialog p{position:relative;color:#eee5d5;line-height:1.5}
-.deposit-welcome-close{position:absolute;top:.65rem;right:.65rem;z-index:2;width:2.45rem;height:2.45rem;border:1px solid #ffffff30;border-radius:.7rem;background:#191c28;color:#fff;font-size:1.5rem;cursor:pointer}
-.deposit-welcome-art{position:relative;display:grid;place-items:center;float:right;width:5rem;height:5rem;margin:.2rem 2.6rem .3rem .7rem;border:1px solid #ffd36390;border-radius:50%;background:radial-gradient(circle,#e7a82d85,#311c3570 65%,transparent 68%);box-shadow:0 0 1.2rem #ffbc3850}
-.deposit-welcome-art::before,.deposit-welcome-art::after{position:absolute;inset:14%;content:"";border:1px solid #ffd3638c;border-radius:50%;transform:rotate(45deg) scaleX(1.4)}
-.deposit-welcome-art::after{transform:rotate(-45deg) scaleX(1.4)}
-.deposit-welcome-art span{position:absolute;bottom:8%;z-index:1;color:#ffe28c;font-size:.42rem;font-weight:950;letter-spacing:.1em}
-.deposit-welcome-art b{z-index:1;color:white;font-size:2.8rem;text-shadow:0 0 .8rem #ffb72e}
-.deposit-welcome-deals{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:.65rem;clear:both}
-.deposit-welcome-deals strong{display:grid;gap:.35rem;padding:.85rem .7rem;border:1px solid #d6a83d;border-radius:.85rem;background:linear-gradient(145deg,#362316,#1b151f);font-size:clamp(1.25rem,5vw,1.65rem);box-shadow:inset 0 0 1rem #ffb32120,0 0 .8rem #ffb32118}
-.deposit-welcome-deals span{color:#ffda64;font-size:.78rem;font-weight:950;text-transform:uppercase}
-.deposit-welcome-dialog #deposit-welcome-add{position:relative;min-height:2.9rem}
-@media(max-width:700px){.slide-track .deposit-offer-hero{min-height:16rem;padding:1rem}.deposit-promo-copy{width:100%;max-width:64%}.deposit-promo-deals{grid-template-columns:minmax(0,1fr);gap:.45rem;max-width:14rem}.deposit-promo-deals>div{padding:.45rem .65rem}.deposit-promo-copy h2{font-size:1.65rem}.deposit-promo-copy>p{max-width:15rem;font-size:.76rem}.deposit-promo-orbit{right:-2%;width:33%;opacity:.82}.deposit-promo-orbit span{font-size:.4rem}.deposit-promo-orbit i{font-size:.8rem}}
+@media(max-width:700px){.slide-track .deposit-offer-hero{min-height:16rem;padding:1rem}.deposit-promo-copy{width:100%;max-width:none}.deposit-promo-deals{grid-template-columns:repeat(2,minmax(0,1fr));gap:.45rem;max-width:35rem}.deposit-promo-deals>div{padding:.45rem .65rem}.deposit-promo-copy h2{font-size:1.65rem}}
 .round-art::before,
 .slide-track .reward-hero::before{
     content:"";position:absolute;inset:0 0 0 auto;height:100%;aspect-ratio:2;z-index:-1;
@@ -852,6 +831,16 @@ dialog.reward-dialog:focus{outline:2px solid #b99352;outline-offset:1px}
 .slide-track .cup-hero,.slide-track .deposit-offer-hero{padding-bottom:2rem}
 .slide-track .home-hero-actions .button,.slide-track .cup-hero .cup-entry,.slide-track .deposit-promo-copy #deposit-offer-open{height:46px;min-height:46px;box-sizing:border-box}
 @media(max-width:600px){.slide-track .cup-hero,.slide-track .deposit-offer-hero{padding-bottom:1.8rem}.slide-track .home-hero-actions .button,.slide-track .cup-hero .cup-entry,.slide-track .deposit-promo-copy #deposit-offer-open{height:40px;min-height:40px}}
+@media(max-width:600px){
+    .slide-track .home-hero,.slide-track .cup-hero,.slide-track .deposit-offer-hero{padding:.85rem .95rem 1.25rem}
+    .slide-track .deposit-offer-hero{min-height:12rem}
+    .slide-track .deposit-promo-copy{width:100%;max-width:none;padding-right:0}
+    .slide-track .deposit-promo-copy h2{margin-bottom:.55rem;font-size:1.5rem}
+    .slide-track .deposit-promo-deals{grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem;max-width:none}
+    .slide-track .deposit-promo-deals>div{display:grid;justify-content:start;gap:.12rem;padding:.42rem .5rem}
+    .slide-track .deposit-promo-deals strong{font-size:1rem}
+    .slide-track .deposit-promo-deals b{font-size:.65rem}
+}
 
 dialog.invite-options[open]{display:grid;grid-template-columns:1fr 1fr;gap:.7rem;margin:auto auto 0;padding:1.35rem 1rem max(1.35rem,env(safe-area-inset-bottom));border-radius:1.4rem 1.4rem 0 0}
 .invite-options strong,.invite-options p,.invite-options .whatsapp,.invite-options button:last-child{grid-column:1/-1;margin:0}
@@ -1146,3 +1135,7 @@ dialog.cup-modal{padding:0;border-color:#ceab65;background:#10131c;width:min(460
 #profile-settings strong{font-size:1rem}
 #profile-settings .player-profile-card-arrow{right:1rem}
 .player-profile-view .profile-tools:has(#push-enable[hidden]){display:none}
+
+@media(max-width:600px){
+    .slide-track .home-hero,.slide-track .cup-hero,.slide-track .deposit-offer-hero{padding-top:.85rem;padding-bottom:1.25rem}
+}
