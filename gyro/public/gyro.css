@@ -746,7 +746,7 @@ input::-webkit-inner-spin-button, input::-webkit-outer-spin-button { -webkit-app
 .deposit-promo-deals strong{font-size:clamp(1.1rem,2.7vw,1.7rem);color:#fff}
 .deposit-promo-deals b{color:#ffd76b;font-size:clamp(.75rem,1.5vw,1rem);text-transform:uppercase}
 .deposit-promo-copy>p{max-width:34rem;margin:.55rem 0 .8rem;color:#e7ddeb;font-size:.9rem}
-.deposit-promo-copy #deposit-offer-open{min-height:46px;padding:.5rem .65rem;font-size:.9rem;transform:translateY(1.75rem)}
+.deposit-promo-copy #deposit-offer-open{min-height:46px;padding:.5rem .65rem;font-size:.9rem}
 .deposit-promo-orbit{position:absolute;right:7%;top:50%;display:grid;place-items:center;width:clamp(8rem,21vw,15rem);aspect-ratio:1;transform:translateY(-50%);border:1px solid #ffc94c80;border-radius:50%;background:radial-gradient(circle at 50% 48%,#f4ac2852 0 16%,#602c3260 17% 40%,#17111cdd 72%);box-shadow:0 0 2rem #ffb72e4a,inset 0 0 2rem #ffa82429}
 .deposit-promo-orbit::before,.deposit-promo-orbit::after{position:absolute;inset:12%;content:"";border:1px solid #ffcf6280;border-radius:50%;transform:rotate(-35deg) scaleX(1.5)}
 .deposit-promo-orbit::after{transform:rotate(35deg) scaleX(1.5)}
@@ -767,7 +767,7 @@ input::-webkit-inner-spin-button, input::-webkit-outer-spin-button { -webkit-app
 .deposit-welcome-deals strong{display:grid;gap:.35rem;padding:.85rem .7rem;border:1px solid #d6a83d;border-radius:.85rem;background:linear-gradient(145deg,#362316,#1b151f);font-size:clamp(1.25rem,5vw,1.65rem);box-shadow:inset 0 0 1rem #ffb32120,0 0 .8rem #ffb32118}
 .deposit-welcome-deals span{color:#ffda64;font-size:.78rem;font-weight:950;text-transform:uppercase}
 .deposit-welcome-dialog #deposit-welcome-add{position:relative;min-height:2.9rem}
-@media(max-width:700px){.slide-track .deposit-offer-hero{min-height:16rem;padding:1rem}.deposit-promo-copy{width:100%;max-width:64%}.deposit-promo-deals{grid-template-columns:minmax(0,1fr);gap:.45rem;max-width:14rem}.deposit-promo-deals>div{padding:.45rem .65rem}.deposit-promo-copy h2{font-size:1.65rem}.deposit-promo-copy>p{max-width:15rem;font-size:.76rem}.deposit-promo-copy #deposit-offer-open{transform:translateY(.65rem)}.deposit-promo-orbit{right:-2%;width:33%;opacity:.82}.deposit-promo-orbit span{font-size:.4rem}.deposit-promo-orbit i{font-size:.8rem}}
+@media(max-width:700px){.slide-track .deposit-offer-hero{min-height:16rem;padding:1rem}.deposit-promo-copy{width:100%;max-width:64%}.deposit-promo-deals{grid-template-columns:minmax(0,1fr);gap:.45rem;max-width:14rem}.deposit-promo-deals>div{padding:.45rem .65rem}.deposit-promo-copy h2{font-size:1.65rem}.deposit-promo-copy>p{max-width:15rem;font-size:.76rem}.deposit-promo-orbit{right:-2%;width:33%;opacity:.82}.deposit-promo-orbit span{font-size:.4rem}.deposit-promo-orbit i{font-size:.8rem}}
 .round-art::before,
 .slide-track .reward-hero::before{
     content:"";position:absolute;inset:0 0 0 auto;height:100%;aspect-ratio:2;z-index:-1;
@@ -845,6 +845,13 @@ dialog.reward-dialog:focus{outline:2px solid #b99352;outline-offset:1px}
 *::-webkit-scrollbar { display: none !important; width: 0 !important; height: 0 !important; }
 .reward-panel .invite-icon{display:block;flex:none;pointer-events:none}
 .reward-panel .copy-referral .invite-icon{position:absolute;right:.65rem;top:50%;transform:translateY(-50%)}
+
+/* Keep the primary action in each carousel slide on the same bottom baseline. */
+.slide-track .home-hero-copy,.slide-track .cup-hero>div,.slide-track .deposit-promo-copy{display:flex;flex-direction:column;align-self:stretch;height:100%}
+.slide-track .home-hero-actions,.slide-track .cup-hero .cup-entry,.slide-track .deposit-promo-copy #deposit-offer-open{margin-top:auto}
+.slide-track .cup-hero,.slide-track .deposit-offer-hero{padding-bottom:2rem}
+.slide-track .home-hero-actions .button,.slide-track .cup-hero .cup-entry,.slide-track .deposit-promo-copy #deposit-offer-open{height:46px;min-height:46px;box-sizing:border-box}
+@media(max-width:600px){.slide-track .cup-hero,.slide-track .deposit-offer-hero{padding-bottom:1.8rem}.slide-track .home-hero-actions .button,.slide-track .cup-hero .cup-entry,.slide-track .deposit-promo-copy #deposit-offer-open{height:40px;min-height:40px}}
 
 dialog.invite-options[open]{display:grid;grid-template-columns:1fr 1fr;gap:.7rem;margin:auto auto 0;padding:1.35rem 1rem max(1.35rem,env(safe-area-inset-bottom));border-radius:1.4rem 1.4rem 0 0}
 .invite-options strong,.invite-options p,.invite-options .whatsapp,.invite-options button:last-child{grid-column:1/-1;margin:0}
