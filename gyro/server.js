@@ -114,15 +114,15 @@ function mountGyro(app, client) {
         const routes = ["/gyro/" + file];
         if (file === "index.html") routes.push("/gyro/");
         app.get(routes, (req, res, next) => {
-            const version = { "app.js": "home-29", "gyro.css": "web-31" }[file];
+            const version = { "app.js": "home-30", "gyro.css": "web-32" }[file];
             if (version && req.query.v === version) res.set("Cache-Control", "public, max-age=86400, immutable");
             res.vary("Accept-Encoding");
             if (req.get("Range") || !req.get("Accept-Encoding") || req.acceptsEncodings("gzip", "identity") !== "gzip") return next();
             res.set("Content-Encoding", "gzip").type(path.extname(file)).send(compressed);
         });
     }
-    app.get(["/gyro/images/gyro-mode-:mode.jpg", "/gyro/images/gyro-home-banner.jpg", "/gyro/startup.js"], (req, res, next) => {
-        const versioned = req.params.mode ? req.query.v === "20261211-room-info-header-v1" : req.path === "/gyro/startup.js" && req.query.v === "1";
+    app.get(["/gyro/images/gyro-mode-:mode.jpg", "/gyro/images/gyro-home-banner.jpg", "/gyro/images/gyro-deposit-weekend-offer.jpg", "/gyro/startup.js"], (req, res, next) => {
+        const versioned = req.params.mode ? req.query.v === "20261211-room-info-header-v1" : req.path === "/gyro/images/gyro-deposit-weekend-offer.jpg" ? req.query.v === "offer-art-v1" : req.path === "/gyro/startup.js" && req.query.v === "1";
         res.set("Cache-Control", versioned ? "public, max-age=86400, immutable" : "public, max-age=3600");
         next();
     });

@@ -12,8 +12,8 @@
     <link rel="preload" as="image" href="/gyro/images/gyro-home-banner.jpg" fetchpriority="high">
     <link rel="preload" as="image" href="/gyro/cup-v1.webp" type="image/webp" fetchpriority="high">
     <link rel="preload" as="image" href="/gyro/reward-v1.webp" type="image/webp" fetchpriority="high">
-    <link rel="stylesheet" href="/gyro/gyro.css?v=web-30">
-    <script src="/gyro/app.js?v=home-29" defer></script>
+    <link rel="stylesheet" href="/gyro/gyro.css?v=web-32">
+    <script src="/gyro/app.js?v=home-30" defer></script>
     <link rel="preload" as="image" href="/gyro/images/gyro-mode-full-map.webp?v=20261215-mode-art-v2" fetchpriority="low">
     <link rel="preload" as="image" href="/gyro/images/gyro-mode-lone-wolf.webp?v=20261215-mode-art-v2" fetchpriority="low">
     <link rel="preload" as="image" href="/gyro/images/gyro-mode-2vs2.webp?v=20261215-mode-art-v2" fetchpriority="low">
@@ -43,14 +43,6 @@
         <nav class="startup-bottom-nav" aria-hidden="true"><i class="skeleton-block"></i><i class="skeleton-block"></i><i class="skeleton-block"></i><i class="skeleton-block"></i><i class="skeleton-block"></i></nav>
     </div>
     <div class="desktop-title" aria-hidden="true"></div>
-    <dialog class="deposit-welcome-dialog" id="deposit-welcome-dialog" aria-labelledby="deposit-welcome-title">
-        <button class="deposit-welcome-close" id="deposit-welcome-close" type="button" aria-label="Close offer">×</button>
-        <span class="home-eyebrow">WEEKEND WALLET OFFER</span>
-        <h2 id="deposit-welcome-title">Deposit bonus</h2>
-        <div class="deposit-welcome-deals"><strong>₹80 <span>+10% extra</span></strong><strong>₹160 <span>+20% extra</span></strong></div>
-        <p>Bonus is added as locked tournament funds after deposit approval.</p>
-        <button class="button" id="deposit-welcome-add" type="button">Add funds</button>
-    </dialog>
     <header class="topbar wrap">
         <div class="brand player-brand" id="player-brand"><img src="/gyro/gr-mark.png?v=1" alt="Gyro Esports"><span id="profile-trigger-name" hidden></span></div>
         <div class="actions">
@@ -148,16 +140,8 @@
                         </div>
                     </div>
                 </section>
-                <section class="home-hero deposit-offer-hero" inert aria-label="Deposit bonus offer">
-                    <div class="home-hero-copy">
-                        <span class="home-eyebrow">WEEKEND WALLET OFFER</span>
-                        <h2>DEPOSIT BONUS</h2>
-                        <div class="deposit-welcome-deals"><strong>₹80 <span>+10% EXTRA</span></strong><strong>₹160 <span>+20% EXTRA</span></strong></div>
-                        <p>Locked tournament bonus is added after deposit approval.</p>
-                        <div class="home-hero-actions"><button class="button" id="deposit-offer-open" type="button">Add funds</button></div>
-                    </div>
-                </section></div>
-                <div class="slide-dots"><button aria-label="New Year Cup" hidden aria-pressed="false"></button><button aria-label="Games" aria-pressed="true"></button><button aria-label="Rewards" aria-pressed="false"></button><button aria-label="Deposit offer" aria-pressed="false"></button></div></div>
+                <section class="home-hero deposit-art-hero" inert aria-label="Weekend deposit bonus offer"><button class="deposit-art-action" id="deposit-offer-open" type="button" aria-label="Open deposit form"></button></section></div>
+                <div class="slide-dots"><button aria-label="New Year Cup" hidden aria-pressed="false"></button><button aria-label="Games" aria-pressed="true"></button><button aria-label="Rewards" aria-pressed="false"></button><button aria-label="Weekend deposit offer" aria-pressed="false"></button></div></div>
                 <section class="home-status-section"  aria-labelledby="home-status-heading">
                     <h2 id="home-status-heading" class="sr-only">Tournament status</h2>
                     <div class="home-status-cards" id="home-status-cards"></div>
