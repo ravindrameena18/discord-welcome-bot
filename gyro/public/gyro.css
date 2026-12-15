@@ -109,13 +109,22 @@ h1, h2, h3, p { margin: 0 0 .75rem; overflow-wrap: anywhere; }
 .profile-sign-out:hover:not(:disabled) { color: #ffd9dc; border-color: #c56a76; background: linear-gradient(110deg, #4a2832, #30212d); }
 @media (prefers-reduced-motion: reduce) { .profile-tool, .profile-tool-arrow { transition: none; } }
 .match-history-list { display: grid; gap: .65rem; max-height: min(65vh, 36rem); overflow-y: auto; padding-right: .45rem; scrollbar-width: thin; scrollbar-color: #555b70 transparent; }
+.match-history-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem;margin-bottom:.8rem}
+.match-history-tab{min-height:2.8rem;padding:.4rem;font-size:.8rem}
+.match-history-tab.is-selected{border-color:#eac02d;background:linear-gradient(110deg,#ffd21e,#ffb900);color:#19130a}
+.match-history-empty{padding:1rem;color:var(--muted);text-align:center}
 .match-history-list::-webkit-scrollbar { width: .55rem; }
 .match-history-list::-webkit-scrollbar-track { background: transparent; }
 .match-history-list::-webkit-scrollbar-thumb { min-height: 2.5rem; border: 2px solid transparent; border-radius: 999px; background: #555b70; background-clip: padding-box; }
 .match-history-list::-webkit-scrollbar-thumb:hover { background: var(--accent); background-clip: padding-box; }
-.match-history-item { padding: .8rem; border: 1px solid var(--line); border-radius: .75rem; background: #0e101b66; }
+.match-history-item { display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:.45rem .75rem;padding:.85rem;border:1px solid #a48440;border-radius:.85rem;background:linear-gradient(145deg,#1b1e2a,#11131d); }
 .match-history-item h3 { margin: 0; font-size: 1rem; }
-.match-history-item .tournament-id { margin-top: .3rem; }
+.match-history-info{grid-column:1/-1;display:grid;gap:.15rem}
+.match-history-id{grid-column:1/-1;overflow-wrap:anywhere;padding:.55rem .65rem;border:1px solid var(--line);border-radius:.6rem;background:#191c28;color:#cbd0df;font-size:.78rem}
+.match-history-badge{padding:.28rem .6rem;border:1px solid;border-radius:999px;font-size:.72rem;font-weight:800;white-space:nowrap}
+.match-history-badge.completed{border-color:#20b45c;background:#0e2e20;color:#83f1a9}
+.match-history-badge.pending{border-color:#ad7d20;background:#352810;color:#ffdc7a}
+.match-history-badge.rejected{border-color:#9a4957;background:#351c25;color:#ff9aaa}
 .match-history-meta { margin: .45rem 0 0; color: var(--muted); font-size: .875rem; }
 .room-history-tool { margin: 1rem 0; }
 .leaderboard-content { display: grid; gap: .8rem; }
@@ -948,6 +957,13 @@ dialog.cup-modal{padding:0;border-color:#ceab65;background:#10131c;width:min(460
 .match-art-map{color:#ffda34;font-size:.96rem;font-weight:900;letter-spacing:.1em}
 .match-card-compact .match-header,.match-card-compact .match-details,.match-card-compact .match-seat-progress,.match-card-compact .match-prizes,.match-card-compact .match-id-details,.match-card-compact>.entry-status,.match-card-compact>.room,.match-card-compact>.match-action{margin-inline:1rem}
 .match-card-compact .match-header{margin-top:.8rem}
+.match-card-compact>.match-action{margin-bottom:1rem}
+.match-card-compact>.entry-status{display:flex;align-items:center;gap:.55rem;margin-top:.25rem;margin-bottom:1rem;padding:.72rem .85rem;border:1px solid currentColor;border-radius:.75rem;font-weight:800;line-height:1.25}
+.match-card-compact>.entry-status::before{display:grid;flex:0 0 1.4rem;width:1.4rem;height:1.4rem;place-items:center;border-radius:50%;font-size:.9rem}
+.match-card-compact>.entry-approved{color:#85f5ae;border-color:#268853;background:linear-gradient(105deg,#103724,#092119)}
+.match-card-compact>.entry-approved::before{content:"✓";background:#14532d;color:#a7f3c0}
+.match-card-compact>.entry-pending{color:#ffda72;border-color:#a4781f;background:linear-gradient(105deg,#392b10,#231e14)}
+.match-card-compact>.entry-pending::before{content:"◷";background:#493713;color:#ffe394}
 .room-page-hero{position:relative;isolation:isolate;display:flex;align-items:end;min-height:clamp(10rem,30vw,16rem);overflow:hidden;margin:0 0 1rem;padding:1.2rem;border:1px solid #8c713c;border-radius:1rem;background:linear-gradient(90deg,#100c20ed,#100c2070 70%),url('/gyro/images/gyro-room-hero.webp?v=20261215-room-art-v1') center 55%/cover no-repeat}
 .room-page-hero-copy h2{margin:.2rem 0;font-size:clamp(1.65rem,5vw,2.4rem);font-style:italic}
 .room-page-hero-copy p{margin:0;color:#e0d9ee}

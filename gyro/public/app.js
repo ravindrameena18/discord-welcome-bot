@@ -1919,20 +1919,41 @@ select("edit-profile-name").addEventListener("click", () => {
 select("room-history").addEventListener("click", () => {
     const history = dashboard?.matchHistory || [];
     const content = element("div", undefined, "match-history-list");
-    if (!history.length) {
-        content.append(element("p", "You do not have any room entries yet."));
-    } else {
+    const tabs = element("div", undefined, "match-history-tabs");
+    let activeFilter = "all";
+    const renderHistory = () => {
+        content.replaceChildren();
+        const filteredHistory = history.filter(match => activeFilter === "all" || (activeFilter === "completed" ? ["closed", "rejected"].includes(match.status) : ["pending", "approved", "ongoing"].includes(match.status)));
+        if (!filteredHistory.length) {
+            content.append(element("p", history.length ? "No tournaments in this section." : "You do not have any room entries yet.", "match-history-empty"));
+            return;
+        }
         const statuses = { pending: "Awaiting approval", approved: "Approved · RSVP open", ongoing: "Approved · Match ongoing", closed: "Approved · Tournament completed", rejected: "Not approved" };
-        for (const match of history) {
+        for (const match of filteredHistory) {
             const card = element("article", undefined, "match-history-item");
-            card.append(element("h3", match.name));
-            card.append(element("p", match.entryFee > 0 ? "Entry fee · " + money.format(match.entryFee) : "Entry fee · Free", "match-history-meta"));
-            card.append(element("p", "Tournament ID · " + match.tournamentId, "tournament-id"));
-            card.append(element("p", date.format(new Date(match.startsAt)) + " IST · " + (statuses[match.status] || match.status), "match-history-meta"));
+            const info = element("div", undefined, "match-history-info");
+            const badge = element("span", activeFilter === "upcoming" ? (match.status === "pending" ? "Pending" : "Upcoming") : (match.status === "rejected" ? "Declined" : "Completed"), "match-history-badge " + (match.status === "pending" ? "pending" : match.status === "rejected" ? "rejected" : "completed"));
+            card.append(element("h3", match.name), badge);
+            info.append(element("p", date.format(new Date(match.startsAt)) + " IST", "match-history-meta"));
+            info.append(element("p", "Entry fee · " + (match.entryFee > 0 ? money.format(match.entryFee) : "Free"), "match-history-meta"));
+            info.append(element("p", "Status · " + (statuses[match.status] || match.status), "match-history-meta"));
+            card.append(info);
+            const idRow = element("div", "Tournament ID · " + match.tournamentId, "match-history-id");
+            card.append(idRow);
             content.append(card);
         }
+    };
+    for (const [filter, label] of [["all", "All (" + history.length + ")"], ["completed", "Completed (" + history.filter(match => ["closed", "rejected"].includes(match.status)).length + ")"], ["upcoming", "Upcoming (" + history.filter(match => ["pending", "approved", "ongoing"].includes(match.status)).length + ")"]]) {
+        const tab = button(label, () => {
+            activeFilter = filter;
+            for (const child of tabs.children) child.classList.toggle("is-selected", child === tab);
+            renderHistory();
+        }, "match-history-tab" + (filter === "all" ? " is-selected" : ""));
+        tabs.append(tab);
     }
-    showDialog("Room history", content, "room-history-dialog");
+    renderHistory();
+    showDialog("Room history", element("div", undefined, "room-history-content"));
+    select("dialog-body").replaceChildren(tabs, content);
 });
 
 function showCommunityView(view) {
