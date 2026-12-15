@@ -172,12 +172,14 @@ h1 { font-size: clamp(2.7rem, 7vw, 6.2rem); line-height: .99; letter-spacing: -.
 .hero-copy h1 em { color: var(--accent); font-style: normal; }
 .hero-art { display: grid; place-items: center; aspect-ratio: 1; border: 1px solid var(--line); border-radius: 1.5rem; background: repeating-linear-gradient(135deg,#ffffff0a 0 1px,transparent 1px 24px), radial-gradient(ellipse at center,#503b27,#191c27 72%); overflow: hidden; }
 .hero-art img { width: 66%; height: auto; filter: drop-shadow(0 .9rem 1.5rem #0009); }
-.landing-deposit-offer{margin:1rem 0;padding:clamp(1rem,3vw,1.5rem);border:1px solid #c99c36;border-radius:1rem;background:linear-gradient(110deg,#211a17,#151722 70%);box-shadow:0 .8rem 2rem #0005}
-.landing-deposit-offer h2{margin:.25rem 0 .8rem}
-.landing-deposit-offer>div{display:flex;align-items:center;gap:.7rem;flex-wrap:wrap}
-.landing-deposit-offer strong{color:#ffda79;font-size:1.5rem}
-.landing-deposit-offer span:not(.eyebrow){padding:.35rem .6rem;border:1px solid #8e6d2c;border-radius:999px;color:#fff0c1}
-.landing-deposit-offer p{margin:.75rem 0 0;color:var(--muted)}
+.landing-deposit-offer{position:relative;isolation:isolate;display:grid;gap:.7rem;overflow:hidden;margin:1rem 0;padding:clamp(1.2rem,4vw,2rem);border:1px solid #f5bf32;border-radius:1.25rem;background:radial-gradient(ellipse at 82% 40%,#6b3181 0,transparent 44%),radial-gradient(ellipse at 15% 110%,#8c4019 0,transparent 43%),linear-gradient(115deg,#100d18,#241524 58%,#171321);box-shadow:0 0 1.4rem #ffbc3430,inset 0 0 0 2px #ffdc6122}
+.landing-deposit-offer::after{position:absolute;inset:0;z-index:-1;background:linear-gradient(105deg,transparent 35%,#ffcb2820 48%,transparent 62%);content:"";pointer-events:none}
+.landing-deposit-offer .eyebrow{color:#ffe07a}
+.landing-deposit-offer h2{margin:0;color:#fff;font-size:clamp(1.5rem,4vw,2.2rem);font-style:italic;font-weight:950;letter-spacing:.025em;text-shadow:0 2px 12px #000}
+.landing-deposit-deals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem}
+.landing-deposit-deals strong{display:grid;justify-items:center;gap:.2rem;padding:.75rem;border:1px solid #ffcf36;border-radius:.9rem;background:linear-gradient(145deg,#382213,#1b1518);color:#fff;font-size:clamp(1.45rem,4vw,2rem);box-shadow:inset 0 0 1.2rem #ffb32125,0 0 1rem #ffb32125}
+.landing-deposit-deals span{padding:.2rem .55rem;border-radius:999px;background:linear-gradient(90deg,#ffe85a,#ffae10);color:#24160a;font-size:.78rem;font-weight:950;text-transform:uppercase}
+.landing-deposit-offer p{margin:0;color:#eee5d5;font-size:.88rem}
 .landing-community { display: grid; grid-template-columns: minmax(12rem, .8fr) minmax(0, 2fr); align-items: center; gap: 2rem; padding-block: 1.5rem 2rem; border-top: 1px solid var(--line); }
 .landing-community .community-heading { display: block; }
 .community-heading .eyebrow { margin-bottom: .4rem; font-size: .72rem; }
@@ -737,14 +739,14 @@ input::-webkit-inner-spin-button, input::-webkit-outer-spin-button { -webkit-app
 .slide-track .reward-hero{background:#070a13}
 .slide-track .deposit-offer-hero{background:linear-gradient(90deg,#090d18f5 0%,#090d18d8 48%,#090d1860 100%),url('/gyro/images/gyro-home-banner.jpg') center 42%/cover no-repeat}
 .slide-track .deposit-offer-hero h2{color:#ffda79;font-style:italic}
-.deposit-welcome-dialog{position:fixed;inset:50% auto auto 50%;transform:translate(-50%,-50%);width:min(28rem,calc(100vw - 2rem));padding:1.5rem;border:1px solid #d3a93e;border-radius:1.1rem;background:radial-gradient(120% 130% at 100% 0,#704717,#191923 60%);color:#f7f4fc;box-shadow:0 1.5rem 5rem #000b}
+.deposit-welcome-dialog{position:fixed;inset:50% auto auto 50%;transform:translate(-50%,-50%);width:min(32rem,calc(100vw - 1.5rem));padding:clamp(1.15rem,4vw,1.8rem);border:2px solid #f9c632;border-radius:1.25rem;background:radial-gradient(ellipse at 85% 38%,#693481 0,transparent 46%),radial-gradient(ellipse at 8% 100%,#934315 0,transparent 43%),linear-gradient(125deg,#0d0c16,#211522 65%,#171320);color:#f7f4fc;box-shadow:0 0 1.7rem #ffbc3860,0 1.5rem 5rem #000c,inset 0 0 0 2px #ffe46b26}
 .deposit-welcome-dialog::backdrop{background:#070811d9;backdrop-filter:blur(7px)}
-.deposit-welcome-dialog h2{margin:.2rem 0 .8rem;font-size:1.65rem}
-.deposit-welcome-dialog p{color:#d8d6e0;line-height:1.5}
+.deposit-welcome-dialog h2{margin:.2rem 0 .85rem;color:#fff;font-size:clamp(1.7rem,7vw,2.25rem);font-style:italic;font-weight:950;text-shadow:0 2px 12px #000}
+.deposit-welcome-dialog p{color:#eee5d5;line-height:1.5}
 .deposit-welcome-close{position:absolute;top:.6rem;right:.65rem;width:2.4rem;height:2.4rem;border:1px solid #ffffff30;border-radius:.7rem;background:#191c28;color:#fff;font-size:1.5rem;cursor:pointer}
 .deposit-welcome-deals{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}
-.deposit-welcome-deals strong{display:grid;gap:.3rem;padding:.8rem;border:1px solid #b38b37;border-radius:.8rem;background:#171822;font-size:1.25rem}
-.deposit-welcome-deals span{color:#ffda79;font-size:.85rem}
+.deposit-welcome-deals strong{display:grid;justify-items:center;gap:.35rem;padding:.9rem .5rem;border:1px solid #ffcf36;border-radius:.9rem;background:linear-gradient(145deg,#382213,#1b1518);font-size:clamp(1.2rem,5vw,1.6rem);box-shadow:inset 0 0 1.2rem #ffb32125,0 0 1rem #ffb32125}
+.deposit-welcome-deals span{padding:.2rem .5rem;border-radius:999px;background:linear-gradient(90deg,#ffe85a,#ffae10);color:#24160a;font-size:.72rem;font-weight:950;text-transform:uppercase}
 .round-art::before,
 .slide-track .reward-hero::before{
     content:"";position:absolute;inset:0 0 0 auto;height:100%;aspect-ratio:2;z-index:-1;
