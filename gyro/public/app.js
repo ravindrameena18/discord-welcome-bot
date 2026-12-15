@@ -1234,6 +1234,39 @@ function signupReferralDialog(promptToken) {
     window.addEventListener("pagehide", finishPrompt);
 }
 
+// Reuse the authenticated image in memory, even while it is loading.
+let paymentImage;
+function preparePaymentImage(next) {
+    const payment = next.payment;
+    const key = next.username && payment?.qr
+        ? JSON.stringify([next.provider, next.username, payment.upi, payment.qrVersion]) : null;
+    if (paymentImage && paymentImage.key !== key) {
+        if (dialog.open && dialog.querySelector(".deposit-method")) dialog.close();
+        paymentImage.node.remove();
+        paymentImage = null;
+    }
+    if (!key || paymentImage) return paymentImage?.node;
+    const node = element("img", undefined, "payment-qr");
+    node.alt = "Gyro wallet payment QR";
+    node.onerror = () => {
+        if (paymentImage?.node !== node) return;
+        if (!node.isConnected) {
+            paymentImage = null;
+            return;
+        }
+        const retry = button("Reload payment QR", () => {
+            paymentImage = null;
+            const image = preparePaymentImage(dashboard);
+            if (image) retry.replaceWith(image);
+        }, "secondary");
+        node.replaceWith(retry);
+        paymentImage.node = retry;
+    };
+    paymentImage = { key, node };
+    node.src = "/gyro/api/payment-qr";
+    return node;
+}
+
 async function depositDialog() {
     if (!dashboard?.username) return authDialog(false, depositDialog);
     const payment = dashboard.payment;
@@ -1254,12 +1287,7 @@ async function depositDialog() {
         ? "Demo only: submitting this form will not transfer money or add funds."
         : "Send your receipt after paying. Staff will verify it and add your deposit to locked tournament funds. Only match winnings can be withdrawn."));
     method.append(instructions);
-    if (payment.qr) {
-        const qr = element("img", undefined, "payment-qr");
-        qr.src = "/gyro/api/payment-qr";
-        qr.alt = "Gyro wallet payment QR";
-        method.append(qr);
-    }
+    if (payment.qr) method.append(preparePaymentImage(dashboard));
     const status = element("p", "Loading deposit form…");
     status.setAttribute("role", "status");
     content.append(method, status);
@@ -1629,6 +1657,7 @@ function renderDashboard(next) {
         row.kind === "referral_reward" && !dashboard.activity.some(old => old.id === row.id));
     if (accountChanged || newReward || !next.username) rewardRequest = null;
     dashboard = next;
+    preparePaymentImage(next);
     if (next.username && (accountChanged || newReward)) {
         void loadRewards().catch(() => {}); // A failed preload retries on tap.
         if (dialog.open && dialog.classList.contains("reward-dialog")) void referralDialog();

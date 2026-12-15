@@ -3,7 +3,7 @@ const { readFileSync } = require("node:fs");
 const express = require("express");
 const multer = require("multer");
 const path = require("node:path");
-const { randomUUID } = require("node:crypto");
+const { createHash, randomUUID } = require("node:crypto");
 const Tournament = require("../models/Tournament");
 const { effectiveTournamentStatus } = require("../services/tournamentLifecycle");
 const Wallet = require("../models/Wallet");
@@ -84,6 +84,7 @@ function mountGyro(app, client) {
     const guildId = process.env.GUILD_ID?.trim();
     const upi = process.env.WALLET_UPI_ID?.trim() || "";
     const qr = walletQrBuffer();
+    const qrVersion = qr ? createHash("sha256").update(qr).digest("hex") : undefined;
     if (process.env.GYRO_TRUST_PROXY === "1") app.set("trust proxy", 1);
 
     app.use("/gyro", (req, res, next) => {
@@ -113,7 +114,7 @@ function mountGyro(app, client) {
         const routes = ["/gyro/" + file];
         if (file === "index.html") routes.push("/gyro/");
         app.get(routes, (req, res, next) => {
-            const version = { "app.js": "home-24", "gyro.css": "web-26" }[file];
+            const version = { "app.js": "home-25", "gyro.css": "web-26" }[file];
             if (version && req.query.v === version) res.set("Cache-Control", "public, max-age=86400, immutable");
             res.vary("Accept-Encoding");
             if (req.get("Range") || !req.get("Accept-Encoding") || req.acceptsEncodings("gzip", "identity") !== "gzip") return next();
@@ -209,7 +210,7 @@ function mountGyro(app, client) {
                 };
             }),
             tournaments: [...tournaments.values()].map(item => tournamentView(item, user?._id)),
-            payment: user && (upi || qr) ? { upi, qr: Boolean(qr), minimum: MIN_DEPOSIT, maximum: MAX_AMOUNT } : null
+            payment: user && (upi || qr) ? { upi, qr: Boolean(qr), qrVersion, minimum: MIN_DEPOSIT, maximum: MAX_AMOUNT } : null
         });
     });
 
