@@ -738,7 +738,7 @@ input::-webkit-inner-spin-button, input::-webkit-outer-spin-button { -webkit-app
 .round-art{position:relative;isolation:isolate;overflow:hidden;background:#070a13}
 .slide-track .reward-hero{background:#070a13}
 .slide-track .deposit-offer-hero{position:relative;min-height:clamp(17rem,30vw,23rem);align-items:center;overflow:hidden;border-color:#d69a2c;background:radial-gradient(ellipse at 85% 28%,#873d57 0,transparent 36%),radial-gradient(ellipse at 82% 100%,#925313 0,transparent 39%),linear-gradient(125deg,#100c19 0%,#231326 56%,#16101e 100%)}
-.deposit-promo-copy{position:relative;z-index:1;width:min(70%,39rem)}
+.deposit-promo-copy{position:relative;z-index:1;width:min(60%,39rem)}
 .deposit-promo-copy h2{margin:.25rem 0 .85rem;color:#fff;font-size:clamp(1.7rem,4vw,2.8rem);font-weight:950;font-style:italic;text-transform:uppercase;letter-spacing:-.035em}
 .deposit-promo-copy h2 span{color:#ffd047}
 .deposit-promo-deals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.7rem;max-width:35rem}
@@ -766,7 +766,7 @@ input::-webkit-inner-spin-button, input::-webkit-outer-spin-button { -webkit-app
 .deposit-welcome-deals strong{display:grid;gap:.35rem;padding:.85rem .7rem;border:1px solid #d6a83d;border-radius:.85rem;background:linear-gradient(145deg,#362316,#1b151f);font-size:clamp(1.25rem,5vw,1.65rem);box-shadow:inset 0 0 1rem #ffb32120,0 0 .8rem #ffb32118}
 .deposit-welcome-deals span{color:#ffda64;font-size:.78rem;font-weight:950;text-transform:uppercase}
 .deposit-welcome-dialog #deposit-welcome-add{position:relative;min-height:2.9rem}
-@media(max-width:700px){.slide-track .deposit-offer-hero{min-height:16rem;padding:1rem}.deposit-promo-copy{width:100%;max-width:75%}.deposit-promo-deals{grid-template-columns:minmax(0,1fr);gap:.45rem;max-width:16rem}.deposit-promo-deals>div{padding:.45rem .65rem}.deposit-promo-copy h2{font-size:1.65rem}.deposit-promo-copy>p{max-width:15rem;font-size:.76rem}.deposit-promo-orbit{right:-2%;width:33%;opacity:.82}.deposit-promo-orbit span{font-size:.4rem}.deposit-promo-orbit i{font-size:.8rem}}
+@media(max-width:700px){.slide-track .deposit-offer-hero{min-height:16rem;padding:1rem}.deposit-promo-copy{width:100%;max-width:64%}.deposit-promo-deals{grid-template-columns:minmax(0,1fr);gap:.45rem;max-width:14rem}.deposit-promo-deals>div{padding:.45rem .65rem}.deposit-promo-copy h2{font-size:1.65rem}.deposit-promo-copy>p{max-width:15rem;font-size:.76rem}.deposit-promo-orbit{right:-2%;width:33%;opacity:.82}.deposit-promo-orbit span{font-size:.4rem}.deposit-promo-orbit i{font-size:.8rem}}
 .round-art::before,
 .slide-track .reward-hero::before{
     content:"";position:absolute;inset:0 0 0 auto;height:100%;aspect-ratio:2;z-index:-1;
