@@ -1,6 +1,6 @@
 const express = require("express");
 const { visitorCounts } = require("./visits");
-const { randomBytes } = require("node:crypto");
+const { randomBytes, createHash } = require("node:crypto");
 const Account = require("../models/GyroAccount").Account;
 const Session = require("../models/GyroAccount").Session;
 const Wallet = require("../models/Wallet");
@@ -136,6 +136,53 @@ function mountAdminApi(api, guildId, client) {
         );
         if (!result.matchedCount) return res.sendStatus(404);
         res.sendStatus(204);
+    });
+
+    router.post("/campaigns/tournament-bonus", ownerOnly, writeLimit, async (req, res) => {
+        const { amount, confirmation } = req.body || {};
+        const tournamentId = String(req.body?.tournamentId || "").trim().toLowerCase();
+        if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(tournamentId) ||
+            !Number.isSafeInteger(amount) || amount < 1 || amount > 10000) {
+            return res.status(400).json({ error: "Enter a valid tournament ID and 1 to 10,000 rupees per player." });
+        }
+        try {
+            const result = await withWalletTransaction(async session => {
+                const match = await Tournament.findOne({ guildId, _id: tournamentId })
+                    .select("name participants.userId participants.status").session(session).lean();
+                if (!match) return { error: "Tournament not found." };
+                const approved = [...new Set(match.participants.filter(p => p.status === "approved").map(p => p.userId))].sort();
+                if (!approved.length) return { error: "No approved players yet." };
+                const key = id => "roster-bonus:" + guildId + ":" + tournamentId + ":" + id;
+                const paid = new Set(await WalletTransaction.distinct("userId", {
+                    guildId, tournamentId, _id: { $in: approved.map(key) }
+                }).session(session));
+                const ids = approved.filter(id => !paid.has(id));
+                if (!ids.length) return { error: "All approved players already received their tournament bonus." };
+                const summary = { name: match.name, count: ids.length, skipped: paid.size, amount, total: amount * ids.length };
+                const token = createHash("sha256").update(JSON.stringify([guildId, tournamentId, amount, ids])).digest("hex");
+                if (!confirmation) return { ...summary, confirmation: token };
+                if (confirmation !== token) return { error: "The roster changed. Preview again." };
+                const now = new Date();
+                await WalletTransaction.insertMany(ids.map(userId => ({
+                    _id: key(userId), guildId, userId, tournamentId, tournamentName: match.name,
+                    kind: "campaign_reward", amount, bonusAmount: amount, balancePool: "locked",
+                    status: "paid", reviewedBy: req.gyroAdmin.id, reviewedAt: now
+                })), { session });
+                const credits = await Wallet.bulkWrite(ids.map(userId => ({ updateOne: {
+                    filter: { _id: guildId + ":" + userId, guildId, userId,
+                        $or: [{ bonusBalance: { $exists: false } }, { bonusBalance: { $gte: 0, $lte: Number.MAX_SAFE_INTEGER - amount } }] },
+                    update: { $inc: { bonusBalance: amount }, $setOnInsert: { balance: 0, lockedBalance: 0 } },
+                    upsert: true
+                } })), { session });
+                if (credits.modifiedCount + credits.upsertedCount !== ids.length) throw Error("Incomplete bonus credit");
+                await writeAdminAudit(req.gyroAdmin, "campaign.tournament.bonus", tournamentId, null, summary, session);
+                return summary;
+            });
+            res.status(result.error ? 409 : 200).json(result);
+        } catch (err) {
+            if (err.code === 11000) return res.status(409).json({ error: "Wallet or roster changed. Preview again." });
+            throw err;
+        }
     });
 
     router.get("/campaigns/players", ownerOnly, readLimit, async (req, res) => {

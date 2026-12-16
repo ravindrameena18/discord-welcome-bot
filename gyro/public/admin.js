@@ -394,11 +394,23 @@
 
   async function renderCampaigns() {
     const root = $("#view-root");
+    const codesActive = state.campaignTab === "codes", bonusActive = state.campaignTab === "bonus";
     const notifyActive = state.campaignTab === "notify";
-    root.innerHTML = pageHead("Campaigns", "Send player updates and manage one-time wallet reward codes.") + `
+    root.innerHTML = pageHead("Campaigns", "Send updates, manage redeem codes and award tournament bonuses.") + `
       <div class="campaign-tabs" role="tablist" aria-label="Campaign tools">
         <button class="campaign-tab ${notifyActive ? "active" : ""}" type="button" role="tab" aria-selected="${notifyActive}" data-campaign-tab="notify">Send notification</button>
-        <button class="campaign-tab ${!notifyActive ? "active" : ""}" type="button" role="tab" aria-selected="${!notifyActive}" data-campaign-tab="codes">Redeem codes</button>
+        <button class="campaign-tab ${codesActive ? "active" : ""}" type="button" role="tab" aria-selected="${codesActive}" data-campaign-tab="codes">Redeem codes</button>
+        <button class="campaign-tab ${bonusActive ? "active" : ""}" type="button" role="tab" aria-selected="${bonusActive}" data-campaign-tab="bonus">Tournament Bonus</button>
+      </div>
+      <div class="panel campaign-panel" ${bonusActive ? "" : "hidden"}>
+        <div class="panel-head"><div><div class="panel-title">Tournament Bonus</div>
+          <div class="panel-sub">Each approved player gets one locked bonus per tournament. Players can spend it on entry fees only. Pending and rejected entries are excluded.</div></div></div>
+        <form id="bonus-form" class="campaign-form campaign-code-form">
+          <label class="field">Tournament ID<input name="tournamentId" required maxlength="64" placeholder="Paste tournament ID"></label>
+          <label class="field">Bonus per player (&#8377;)<input type="number" name="amount" min="1" max="10000" required placeholder="10"></label>
+          <button class="button primary" type="submit">Preview bonus</button>
+          <output aria-live="polite"></output>
+        </form>
       </div>
       <section class="panel campaign-panel" ${notifyActive ? "" : "hidden"}>
         <div class="panel-head"><div><div class="panel-title">Send a notification</div><div class="panel-sub">This message appears in players’ Gyro notification bell. Background push depends on their device permission.</div></div></div>
@@ -428,7 +440,7 @@
           <div id="campaign-notifications-table" class="table-scroll"><div class="notification-history-skeleton" aria-hidden="true"><i></i><i></i><i></i></div></div>
         </section>
       </section>
-      <section class="campaign-panel" ${!notifyActive ? "" : "hidden"}>
+      <section class="campaign-panel" ${codesActive ? "" : "hidden"}>
         <section class="panel">
           <div class="panel-head"><div><div class="panel-title">Create redeem code</div><div class="panel-sub">The reward goes into locked tournament bonus funds and can be used once per Gyro account.</div></div></div>
           <form id="campaign-code-form" class="campaign-form campaign-code-form">
@@ -444,10 +456,37 @@
           <div id="campaign-codes-table" class="table-scroll"><div class="empty">Loading codes…</div></div>
         </section>
       </section>`;
+    if (bonusActive) {
+      const form = $("#bonus-form"), submit = form.querySelector("button"), output = form.querySelector("output");
+      let confirmation;
+      form.oninput = () => {
+        confirmation = undefined;
+        submit.textContent = "Preview bonus";
+        output.textContent = "";
+      };
+      form.onsubmit = async event => {
+        event.preventDefault();
+        if (submit.disabled) return;
+        const body = { tournamentId: form.elements.tournamentId.value.trim(), amount: Number(form.elements.amount.value), confirmation };
+        for (const field of form.elements) field.disabled = true;
+        try {
+          const result = await api("/campaigns/tournament-bonus", { method: "POST", body });
+          confirmation = result.confirmation;
+          output.textContent = (confirmation ? "Review " : "Credited ") + result.name + " · " + result.count + " players × " + currency(result.amount) + " = " + currency(result.total) + " · Already credited and skipped " + result.skipped;
+          submit.textContent = confirmation ? "Confirm credit of " + currency(result.total) : "Preview bonus";
+        } catch (error) {
+          form.oninput();
+          output.textContent = error.message;
+        } finally {
+          for (const field of form.elements) field.disabled = false;
+        }
+      };
+      return;
+    }
     const audienceFields = $("#campaign-notify-form")?.elements?.audience;
     if (audienceFields) audienceFields.value = state.campaignAudience;
     renderCampaignRecipientPicker();
-    if (!notifyActive) await loadCampaignCodes();
+    if (codesActive) await loadCampaignCodes();
     else await loadCampaignNotifications();
   }
 
@@ -575,7 +614,7 @@
       <label class="field">Map<input name="map" required maxlength="48" value="${escapeHtml(cup?.map || "Bermuda")}"></label>
       ${number("capacity","Player slots",cup?.capacity ?? 48,2,null)}
       <label class="field">Start date and time (IST)<input type="datetime-local" name="startsAt" required value="${start}"></label>
-      ${number("entryFee","Entry fee ₹ (0 for free)",cup?.entryFee ?? 0,0,10000)}
+      ${number("entryFee","Entry fee ₹ (0 for free)",cup?.entryFee ?? 30,0,10000)}
       ${number("pool","Total prize pool ₹",cup?.prizes.pool ?? 10000,1)}
       ${number("first","1st place ₹",cup?.prizes.first ?? 5000)}
       ${number("second","2nd place ₹",cup?.prizes.second ?? 3000)}

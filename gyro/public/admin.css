@@ -106,7 +106,7 @@ body.player-dialog-scroll-lock{position:fixed;inset-inline:0;width:100%;overflow
 .notification-bell:focus-visible,.notification-close:focus-visible,.notification-item:focus-visible,.notification-mark-all:focus-visible,.notification-more:focus-visible{outline:3px solid #ffd56b;outline-offset:2px}
 @media(max-width:720px){.top-actions{gap:6px}.admin-name{display:none}}
 
-.campaign-tabs{display:flex;gap:8px;margin:0 0 16px;padding:4px;border:1px solid var(--line);border-radius:12px;background:var(--panel);width:max-content;max-width:100%}
+.campaign-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px;padding:4px;border:1px solid var(--line);border-radius:12px;background:var(--panel);width:max-content;max-width:100%}
 .campaign-tab{min-height:42px;padding:8px 16px;border:1px solid transparent;border-radius:9px;background:transparent;color:var(--muted);font-weight:750}
 .campaign-tab.active{border-color:#604d20;background:#252115;color:var(--gold)}
 .campaign-panel[hidden]{display:none}
