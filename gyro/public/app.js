@@ -940,8 +940,8 @@ function joinDialog(match) {
         ? money.format(match.entryFee) + " will be held in your wallet while staff review your entry. A rejection returns the fee."
         : "Send your in-game details for staff to review your entry."));
     content.append(form([
-        field("In-game name", "gameName", { maxLength: 64 }),
-        field("Gaming UID", "gameUid", { maxLength: 32 })
+        field("In-game name", "gameName", { maxLength: 64, value: dashboard.lastGameDetails?.gameName ?? "" }),
+        field("Gaming UID", "gameUid", { maxLength: 32, value: dashboard.lastGameDetails?.gameUid ?? "" })
     ], "Request entry", async data => {
         const result = await api("/tournaments/" + encodeURIComponent(match.id) + "/join", {
             method: "POST", body: Object.fromEntries(data)

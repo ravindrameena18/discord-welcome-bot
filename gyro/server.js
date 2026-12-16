@@ -167,7 +167,7 @@ function mountGyro(app, client) {
         const tournamentFields = "name cupRules map gameType mode entryType entryFee prizes startsAt capacity status completedAt participants.status";
         const privateFields = " participants.userId participants.gameName participants.gameUid participants.slotNumber participants.reviewedAt participants.joinedAt participants.reviewMessageId roomCredentials";
         const fields = tournamentFields + (user ? privateFields : "");
-        const [openTournaments, recentTournaments, wallet, activity, matchHistory, referral] = await Promise.all([
+        const [openTournaments, recentTournaments, wallet, activity, matchHistory, referral, lastEntries] = await Promise.all([
             Tournament.find({ guildId, status: "open" }).select(fields).sort({ startsAt: -1 }).lean(),
             Tournament.find({ guildId, status: { $ne: "open" }, $or: visibility }).select(fields)
                 .sort({ startsAt: -1 }).limit(100).lean(),
@@ -179,13 +179,25 @@ function mountGyro(app, client) {
                 participants: { $elemMatch: { userId: user._id } }
             }).select("_id name startsAt status completedAt entryType entryFee participants.userId participants.status")
                 .sort({ startsAt: -1 }).limit(100).lean() : [],
-            user?.provider === "discord" ? consumeReferralPrompt(guildId, user._id, req.gyroSession._id) : null
+            user?.provider === "discord" ? consumeReferralPrompt(guildId, user._id, req.gyroSession._id) : null,
+            user ? Tournament.aggregate([
+                { $match: { guildId, "participants.userId": user._id } },
+                { $project: { participants: { $filter: {
+                    input: "$participants", as: "player", cond: { $eq: ["$$player.userId", { $literal: user._id }] }
+                } } } },
+                { $unwind: "$participants" },
+                { $match: { "participants.gameName": /\S/, "participants.gameUid": /\S/ } },
+                { $sort: { "participants.joinedAt": -1, _id: -1 } },
+                { $limit: 1 },
+                { $project: { _id: 0, gameName: "$participants.gameName", gameUid: "$participants.gameUid" } }
+            ]) : []
         ]);
         const tournaments = new Map(recentTournaments.map(match => [match._id, match]));
         for (const match of openTournaments) tournaments.set(match._id, match);
         res.json({
             username: user ? (user.handle || user.username) : null, provider: user?.provider || null, discordSignIn,
             referral: { promptToken: referral }, showReferralPrompt: Boolean(referral),
+            lastGameDetails: lastEntries[0] || null,
             profile: user ? {
                 displayName: user.displayName || user.username,
                 username: user.handle || user.username,

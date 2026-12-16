@@ -54,5 +54,6 @@ const tournamentSchema = new mongoose.Schema({
 }, { timestamps: true });
 
 tournamentSchema.index({ guildId: 1, startsAt: 1, status: 1 });
+tournamentSchema.index({ guildId: 1, "participants.userId": 1 });
 
 module.exports = mongoose.models.Tournament || mongoose.model("Tournament", tournamentSchema);
