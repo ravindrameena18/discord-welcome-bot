@@ -923,15 +923,26 @@ dialog.cup-modal{padding:0;border-color:#ceab65;background:#10131c;width:min(460
 .landing-cup {
     display:block; margin-top:clamp(1rem,2vw,1.75rem); padding:clamp(1.4rem,3vw,2.75rem);
     border:1px solid #946a24; border-radius:1.3rem; color:#fff; text-decoration:none;
-    background:linear-gradient(90deg,#060b15 22%,transparent 68%),#030913 url("/gyro/cup-v1.webp") right center/auto 110% no-repeat;
+    position:relative; isolation:isolate; overflow:hidden; background:#050a14;
+}
+.landing-cup::before {
+    content:""; position:absolute; z-index:-1; top:0; right:0; height:100%; aspect-ratio:2; max-width:100%;
+    background:url("/gyro/cup-v1.webp") right center/auto 100% no-repeat;
+    -webkit-mask-image:linear-gradient(90deg,transparent 20%,#000 65%);
+    mask-image:linear-gradient(90deg,transparent 20%,#000 65%);
 }
 .landing-cup time { color:var(--accent); font-size:.85rem; font-weight:800; letter-spacing:.16em; }
 .landing-cup h2 { margin:.55rem 0 .2rem; font-size:clamp(2rem,4.3vw,4rem); font-weight:950; font-style:italic; letter-spacing:-.045em; line-height:1.1; }
-.landing-cup div { display:flex; align-items:baseline; gap:.8rem; font-weight:700; }
+.landing-cup div { display:grid; justify-items:start; font-weight:700; line-height:1.2; }
 .landing-cup .gold-number { font-size:clamp(2.5rem,5vw,4.6rem); }
 .landing-cup .cup-free { display:inline-block; margin-top:1.2rem; color:var(--accent); font-weight:900; letter-spacing:.13em; font-size:1rem; }
 @media(max-width:760px){
-    .landing-cup { padding:1.2rem .9rem; background-size:100% 100%,auto 100%; background-image:linear-gradient(90deg,#050a14 10%,#050a14bb 44%,transparent 72%),url("/gyro/cup-v1.webp"); background-position:center, right -2rem center; }
+    .landing-cup { padding:1.2rem .9rem; }
+    .landing-cup::before {
+        background-position:right -2rem center;
+        -webkit-mask-image:linear-gradient(90deg,transparent 25%,#000 69%);
+        mask-image:linear-gradient(90deg,transparent 25%,#000 69%);
+    }
     .landing-cup time { font-size:.68rem; }
     .landing-cup h2 { font-size:clamp(1.12rem,5.5vw,2rem); }
     .landing-cup div { display:block; font-size:.85rem; }
