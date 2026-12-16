@@ -1,8 +1,8 @@
 const { createHash } = require("node:crypto");
 
-// Stable UUID-shaped key for one cup per guild, including simultaneous publish attempts.
-function cupId(guildId) {
-    const hash = createHash("sha256").update("new-year-2027:" + guildId).digest("hex");
+// Stable UUID-shaped key for each successive cup per guild, including simultaneous publish attempts.
+function cupId(guildId, previousCupId) {
+    const hash = createHash("sha256").update("new-year-2027:" + guildId + (previousCupId ? ":" + previousCupId : "")).digest("hex");
     return [hash.slice(0,8),hash.slice(8,12),"4"+hash.slice(13,16),"8"+hash.slice(17,20),hash.slice(20,32)].join("-");
 }
 

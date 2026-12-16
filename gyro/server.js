@@ -68,7 +68,7 @@ function tournamentView(tournament, userId) {
         : null;
     return {
         id, name, map, gameType, mode, entryType, entryFee, prizes, startsAt, capacity, status: lifecycleStatus, room,
-        ...(tournament.cupRules ? {cupRules:tournament.cupRules} : {}),
+        ...(tournament.cupRules && lifecycleStatus !== "closed" ? {cupRules:tournament.cupRules} : {}),
         reserved: participants.filter(active).length,
         entry: entry ? {
             status: entry.status,

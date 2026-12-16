@@ -463,9 +463,9 @@ function mountAdminApi(api, guildId, client) {
     });
 
     const {cupId, cupSettings} = require("./newYearCup");
-    const cupKey = {_id:cupId(guildId), guildId};
+    const cups = { guildId, cupRules: { $type: "string" } };
     router.get("/new-year-cup", ownerOnly, readLimit, async (req,res) => {
-        const cup = await Tournament.findOne(cupKey)
+        const cup = await Tournament.findOne({ ...cups, status: { $ne: "closed" } })
             .select("map capacity startsAt prizes entryFee status cupRules updatedAt participants.status").lean();
         if (!cup) return res.json({cup:null});
         const {participants,...settings} = cup;
@@ -478,7 +478,10 @@ function mountAdminApi(api, guildId, client) {
         const conflict = "Cup changed or already started. Refresh and check the latest settings.";
         try {
             const result = await withWalletTransaction(async session => {
-                const current = await Tournament.findOne(cupKey).session(session);
+                const current = await Tournament.findOne({ ...cups, status: { $ne: "closed" } }).session(session);
+                const previous = current ? null : await Tournament.findOne({ ...cups, status: "closed" })
+                    .sort({ createdAt: -1, _id: -1 }).select("_id").session(session).lean();
+                const cupKey = { guildId, _id: current?._id || cupId(guildId, previous?._id) };
                 if ((current?.updatedAt?.toISOString() || null) !== (req.body.version || null) ||
                     (current && (current.status!=="open" || +current.startsAt<=Date.now()))) return conflict;
                 if (current) {
@@ -489,15 +492,15 @@ function mountAdminApi(api, guildId, client) {
                     current.set(settings);
                     await current.save({session});
                 } else {
-                    await Tournament.create([{...cupKey,...settings, createdBy:req.gyroAdmin.id,
+                    await Tournament.create([{...cupKey,...settings, previousCupId:previous?._id, createdBy:req.gyroAdmin.id,
                         channelId:require("../config/config.json").TOURNAMENT_INFO_CHANNEL_ID}],{session});
                 }
                 await writeAdminAudit(req.gyroAdmin,current?"cup.update":"cup.publish",cupKey._id,null,
                     {capacity:settings.capacity,pool:settings.prizes.pool,startsAt:settings.startsAt,entryFee:settings.entryFee},session);
-                return null;
+                return { id: cupKey._id };
             });
-            if (result) return res.status(409).json({error:result});
-            res.json({id:cupKey._id});
+            if (typeof result === "string") return res.status(409).json({error:result});
+            res.json(result);
         } catch(error) {
             if (error.code===11000) return res.status(409).json({error:conflict});
             throw error;
