@@ -215,9 +215,10 @@
     try { await work(); }
     catch (error) { if (!$("#login-panel").hidden) return; showMessage(error.message || "The request could not be completed."); }
   }
+  const webAdminViews = new Set(["overview", "players", "roster", "security", "audit"]);
   function setView(name) {
     if (!views[name]) return;
-    if (state.adminRole === "web_admin" && name !== "overview") return;
+    if (state.adminRole === "web_admin" && !webAdminViews.has(name)) return;
     state.view = name;
     document.querySelectorAll(".nav-item").forEach(button => button.classList.toggle("active", button.dataset.view === name));
     $("#crumb").textContent = viewTitles[name];
@@ -1111,9 +1112,9 @@
       state.adminRole = session.admin.role;
       const webAdmin = state.adminRole === "web_admin";
       $("#admin-name").textContent = session.admin.name;
-      $("#admin-role-badge").textContent = webAdmin ? "Web Admin · read only" : "Owner";
+      $("#admin-role-badge").textContent = webAdmin ? "Web Admin" : "Owner";
       $("#admin-role-badge").hidden = false;
-      document.querySelectorAll(".nav-item").forEach(button => { button.hidden = webAdmin && button.dataset.view !== "overview"; });
+      document.querySelectorAll(".nav-item").forEach(button => { button.hidden = webAdmin && !webAdminViews.has(button.dataset.view); });
       $("#login-panel").hidden = true;
       $("#admin-app").hidden = false;
       setView("overview");

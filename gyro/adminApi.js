@@ -98,13 +98,15 @@ function mountAdminApi(api, guildId, client) {
         res.json({ authenticated: true, admin: { id: req.gyroAdmin.id, name: req.gyroAdmin.name, role: req.gyroAdmin.role } });
     });
 
+    const inboxFilter = admin => ({ guildId, audience: "admin", recipientId: guildId,
+        ...(admin.role === "owner" ? {} : { target: { $ne: "payments" } }) });
     router.get("/notifications", authenticated, readLimit, async (req, res) => {
         const rawLimit = Number(req.query.limit);
         const limit = Number.isSafeInteger(rawLimit) ? Math.max(1, Math.min(rawLimit, 50)) : 30;
         const rawPage = Number(req.query.page);
         const page = Number.isSafeInteger(rawPage) ? Math.max(1, Math.min(rawPage, 200)) : 1;
         const unreadOnly = req.query.unread === "1";
-        const base = { guildId, audience: "admin", recipientId: guildId };
+        const base = inboxFilter(req.gyroAdmin);
         const unreadCount = await GyroNotification.countDocuments({ ...base, readBy: { $ne: req.gyroAdmin.id } });
         const query = unreadOnly ? { ...base, readBy: { $ne: req.gyroAdmin.id } } : base;
         const rows = await GyroNotification.find(query)
@@ -122,7 +124,7 @@ function mountAdminApi(api, guildId, client) {
 
     router.post("/notifications/read-all", authenticated, writeLimit, async (req, res) => {
         const result = await GyroNotification.updateMany(
-            { guildId, audience: "admin", recipientId: guildId, readBy: { $ne: req.gyroAdmin.id } },
+            { ...inboxFilter(req.gyroAdmin), readBy: { $ne: req.gyroAdmin.id } },
             { $addToSet: { readBy: req.gyroAdmin.id } }
         );
         res.json({ updated: result.modifiedCount });
@@ -131,7 +133,7 @@ function mountAdminApi(api, guildId, client) {
     router.post("/notifications/:id/read", authenticated, writeLimit, async (req, res) => {
         if (!/^[a-f0-9]{24}$/i.test(req.params.id)) return res.sendStatus(404);
         const result = await GyroNotification.updateOne(
-            { _id: req.params.id, guildId, audience: "admin", recipientId: guildId },
+            { _id: req.params.id, ...inboxFilter(req.gyroAdmin) },
             { $addToSet: { readBy: req.gyroAdmin.id } }
         );
         if (!result.matchedCount) return res.sendStatus(404);
@@ -507,7 +509,7 @@ function mountAdminApi(api, guildId, client) {
         }
     });
 
-    router.get("/tournaments/:tournamentId/roster", ownerOnly, readLimit, async (req, res) => {
+    router.get("/tournaments/:tournamentId/roster", authenticated, readLimit, async (req, res) => {
         const tournamentId = req.params.tournamentId.trim().toLowerCase();
         if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(tournamentId)) {
             return res.status(400).json({ error: "Enter the tournament ID from the announcement." });
@@ -542,7 +544,7 @@ function mountAdminApi(api, guildId, client) {
         });
     });
 
-    router.get("/players", ownerOnly, readLimit, async (req, res) => {
+    router.get("/players", authenticated, readLimit, async (req, res) => {
         const page = pageNumber(req.query.page);
         const query = typeof req.query.q === "string" ? req.query.q.trim().slice(0, 80) : "";
         const regex = query ? new RegExp(escapeRegex(query), "i") : null;
@@ -662,7 +664,7 @@ function mountAdminApi(api, guildId, client) {
         res.json({ page, limit: playerPageSize, total, players: playersWithBlockState });
     });
 
-    router.get("/players/:userId", ownerOnly, readLimit, async (req, res) => {
+    router.get("/players/:userId", authenticated, readLimit, async (req, res) => {
         const userId = req.params.userId;
         if (!/^[a-zA-Z0-9_-]{1,80}$/.test(userId)) return res.sendStatus(404);
         const { getReferralCodeUsed, getReferralCounterpartId } = require("../services/referrals");
@@ -670,7 +672,7 @@ function mountAdminApi(api, guildId, client) {
         const [account, wallet, transactions, session, ipSession, latestIp, tournament, playerBlock] = await Promise.all([
             Account.findById(userId).select("_id displayName username handle email phone emailVerifiedAt createdAt").lean(),
             Wallet.findOne({ guildId, userId }).select("balance lockedBalance bonusBalance").lean(),
-            WalletTransaction.find({ guildId, userId }).select("kind status amount bonusAmount paymentReference upiId referralPlayerName createdAt reviewedAt").sort({ createdAt: -1 }).limit(20).lean(),
+            WalletTransaction.find({ guildId, userId, ...(req.gyroAdmin.role === "owner" ? {} : { kind: { $in: ["tournament_entry", "tournament_win", "referral_reward"] } }) }).select("kind status amount bonusAmount paymentReference upiId referralPlayerName createdAt reviewedAt").sort({ createdAt: -1 }).limit(20).lean(),
             Session.findOne({ userId, expiresAt: { $gt: new Date() } }).select("ip createdAt lastSeenAt").sort({ lastSeenAt: -1, createdAt: -1 }).lean(),
             Session.findOne({ userId, expiresAt: { $gt: new Date() }, ip: { $type: "string" } }).select("ip").sort({ lastSeenAt: -1, createdAt: -1 }).lean(),
             GyroPlayerIp.findOne({ guildId, userId }).select("ip").lean(),
@@ -732,7 +734,7 @@ function mountAdminApi(api, guildId, client) {
         });
     });
 
-    router.post("/players/:userId/block", ownerOnly, writeLimit, async (req, res) => {
+    router.post("/players/:userId/block", authenticated, writeLimit, async (req, res) => {
         const userId = req.params.userId;
         const reason = typeof req.body?.reason === "string" ? req.body.reason.trim() : "";
         if (!/^[a-zA-Z0-9_-]{1,80}$/.test(userId)) return res.sendStatus(404);
@@ -769,7 +771,7 @@ function mountAdminApi(api, guildId, client) {
         res.status(201).json({ message: "Player account blocked and active sessions revoked. The notice was sent when delivery was available." });
     });
 
-    router.delete("/players/:userId/block", ownerOnly, writeLimit, async (req, res) => {
+    router.delete("/players/:userId/block", authenticated, writeLimit, async (req, res) => {
         const userId = req.params.userId;
         const reason = (typeof req.body?.reason === "string" ? req.body.reason.trim() : "") || "Unblocked by admin";
         if (!/^[a-zA-Z0-9_-]{1,80}$/.test(userId)) return res.sendStatus(404);
@@ -888,13 +890,13 @@ function mountAdminApi(api, guildId, client) {
         res.json({ message: `Payment marked ${transaction.status}.`, status: transaction.status, warning });
     });
 
-    router.get("/ip-blocks", ownerOnly, readLimit, async (req, res) => {
+    router.get("/ip-blocks", authenticated, readLimit, async (req, res) => {
         const blocks = await IpBlock.find({ guildId, expiresAt: { $gt: new Date() } })
             .select("ip reason createdBy createdAt expiresAt").sort({ createdAt: -1 }).limit(500).lean();
         res.json({ blocks });
     });
 
-    router.post("/ip-blocks", ownerOnly, writeLimit, async (req, res) => {
+    router.post("/ip-blocks", authenticated, writeLimit, async (req, res) => {
         const ip = playerIp(req.body?.ip);
         const reason = typeof req.body?.reason === "string" ? req.body.reason.trim() : "";
         const durationMs = { "1d": 86400000, "7d": 7 * 86400000, "30d": 30 * 86400000 }[req.body?.duration];
@@ -926,7 +928,7 @@ function mountAdminApi(api, guildId, client) {
         res.status(201).json({ message: `Notice delivered to ${affectedPlayers.length} active player${affectedPlayers.length === 1 ? "" : "s"} first. IP blocked temporarily.`, ip, expiresAt });
     });
 
-    router.delete("/ip-blocks/:ip", ownerOnly, writeLimit, async (req, res) => {
+    router.delete("/ip-blocks/:ip", authenticated, writeLimit, async (req, res) => {
         const ip = normalizeIp(req.params.ip);
         const reason = typeof req.body?.reason === "string" ? req.body.reason.trim() : "";
         if (!ip) return res.status(400).json({ error: "Enter a valid IPv4 or IPv6 address." });
@@ -940,9 +942,10 @@ function mountAdminApi(api, guildId, client) {
         res.json({ message: "IP block removed." });
     });
 
-    router.get("/audit", ownerOnly, readLimit, async (req, res) => {
+    router.get("/audit", authenticated, readLimit, async (req, res) => {
         const limit = Math.max(1, Math.min(Number(req.query.limit) || auditPageSize, auditPageSize));
-        const entries = await require("../models/GyroAdminAudit").find({ guildId })
+        const filter = req.gyroAdmin.role === "owner" ? { guildId } : { guildId, action: /^(player|ip|tournament|admin)\./ };
+        const entries = await require("../models/GyroAdminAudit").find(filter)
             .select("actorId action targetId reason ip details createdAt").sort({ createdAt: -1 }).limit(limit).lean();
         res.json({ entries });
     });
