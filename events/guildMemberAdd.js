@@ -1,5 +1,6 @@
 const {
     EmbedBuilder,
+    escapeMarkdown,
     ActionRowBuilder,
     ButtonBuilder,
     ButtonStyle
@@ -53,13 +54,18 @@ module.exports = {
                 throw new Error(`Channel with ID ${config.WELCOME_CHANNEL_ID} not found in guild`);
             }
 
+            // Discord may not resolve a new member's mention for every viewer.
+            const name = member.displayName?.trim() || member.user.globalName?.trim() || member.user.username;
+            const label = escapeMarkdown(name).replace(/[<>\[\]]/g, c => ({
+                "<": "‹", ">": "›", "[": "［", "]": "］"
+            })[c]);
             const welcomeEmbed = new EmbedBuilder()
                 .setColor("#57F287")
                 .setAuthor({
                     name: `🎉 Welcome to ${member.guild.name}`
                 })
                 .setDescription(
-`Hey ${member}! 👋
+`Hey **[@${label}](https://discord.com/users/${member.id})**! 👋
 
 Thanks for joining **${member.guild.name}** ❤️
 
