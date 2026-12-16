@@ -28,6 +28,14 @@ if (!process.env.TOKEN?.trim() || !clientId || !guildId) {
 } else {
     const rest = new REST({ version: "10" }).setToken(process.env.TOKEN);
 
+    // Render runs this CLI during build. index.js also syncs on startup.
+    // Never terminate the running bot or a manual command sync.
+    const deadline = require.main === module && process.env.RENDER === "true" &&
+        process.env.AUTO_DEPLOY_COMMANDS !== "false" ? setTimeout(() => {
+            console.warn("Discord sync timed out during build. Retrying on bot startup.");
+            process.exit(0);
+        }, 30000) : null;
+
     (async () => {
         try {
             console.log("Deploying Slash Commands...");
@@ -40,6 +48,8 @@ if (!process.env.TOKEN?.trim() || !clientId || !guildId) {
             console.log("✅ Slash Commands Deployed!");
         } catch (error) {
             console.error("❌ Slash-command sync failed:", error.message || error);
+        } finally {
+            if (deadline) clearTimeout(deadline);
         }
     })();
 }
