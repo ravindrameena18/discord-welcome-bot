@@ -20,6 +20,7 @@ const { mountDiscordAuth } = require("./discordAuth");
 const { mountAdminApi, mountIpBlockEnforcement } = require("./adminApi");
 const { mountGyroPushApi } = require("./pushApi");
 const { notifyUser } = require("../services/gyroPushNotifications");
+const { DEPOSIT_OFFER_BONUSES } = require("../services/depositOffer");
 const { withWalletTransaction, creditBonusWallet } = require("../services/wallet");
 const { normalizePaymentReference, isDuplicatePaymentReference } = require("../services/paymentReference");
 const { isSupportedProof } = require("../services/paymentProof");
@@ -114,7 +115,7 @@ function mountGyro(app, client) {
         const routes = ["/gyro/" + file];
         if (file === "index.html") routes.push("/gyro/");
         app.get(routes, (req, res, next) => {
-            const version = { "app.js": "home-32", "gyro.css": "web-40" }[file];
+            const version = { "app.js": "home-35", "gyro.css": "web-42" }[file];
             if (version && req.query.v === version) res.set("Cache-Control", "public, max-age=86400, immutable");
             res.vary("Accept-Encoding");
             if (req.get("Range") || !req.get("Accept-Encoding") || req.acceptsEncodings("gzip", "identity") !== "gzip") return next();
@@ -222,7 +223,7 @@ function mountGyro(app, client) {
                 };
             }),
             tournaments: [...tournaments.values()].map(item => tournamentView(item, user?._id)),
-            payment: user && (upi || qr) ? { upi, qr: Boolean(qr), qrVersion, minimum: MIN_DEPOSIT, maximum: MAX_AMOUNT } : null
+            payment: user && (upi || qr) ? { upi, qr: Boolean(qr), qrVersion, bonuses: DEPOSIT_OFFER_BONUSES, minimum: MIN_DEPOSIT, maximum: MAX_AMOUNT } : null
         });
     });
 

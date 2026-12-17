@@ -354,6 +354,7 @@ dialog::backdrop { background: #070811ce; }
 .deposit-quick-amounts legend { margin-bottom: .35rem; color: var(--muted); font-size: .8rem; font-weight: 700; }
 .deposit-quick-picks { display: flex; flex-wrap: wrap; gap: .4rem; }
 .deposit-quick-pick { min-height: 2.25rem; padding: .35rem .65rem; font-size: .82rem; }
+.deposit-quick-pick .deposit-rate { margin-left:.22rem; color:#ff8585; font-size:.75rem; font-weight:800; }
 .deposit-quick-pick.is-selected { border-color: var(--accent); background: var(--accent-surface); color: var(--accent); }
 .dialog-header { display: flex; gap: .8rem; justify-content: space-between; align-items: start; margin-bottom: 1rem; }
 dialog form { display: grid; gap: .9rem; }

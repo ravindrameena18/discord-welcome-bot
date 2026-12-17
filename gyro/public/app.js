@@ -115,7 +115,7 @@ function rememberSoundEvent(set, key, limit = 500) {
     return true;
 }
 
-function inspectDashboardSounds(next) {
+function inspectDashboardSounds(next, depositSubmitted = false) {
     const userKey = next.username ? `${next.provider || "account"}:${next.username}` : "anonymous";
     const activity = Array.isArray(next.activity) ? next.activity : [];
     const tournaments = Array.isArray(next.tournaments) ? next.tournaments : [];
@@ -128,7 +128,8 @@ function inspectDashboardSounds(next) {
         return;
     }
 
-    let referralReward = false;
+    const pendingDeposit = depositSubmitted || activity.some(item =>
+        item.kind === "deposit" && item.status === "pending" && !observedActivity.has(item.id));
     for (const item of activity) {
         if (!item.id) continue;
         const previousStatus = observedActivity.get(item.id);
@@ -142,9 +143,8 @@ function inspectDashboardSounds(next) {
                     body: `${money.format(item.amount)} winnings${source} were added to your Gyro wallet.`
                 });
             } else if (Object.hasOwn(pushMessages, type)) {
-                showGyroPush({ type, id: type + ":" + item.id });
+                showGyroPush({ type, id: type + ":" + item.id }, pendingDeposit);
             }
-            if (type === "referral_reward_paid") referralReward = true;
         }
         observedActivity.set(item.id, item.status);
         if (observedActivity.size > 500) observedActivity.delete(observedActivity.keys().next().value);
@@ -161,7 +161,6 @@ function inspectDashboardSounds(next) {
             }
         }
     }
-    if (referralReward) playDashboardSound("payment");
 }
 
 function scrollToGameModes(route) {
@@ -278,7 +277,7 @@ let pushRegistration;
 const notificationInbox = { items: [], allItems: [], unreadCount: 0, filter: "all", cachedFilter: "all", page: 1, hasMore: false, allHasMore: false, open: false, identity: null, updatedAt: 0, allUpdatedAt: 0, loading: false, pendingRefresh: null };
 let lastNotificationCountAt = 0;
 
-function showGyroPush(notification) {
+function showGyroPush(notification, quietPayment = false) {
     if (!notification) return false;
     const id = String(notification.id || "");
     const type = notification.type === "tournament_created" && id.startsWith("room_ready:") ? "room_ready" : notification.type;
@@ -298,7 +297,9 @@ function showGyroPush(notification) {
     const sound = type === "tournament_entry_approved" ? "entryApproved"
         : type === "tournament_entry_rejected" ? "entryCancelled"
             : tournament || type === "room_ready" ? "notification" : "payment";
-    playDashboardSound(sound);
+    if (sound !== "payment" || type === "deposit_approved" || (!quietPayment && type !== "deposit_rejected")) {
+        playDashboardSound(sound);
+    }
     void refreshPlayerNotifications({ countOnly: true });
     return true;
 }
@@ -1303,10 +1304,11 @@ async function depositDialog() {
         const result = await api("/deposit", { method: "POST", body: data });
         dialog.close();
         message("feedback", result.message);
-        await refreshDashboard();
+        await refreshDashboard({ depositSubmitted: true });
     });
     const amountInput = depositForm.elements.namedItem("amount");
-    const quickAmounts = [10, 20, 50, 80, 100, 120, 160]
+    const bonuses = payment.bonuses || {};
+    const quickAmounts = [10, 20, 50, 100, 120, ...Object.keys(bonuses).map(Number)].sort((a, b) => a - b)
         .filter(amount => amount >= payment.minimum && amount <= payment.maximum);
     if (quickAmounts.length) {
         const picks = element("fieldset", undefined, "deposit-quick-amounts");
@@ -1319,18 +1321,26 @@ async function depositDialog() {
                 amountInput.dispatchEvent(new Event("change", { bubbles: true }));
             }, "secondary deposit-quick-pick");
             pick.setAttribute("aria-pressed", "false");
+            const bonus = bonuses[amount];
+            if (bonus) {
+                const rate = Math.round(bonus * 100 / amount);
+                pick.replaceChildren("₹" + amount, element("span", "+" + rate + "%", "deposit-rate"));
+            }
             options.append(pick);
             return [amount, pick];
         });
         const syncSelectedPick = () => {
+            const value = Number(amountInput.value);
             for (const [amount, pick] of pickButtons) {
-                const selected = Number(amountInput.value) === amount;
+                const selected = value === amount;
                 pick.classList.toggle("is-selected", selected);
                 pick.setAttribute("aria-pressed", String(selected));
             }
         };
+        if (quickAmounts.includes(80)) amountInput.value = "80";
         amountInput.addEventListener("input", syncSelectedPick);
         picks.append(options);
+        syncSelectedPick();
         depositForm.insertBefore(picks, depositForm.children[1]);
     }
     depositForm.append(element("p", "Bonus funds can only be used for tournament entries and cannot be withdrawn.", "muted"));
@@ -1784,7 +1794,7 @@ function clearPlayerSession() {
     renderDashboard({ username: null, balance: 0, payment: null, activity: [], tournaments: [] });
 }
 
-function refreshDashboard({ reuse = false } = {}) {
+function refreshDashboard({ reuse = false, depositSubmitted = false } = {}) {
     if (reuse && dashboardRequest) return dashboardRequest;
     const sequence = ++refreshSequence;
     window.gyroDashboardStarted = true;
@@ -1794,7 +1804,7 @@ function refreshDashboard({ reuse = false } = {}) {
     const timeout = startup?.timeout ?? setTimeout(() => controller.abort(), 12000);
     dashboardRequest = api("/dashboard", { signal: controller.signal }, startup?.response).then(data => {
         if (sequence === refreshSequence && JSON.stringify(data) !== dashboardSnapshot) {
-            inspectDashboardSounds(data);
+            inspectDashboardSounds(data, depositSubmitted);
             renderDashboard(data);
         }
     }).catch(error => {
