@@ -407,7 +407,7 @@ function mountGyro(app, client) {
             }
             throw error;
         }
-        if (!sent) return res.status(503).json({ error: "Discord staff could not receive your request. Please try again." });
+        if (!sent) return res.status(503).json({ error: "Receipt submission failed. If you already paid, do not pay again. Check wallet activity and resubmit the same UTR and receipt if rejected." });
         res.status(201).json({ message: "Deposit request sent for approval." });
     }));
 

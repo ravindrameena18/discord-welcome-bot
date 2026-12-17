@@ -336,6 +336,16 @@ function buildWalletReviewComponents(transaction) {
     return [row];
 }
 
+function reviewProofUrl(message, channelId) {
+    const file = message.attachments.first();
+    const image = message.embeds?.[0]?.image;
+    for (const candidate of [file?.url, file?.proxyURL, image?.url, image?.proxyURL]) {
+        const url = safeProofUrl(candidate);
+        if (url && new URL(url).pathname.startsWith("/attachments/" + channelId + "/")) return url;
+    }
+    return null;
+}
+
 async function postStaffReview(client, transaction, proofAttachment = null) {
     const staffChannel = await client.channels.fetch(config.WALLET_STAFF_CHANNEL_ID).catch(() => null);
     if (!staffChannel?.isTextBased() || staffChannel.guildId !== transaction.guildId) {
@@ -344,15 +354,23 @@ async function postStaffReview(client, transaction, proofAttachment = null) {
 
     const files = proofAttachment ? [proofAttachment] : [];
     const message = await staffChannel.send({
-        embeds: [buildWalletReviewEmbed(transaction, transaction.status, proofAttachment ? "attachment://" + proofAttachment.name : null)],
+        // Keep the receipt as a standalone attachment so the review has a durable file reference.
+        embeds: [buildWalletReviewEmbed(transaction, transaction.status, null)],
         components: buildWalletReviewComponents(transaction),
         files,
         allowedMentions: transaction.userId.startsWith("gyro_") ? { parse: [] } : { users: [transaction.userId] }
     });
 
-    const uploadedProofUrl = safeProofUrl(message.attachments.first()?.url);
+    let uploadedProofUrl = null;
     try {
-        if (proofAttachment && !uploadedProofUrl) throw new Error("Payment proof could not be saved.");
+        if (proofAttachment) {
+            uploadedProofUrl = reviewProofUrl(message, staffChannel.id);
+            if (!uploadedProofUrl) {
+                const refreshed = await staffChannel.messages.fetch({ message: message.id, force: true });
+                uploadedProofUrl = reviewProofUrl(refreshed, staffChannel.id);
+            }
+            if (!uploadedProofUrl) throw new Error("Payment proof could not be saved.");
+        }
         const saved = await WalletTransaction.updateOne(
             { _id: transaction._id, guildId: transaction.guildId, status: "pending", reviewMessageId: null },
             { $set: { reviewMessageId: message.id, ...(uploadedProofUrl ? { proofUrl: uploadedProofUrl } : {}) } }
