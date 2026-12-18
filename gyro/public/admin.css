@@ -189,3 +189,39 @@ body.player-dialog-scroll-lock{position:fixed;inset-inline:0;width:100%;overflow
 .player-dialog{scrollbar-color:#43536b transparent;scrollbar-width:thin;scrollbar-gutter:stable}.player-dialog::-webkit-scrollbar{width:8px}.player-dialog::-webkit-scrollbar-track{margin:10px 0;border-radius:999px;background:transparent}.player-dialog::-webkit-scrollbar-thumb{border:2px solid #141d2a;border-radius:999px;background:#43536b}.player-dialog::-webkit-scrollbar-thumb:hover{background:#7189aa}
 @media(max-width:720px){.campaign-form{grid-template-columns:minmax(0,1fr);padding:14px}.campaign-code-form>.button{grid-column:auto}.campaign-tabs{width:100%}.campaign-tab{flex:1;padding-inline:8px}}
 @media(prefers-reduced-motion:reduce){.notification-skeleton-mark,.notification-skeleton-copy i,.notification-history-skeleton i{animation:none}}
+
+/* Keep the admin workspace usable on laptops and at larger browser zoom. */
+@media (min-width:721px) {
+  .app{grid-template-columns:clamp(188px,18vw,216px) minmax(0,1fr);font-size:13px;--radius:12px}
+  .sidebar{padding:15px 10px;overflow-y:auto;gap:10px}
+  .brand{padding:0 5px 6px;gap:9px}
+  .brand-mark{width:34px;height:34px;border-radius:10px}
+  .brand b{font-size:12px}
+  .nav-label{margin:0 8px}
+  .navigation{gap:3px}
+  .nav-item{padding:8px;gap:7px}
+  .sidebar-note{padding:10px}
+  .topbar{height:54px;padding:0 18px}
+  .top-actions{gap:10px}
+  .notification-bell{width:35px;height:35px;border-radius:9px}
+  .notification-panel{top:62px}
+  .view-root{padding:18px 20px 32px}
+  .page-head{margin-bottom:15px;flex-wrap:wrap;gap:10px}
+  .page-head h1{font-size:25px}
+  .page-head p{margin-top:4px}
+  .topbar .button,.page-head :is(.button,.select,.search-input){min-height:34px;padding:6px 10px}
+  .kpis,.split-kpis{gap:10px;margin-bottom:10px}
+  .kpi{padding:11px 13px;min-width:0;overflow-wrap:anywhere}
+  .kpi-icon{width:22px;height:22px;flex:none}
+  .kpi .kpi-value{font-size:22px;margin:4px 0 2px;line-height:1.3}
+  .panel{margin-top:12px}
+  .panel-head{padding:12px 14px;flex-wrap:wrap}
+}
+@media (min-width:1000px) and (max-width:1100px){
+  .kpis{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media (min-width:721px) and (max-width:900px){
+  .topbar .admin-name{display:none}
+  .view-root{padding-inline:12px}
+}
+@media(max-width:720px){.app{grid-template-columns:minmax(0,1fr)}.sidebar,.navigation{min-width:0}.kpi{min-width:0;overflow-wrap:anywhere}}
