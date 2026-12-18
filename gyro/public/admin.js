@@ -652,6 +652,49 @@
     };
   }
 
+  function teamRosterCards(tournament, players) {
+    // The API sends each booking captain-first. Names can repeat and pending teams have no slots.
+    const teams = [];
+    for (const player of players) {
+      if (player.isCaptain || !teams.length) teams.push([]);
+      teams[teams.length - 1].push(player);
+    }
+    const format = tournament.bookingSize === 4 ? "Squad" : "Duo";
+    return '<div class="roster-teams">' + teams.map(members => {
+      const captain = members[0];
+      const title = captain.name || captain.gameName || "Captain";
+      return `<article class="roster-team">
+        <header>
+          <div class="roster-number">${format}<b>${captain.teamNumber ? String(captain.teamNumber).padStart(2, "0") : "—"}</b></div>
+          <div><h3>${escapeHtml(title)}</h3>
+            <div class="panel-sub">Captain${captain.phone ? " · " + escapeHtml(captain.phone) : ""} · ${members.length}/${tournament.bookingSize} players</div>
+          </div>
+          ${statusPill(captain.status)}
+        </header>
+        <table aria-label="${format} · ${escapeHtml(title)}">
+          <thead><tr><th scope="col">Slot</th><th scope="col">Gaming name</th><th scope="col">Gaming UID</th></tr></thead>
+          <tbody>${members.map(player => `<tr>
+            <td>${player.slot ? "#" + player.slot : "—"}</td>
+            <td>${escapeHtml(player.gameName || "Not recorded")}${player.isCaptain ? "<small>Captain</small>" : ""}</td>
+            <td class="mono">${escapeHtml(player.gameUid || "Not recorded")}</td>
+          </tr>`).join("")}</tbody>
+        </table>
+      </article>`;
+    }).join("") + "</div>";
+  }
+
+  function individualRosterTable(players) {
+    return `<div class="table-scroll"><table class="roster-table" aria-label="Tournament registrations">
+      <thead><tr><th scope="col">Real name</th><th scope="col">Mobile number</th><th scope="col">Gaming name</th><th scope="col">Gaming UID</th><th scope="col">Registration</th></tr></thead>
+      <tbody>${players.map(player => `<tr>
+        <td>${escapeHtml(player.name || "Not recorded")}</td>
+        <td class="mono">${escapeHtml(player.phone || "Not recorded")}</td>
+        <td>${escapeHtml(player.gameName || "Not recorded")}</td>
+        <td class="mono">${escapeHtml(player.gameUid || "Not recorded")}</td>
+        <td>${statusPill(player.status)}</td>
+      </tr>`).join("")}</tbody></table></div>`;
+  }
+
   function renderRoster() {
     $("#view-root").innerHTML = pageHead("Tournament Roster", "Look up registrations by tournament ID.") + `
       <section class="panel">
@@ -690,43 +733,39 @@
       try {
         const { tournament, players } = await api("/tournaments/" + encodeURIComponent(tournamentId) + "/roster");
         if (!result.isConnected) return;
+        const team = tournament.bookingSize > 1;
         const approved = players.filter(player => player.status === "approved");
-        const count = tournament.bookingSize > 1
+        const count = team
           ? approved.filter(p => p.isCaptain).length + " / " + Math.floor(tournament.capacity / tournament.bookingSize) +
-            " teams · " + approved.length + " / " + tournament.capacity + " players approved · " + players.length + " records"
+            " teams approved · " + approved.length + " / " + tournament.capacity + " players approved"
           : `${players.length} registered player${players.length === 1 ? "" : "s"}`;
-        const team = players.some(player => player.isCaptain !== undefined);
-        const rows = players.map(player => `
-          <tr>
-            ${team ? `<td>${player.slot ? "#" + player.slot : "—"}</td>
-            <td>${player.teamNumber ? "Team " + player.teamNumber + " · " : ""}${player.isCaptain ? "<strong>Captain</strong>" : "With " + escapeHtml(player.captain || "captain")}</td>` : ""}
-            <td>${escapeHtml(player.name || (team ? "—" : "Not recorded"))}</td>
-            <td class="mono">${escapeHtml(player.phone || (team ? "—" : "Not recorded"))}</td>
-            <td>${escapeHtml(player.gameName || "Not recorded")}</td>
-            <td class="mono">${escapeHtml(player.gameUid || "Not recorded")}</td>
-            <td>${statusPill(player.status)}</td>
-          </tr>`).join("");
+        status.textContent = team
+          ? `Capacity: ${Math.floor(tournament.capacity / tournament.bookingSize)} teams × ${tournament.bookingSize} players · ${players.length} players listed · ${players.filter(p => p.status === "pending").length} pending · ${players.filter(p => p.status === "rejected").length} rejected`
+          : count;
         result.innerHTML = `<section class="panel">
           <div class="panel-head"><div><h2 class="panel-title roster-title">${escapeHtml(tournament.name)}</h2>
             <div class="panel-sub">${escapeHtml(date(tournament.startsAt))} · ${statusPill(tournament.status)}</div></div>
             <div class="muted">${count}</div></div>
-          ${rows ? `<div class="panel-head"><label>Find player <input type="search" placeholder="Gaming name or UID"></label><span role="status"></span></div>
-          <div class="table-scroll"><table class="roster-table" aria-label="Tournament registrations">
-            <thead><tr>${team ? '<th scope="col">Slot</th><th scope="col">Team</th>' : ""}<th scope="col">Real name</th><th scope="col">Mobile number</th><th scope="col">Gaming name</th><th scope="col">Gaming UID</th><th scope="col">Registration</th></tr></thead>
-            <tbody>${rows}</tbody></table></div>` : `<div class="empty">No registrations for this tournament.</div>`}
+          ${players.length ? `<div class="panel-head roster-filter"><label>Find player <input class="search-input" type="search" placeholder="Gaming name or UID"></label><span role="status"></span></div>
+          ${team ? teamRosterCards(tournament, players) : individualRosterTable(players)}`
+          : '<div class="empty">No registrations for this tournament.</div>'}
         </section>`;
-        status.textContent = count;
         const search = result.querySelector("input[type=search]");
         const records = result.querySelectorAll("tbody tr");
+        const cards = result.querySelectorAll(".roster-team");
         search?.addEventListener("input", () => {
           const query = search.value.trim().toLowerCase();
           let matches = 0;
           records.forEach((row, index) => {
             const player = players[index];
-            row.hidden = ![player.gameName, player.gameUid].some(value => String(value || "").toLowerCase().includes(query));
-            if (!row.hidden) matches++;
+            const hit = [player.gameName, player.gameUid, player.name].some(value => String(value || "").toLowerCase().includes(query));
+            row.hidden = !team && !hit;
+            row.classList.toggle("roster-hit", team && !!query && hit);
+            if (hit) matches++;
           });
-          search.closest(".panel-head").querySelector("span").textContent = matches + " of " + players.length;
+          // Keep the captain and other members visible when a teammate is found.
+          cards.forEach(card => { card.hidden = !!query && !card.querySelector(".roster-hit"); });
+          result.querySelector(".roster-filter span").textContent = query ? matches + " of " + players.length + " players matched" : "";
         });
       } catch (error) {
         result.replaceChildren();
