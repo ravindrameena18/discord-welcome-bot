@@ -1,4 +1,6 @@
-*{box-sizing:border-box}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:focus:not(:focus-visible){outline:none}
+:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
 :root{color-scheme:dark;--gold:#f6cb70;--line:#303541;--muted:#aeb5c2;scroll-padding-top:82px}
 @media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
 body{background:#10131b;color:#f7f8fb;font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;margin:0}
