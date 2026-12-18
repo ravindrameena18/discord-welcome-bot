@@ -10,7 +10,7 @@ const Tournament = require("../models/Tournament");
 const Wallet = require("../models/Wallet");
 const WalletTransaction = require("../models/WalletTransaction");
 const { model } = require("mongoose");
-const { settleSignupReferral, REFERRAL_REWARD } = require("../services/referrals");
+const { settleSignupReferral } = require("../services/referrals");
 const { normalizePaymentReference, isDuplicatePaymentReference } = require("../services/paymentReference");
 const { isSupportedProof } = require("../services/paymentProof");
 const { canReceiveMail } = require("../services/gyroEmailAddress");
@@ -302,7 +302,7 @@ test("dashboard projection omits private guest fields and only returns current r
     assert.equal((await read("gyro_session=" + "1".repeat(64))).room, null);
 });
 
-test("applying a signup referral credits ₹10 to the new player and ₹5–₹10 to the inviter", async t => {
+test("signup credits independent 1-5 rupee bonuses to both players", async t => {
     const profile = model("ReferralProfile");
     const session = {};
     t.mock.method(profile, "findOneAndUpdate", async (filter, update, options) => {
@@ -334,13 +334,15 @@ test("applying a signup referral credits ₹10 to the new player and ₹5–₹1
     t.mock.method(Wallet.collection, "updateOne", async () => ({ matchedCount: 1, modifiedCount: 1 }));
     assert.equal(await settleSignupReferral(session, "guild", "new-player", "inviter", " ab12 "), "inviter");
     assert.equal(createProfile.mock.callCount(), 1);
+    const welcome = rewards[0].amount;
+    assert.ok(Number.isInteger(welcome) && welcome >= 1 && welcome <= 5);
     const amount = rewards[1].amount;
-    assert.ok(Number.isInteger(amount) && amount >= 5 && amount <= 10);
+    assert.ok(Number.isInteger(amount) && amount >= 1 && amount <= 5);
     assert.deepEqual(rewards.map(reward => [reward._id, reward.userId, reward.amount, reward.status]), [
-        ["welcome:guild:new-player", "new-player", REFERRAL_REWARD, "paid"],
+        ["welcome:guild:new-player", "new-player", welcome, "paid"],
         ["referral-bonus:guild:new-player", "inviter", amount, "paid"]
     ]);
-    assert.deepEqual(credits, [["guild:new-player", REFERRAL_REWARD], ["guild:inviter", amount]]);
+    assert.deepEqual(credits, [["guild:new-player", welcome], ["guild:inviter", amount]]);
 });
 
 test("deposit screenshot type must match its actual image signature", () => {
@@ -439,7 +441,7 @@ test("five new referrals unlock one locked gift each round, including round two"
         assert.ok(gifts.every(row => row.amount >= 15 && row.amount <= 25 && row.userId === "host"));
         const invites = rows.filter(row => row._id.startsWith("referral-bonus:"));
         assert.equal(invites.length, i);
-        assert.ok(invites.every(row => Number.isInteger(row.amount) && row.amount >= 5 && row.amount <= 10));
+        assert.ok(invites.every(row => Number.isInteger(row.amount) && row.amount >= 1 && row.amount <= 5));
         assert.equal(inviterBalance, invites.reduce((sum,row)=>sum+row.amount,0) + gifts.reduce((total,row)=>total+row.amount,0));
     }
     assert.equal(new Set(rows.map(row=>row._id)).size,22);
@@ -457,7 +459,7 @@ test("2% deposit commission preserves paise across repeated deposits", () => {
 test("referral rewards always use the fixed repeatable five-friend offer", async () => {
     const referrals = require("../services/referrals");
     assert.equal(referrals.saveOffer, undefined);
-    assert.deepEqual(await referrals.getOffer(), { rewardMin: 5, reward: 10, welcome: 10,
+    assert.deepEqual(await referrals.getOffer(), { rewardMin: 1, reward: 5, welcome: 5,
         target: 5, min: 15, max: 25, repeat: true, enabled: true });
 });
 

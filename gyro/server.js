@@ -24,7 +24,7 @@ const { DEPOSIT_OFFER_BONUSES } = require("../services/depositOffer");
 const { withWalletTransaction, creditBonusWallet } = require("../services/wallet");
 const { normalizePaymentReference, isDuplicatePaymentReference } = require("../services/paymentReference");
 const { isSupportedProof } = require("../services/paymentProof");
-const { getOffer, referralSummary, consumeReferralPrompt, skipSignupReferral, applySignupReferral } = require("../services/referrals");
+const { getOffer, displayOffer, referralSummary, consumeReferralPrompt, skipSignupReferral, applySignupReferral } = require("../services/referrals");
 
 const publicDir = path.join(__dirname, "public");
 const upload = multer({ limits: { fileSize: MAX_PROOF_BYTES, files: 1, fields: 4, parts: 6, fieldSize: 1024 } }).single("proof");
@@ -250,7 +250,7 @@ function mountGyro(app, client) {
         res.type("png").send(qr);
     });
 
-    api.get("/referral/offer", async (req,res) => res.json(await getOffer(guildId)));
+    api.get("/referral/offer", async (req,res) => res.json(displayOffer(await getOffer(guildId))));
     api.post("/referral", requireAccount, limitRequests(60, 10 * 60 * 1000), async (req, res) => {
         res.json(await referralSummary(guildId, req.gyroUser._id));
     });

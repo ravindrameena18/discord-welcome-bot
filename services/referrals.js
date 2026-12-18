@@ -14,8 +14,8 @@ const schema = new mongoose.Schema({
 });
 const Profile = mongoose.models.ReferralProfile || mongoose.model("ReferralProfile", schema);
 const marker = "GYRO_REFERRALS_V1";
-const REFERRAL_REWARD = 10;
-const referralAmounts = { rewardMin: 5, reward: 10, welcome: REFERRAL_REWARD };
+const REFERRAL_REWARD = 5;
+const referralAmounts = { rewardMin: 1, reward: REFERRAL_REWARD, welcome: REFERRAL_REWARD };
 const defaults = { target: 5, min: 15, max: 25, repeat: true, enabled: true };
 async function getOffer() {
     return { ...referralAmounts, ...defaults };
@@ -47,6 +47,11 @@ async function creditDepositCommission(session, deposit) {
     await creditBonusWallet(session, guildId, owner, credit);
 }
 
+// The player app displays welcome verbatim. Keep settlement limits numeric.
+function displayOffer(offer) {
+    return { ...offer, welcome: offer.rewardMin + "–" + offer.welcome };
+}
+
 async function referralSummary(guildId, userId) {
     const [profile, rows, offer] = await Promise.all([
         getReferralProfile(guildId, userId),
@@ -58,7 +63,7 @@ async function referralSummary(guildId, userId) {
         commission: r._id.startsWith("deposit-commission:"), gift: r._id.startsWith("challenge:"), amount:r.amount, name:r.referralPlayerName, date:r.createdAt
     }));
     return {code:profile.code, qualified:profile.qualified, count:profile.challengeCount || 0,
-        commissionPaise:profile.commissionPaise || 0, total:history.reduce((n,r)=>n+r.amount,0), history, ...offer};
+        commissionPaise:profile.commissionPaise || 0, total:history.reduce((n,r)=>n+r.amount,0), history, ...displayOffer(offer)};
 }
 
 async function ensureReferralPanel(client) {
@@ -274,13 +279,14 @@ async function awardPair(session, guildId, inviteeId, referrerId, code, inviteeN
         }], { session });
         await creditBonusWallet(session, guildId, recipient, amount);
     }
-    await reward(inviteeId, "welcome:"+guildId+":"+inviteeId, offer.welcome);
+    const inviteeAmount = randomInt(offer.rewardMin, offer.welcome + 1);
+    await reward(inviteeId, "welcome:"+guildId+":"+inviteeId, inviteeAmount);
     const inviterAmount = randomInt(offer.rewardMin, offer.reward + 1);
     await reward(referrerId, "referral-bonus:"+guildId+":"+inviteeId, inviterAmount, inviteeName);
     const count = profile.challengeCount;
     if (count % offer.target === 0 && (offer.repeat || count === offer.target)) {
         await reward(referrerId, "challenge:"+guildId+":"+referrerId+":"+count, randomInt(offer.min, offer.max + 1));
     }
-    return { welcome: offer.welcome, reward: inviterAmount };
+    return { welcome: inviteeAmount, reward: inviterAmount };
 }
-module.exports = { creditDepositCommission, splitCommission, getOffer, referralSummary, ensureReferralPanel, showReferral, getReferralProfile, getReferralCodeUsed, getReferralCounterpartId, setCustomReferralCode, markReferralOnboarding, skipSignupReferral, consumeReferralPrompt, applySignupReferral, resolveSignupReferrer, settleSignupReferral, REFERRAL_REWARD };
+module.exports = { displayOffer, creditDepositCommission, splitCommission, getOffer, referralSummary, ensureReferralPanel, showReferral, getReferralProfile, getReferralCodeUsed, getReferralCounterpartId, setCustomReferralCode, markReferralOnboarding, skipSignupReferral, consumeReferralPrompt, applySignupReferral, resolveSignupReferrer, settleSignupReferral, REFERRAL_REWARD };
