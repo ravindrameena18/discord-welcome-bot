@@ -34,4 +34,14 @@ function reservationGuard(size, userId, ids) {
     };
 }
 
-module.exports = { validateRoster, reservationGuard };
+function bookingCapacity(slots, mode, team) {
+    const bookingSize = !team ? 1 : mode === "Squad" ? 4 : mode === "Duo" ? 2 : 0;
+    if (!bookingSize) return { error: "Team entry requires Duo or Squad." };
+    const max = Math.floor(100 / bookingSize);
+    if (!Number.isSafeInteger(slots) || slots < 2 || slots > max) {
+        return { error: "Choose 2 to " + max + (team ? " teams" : " players") + " (maximum 100 players)." };
+    }
+    return { bookingSize, capacity: slots * bookingSize };
+}
+
+module.exports = { bookingCapacity, validateRoster, reservationGuard };

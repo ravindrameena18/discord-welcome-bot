@@ -32,7 +32,7 @@ function amountText(amount) {
     return "₹" + Number(amount).toLocaleString("en-IN");
 }
 
-const { validateRoster, reservationGuard } = require("../services/teamBooking");
+const { bookingCapacity, validateRoster, reservationGuard } = require("../services/teamBooking");
 
 function activeSeatCount(tournament) {
     return tournament.participants.filter(participant => ["pending", "approved"].includes(participant.status)).length * (tournament.bookingSize || 1);
@@ -97,7 +97,8 @@ function buildTournamentEmbed(tournament) {
             { name: "Game type", value: gameType, inline: true },
             { name: "Player format", value: mode || "Not specified", inline: true },
             { name: "Scheduled time", value: "<t:" + timestamp + ":F> (entered in IST)", inline: false },
-            { name: "Seats reserved", value: seats + " / " + tournament.capacity, inline: true },
+            { name: "Seats reserved", value: seats + " / " + tournament.capacity +
+                (tournament.bookingSize > 1 ? " players · " + seats / tournament.bookingSize + " / " + Math.floor(tournament.capacity / tournament.bookingSize) + " teams" : ""), inline: true },
             { name: "Registration", value: status, inline: true },
             { name: "Entry", value: tournament.bookingSize > 1 ? entryText + " per team of " + tournament.bookingSize : entryText, inline: true }
         )
@@ -259,7 +260,7 @@ async function finishTournamentCreation(interaction, details, entryType, entryFe
     if (result.error) return interaction.editReply(result.error);
     const size = details.bookingSize || 1;
     const booking = size === 1 ? "Individual entry" : "Team entry · " + size + " players · " +
-        Math.floor(details.capacity / size) + " full teams · " + (details.capacity % size) + " unused slots";
+        (details.capacity / size) + " teams · " + details.capacity + " total players";
     return interaction.editReply(booking + "\nTournament posted in <#" + config.TOURNAMENT_INFO_CHANNEL_ID + ">. Tournament ID: " + result.tournamentId);
 }
 
@@ -302,13 +303,9 @@ async function handleTournamentCreate(interaction) {
     if (gameType === "Full Map" && !FULL_MAP_FORMATS.includes(mode)) {
         return interaction.reply({ content: "Full Map tournaments need the Solo, Duo, or Squad format.", flags: MessageFlags.Ephemeral });
     }
-    const details = { name, map, startsAt, prizes, gameType, mode, capacity: options.getInteger("slots", true) };
-    if (options.getString("entry-type") === "team") {
-        details.bookingSize = mode === "Squad" ? 4 : mode === "Duo" ? 2 : 0;
-        if (!details.bookingSize || details.capacity < details.bookingSize) {
-            return interaction.reply({ content: "Team entry requires Duo (2 slots) or Squad (4 slots) and space for a full team.", flags: MessageFlags.Ephemeral });
-        }
-    }
+    const booking = bookingCapacity(options.getInteger("slots", true), mode, options.getString("entry-type") === "team");
+    if (booking.error) return interaction.reply({ content: booking.error, flags: MessageFlags.Ephemeral });
+    const details = { name, map, startsAt, prizes, gameType, mode, ...booking };
     return finishTournamentCreation(interaction, details, fee ? "paid" : "free", fee);
 }
 async function handleTournamentJoin(interaction, tournamentId) {

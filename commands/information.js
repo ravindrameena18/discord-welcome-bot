@@ -59,7 +59,7 @@ async function responseFor(interaction, tournamentId, pageIndex) {
             ? `Contact number: ${maskedMobile(phonesById.get(player.userId))}`
             : `Discord ID: ${inline(player.userId)}`;
         return [
-            `**#${player.slotNumber || "—"} · ${inline(player.gameName || "Player")} · ${player.status}**`,
+            `**${tournament.bookingSize > 1 && player.slotNumber ? "Team " + Math.ceil(player.slotNumber / tournament.bookingSize) + " · " : ""}#${player.slotNumber || "—"} · ${inline(player.gameName || "Player")} · ${player.status}**`,
             `Game UID: ${inline(player.gameUid)}`,
             player.teammate ? "Captain · " + identity : identity
         ].join("\n");

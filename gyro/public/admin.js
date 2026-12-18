@@ -690,12 +690,16 @@
       try {
         const { tournament, players } = await api("/tournaments/" + encodeURIComponent(tournamentId) + "/roster");
         if (!result.isConnected) return;
-        const count = `${players.length} registered player${players.length === 1 ? "" : "s"}`;
+        const approved = players.filter(player => player.status === "approved");
+        const count = tournament.bookingSize > 1
+          ? approved.filter(p => p.isCaptain).length + " / " + Math.floor(tournament.capacity / tournament.bookingSize) +
+            " teams · " + approved.length + " / " + tournament.capacity + " players approved · " + players.length + " records"
+          : `${players.length} registered player${players.length === 1 ? "" : "s"}`;
         const team = players.some(player => player.isCaptain !== undefined);
         const rows = players.map(player => `
           <tr>
             ${team ? `<td>${player.slot ? "#" + player.slot : "—"}</td>
-            <td>${player.isCaptain ? "<strong>Captain</strong>" : "With " + escapeHtml(player.captain || "captain")}</td>` : ""}
+            <td>${player.teamNumber ? "Team " + player.teamNumber + " · " : ""}${player.isCaptain ? "<strong>Captain</strong>" : "With " + escapeHtml(player.captain || "captain")}</td>` : ""}
             <td>${escapeHtml(player.name || (team ? "—" : "Not recorded"))}</td>
             <td class="mono">${escapeHtml(player.phone || (team ? "—" : "Not recorded"))}</td>
             <td>${escapeHtml(player.gameName || "Not recorded")}</td>
@@ -706,11 +710,24 @@
           <div class="panel-head"><div><h2 class="panel-title roster-title">${escapeHtml(tournament.name)}</h2>
             <div class="panel-sub">${escapeHtml(date(tournament.startsAt))} · ${statusPill(tournament.status)}</div></div>
             <div class="muted">${count}</div></div>
-          ${rows ? `<div class="table-scroll"><table class="roster-table" aria-label="Tournament registrations">
+          ${rows ? `<div class="panel-head"><label>Find player <input type="search" placeholder="Gaming name or UID"></label><span role="status"></span></div>
+          <div class="table-scroll"><table class="roster-table" aria-label="Tournament registrations">
             <thead><tr>${team ? '<th scope="col">Slot</th><th scope="col">Team</th>' : ""}<th scope="col">Real name</th><th scope="col">Mobile number</th><th scope="col">Gaming name</th><th scope="col">Gaming UID</th><th scope="col">Registration</th></tr></thead>
             <tbody>${rows}</tbody></table></div>` : `<div class="empty">No registrations for this tournament.</div>`}
         </section>`;
-        status.textContent = count + " found.";
+        status.textContent = count;
+        const search = result.querySelector("input[type=search]");
+        const records = result.querySelectorAll("tbody tr");
+        search?.addEventListener("input", () => {
+          const query = search.value.trim().toLowerCase();
+          let matches = 0;
+          records.forEach((row, index) => {
+            const player = players[index];
+            row.hidden = ![player.gameName, player.gameUid].some(value => String(value || "").toLowerCase().includes(query));
+            if (!row.hidden) matches++;
+          });
+          search.closest(".panel-head").querySelector("span").textContent = matches + " of " + players.length;
+        });
       } catch (error) {
         result.replaceChildren();
         status.textContent = error.message || "The roster could not be loaded.";

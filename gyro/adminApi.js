@@ -516,7 +516,7 @@ function mountAdminApi(api, guildId, client) {
         }
 
         const tournament = await Tournament.findOne({ _id: tournamentId, guildId })
-            .select("name status completedAt startsAt bookingSize participants.slotNumber participants.teammates participants.userId participants.gameName participants.gameUid participants.status")
+            .select("name status completedAt startsAt capacity bookingSize participants.slotNumber participants.teammates participants.userId participants.gameName participants.gameUid participants.status")
             .lean();
         if (!tournament) return res.status(404).json({ error: "No tournament was found for that ID." });
 
@@ -531,6 +531,7 @@ function mountAdminApi(api, guildId, client) {
             return [entry, ...(entry.teammates || [])].map((member, i) => ({
                 ...(tournament.bookingSize > 1 ? {
                     slot: entry.slotNumber ? entry.slotNumber + i : null,
+                    teamNumber: entry.slotNumber ? Math.ceil(entry.slotNumber / tournament.bookingSize) : null,
                     captain: entry.gameName,
                     isCaptain: i === 0
                 } : {}),
@@ -544,7 +545,8 @@ function mountAdminApi(api, guildId, client) {
 
         await writeAdminAudit(req.gyroAdmin, "tournament.roster.view", tournamentId, null, { playerCount: players.length });
         res.json({
-            tournament: { id: tournamentId, name: tournament.name, status: effectiveTournamentStatus(tournament), startsAt: tournament.startsAt },
+            tournament: { id: tournamentId, name: tournament.name, status: effectiveTournamentStatus(tournament), startsAt: tournament.startsAt,
+                ...(tournament.bookingSize > 1 ? { bookingSize: tournament.bookingSize, capacity: tournament.capacity } : {}) },
             players
         });
     });
