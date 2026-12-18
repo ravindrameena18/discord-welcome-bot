@@ -49,6 +49,24 @@ function authorized(i) {
 function roster(t) {
     return t.participants.filter(p => p.status === "approved").sort((a,b) => (a.slotNumber || 0) - (b.slotNumber || 0));
 }
+function pageSize(t) {
+    return t.bookingSize > 1 ? 1 : 5;
+}
+function pagePlayers(t, index) {
+    const size = pageSize(t);
+    return roster(t).slice(index * size, (index + 1) * size);
+}
+function teamMembers(t, captain) {
+    const members = [captain, ...(captain.teammates || [])];
+    if (!captain.slotNumber || members.length !== t.bookingSize) return [];
+    return members.map((p, index) => ({
+        slot: captain.slotNumber + index, gameName: p.gameName, gameUid: p.gameUid,
+        key: "member_" + captain.userId + "_" + index
+    }));
+}
+function clean(value) {
+    return String(value || "—").replace(/[\r\n\x60]/g, " ");
+}
 function awardButton(action, label, id, pageIndex, owner, style = ButtonStyle.Secondary) {
     return new ButtonBuilder()
         .setStyle(style)
@@ -57,21 +75,21 @@ function awardButton(action, label, id, pageIndex, owner, style = ButtonStyle.Se
 }
 async function page(i,t,pageIndex,notice = "") {
     const players = roster(t);
-    const slice = players.slice(pageIndex*5,pageIndex*5+5);
+    const slice = pagePlayers(t, pageIndex);
     if (!players.length) {
         const finish = new ActionRowBuilder().addComponents(awardButton("finish", "Finish tournament", t.id, pageIndex, i.user.id, ButtonStyle.Success));
         return i.editReply({content:[notice,"No approved players to credit. Finish this tournament when its results are final."].filter(Boolean).join("\n"), components:[finish]});
     }
     if (!slice.length) return i.editReply({content:"No approved players on this page.",components:[]});
     const paid = await Ledger.find({guildId:i.guildId,tournamentId:t.id,kind:"tournament_win",userId:{$in:slice.map(p=>p.userId)}}).lean();
-    const isLastPage = pageIndex === Math.ceil(players.length/5)-1;
+    const isLastPage = pageIndex === Math.ceil(players.length/pageSize(t))-1;
     const appIds = slice.filter(player=>player.userId.startsWith("gyro_")).map(player=>player.userId);
     const accounts = appIds.length ? await Account.find({_id:{$in:appIds}}).select("_id handle username displayName").lean() : [];
     const accountById = new Map(accounts.map(account=>[account._id,account]));
     const buttons = [];
     if(pageIndex>0) buttons.push(awardButton("page","Previous",t.id,pageIndex-1,i.user.id));
     buttons.push(awardButton("edit","Enter winnings",t.id,pageIndex,i.user.id));
-    if((pageIndex+1)*5<players.length) buttons.push(awardButton("page","Next",t.id,pageIndex+1,i.user.id));
+    if((pageIndex+1)*pageSize(t)<players.length) buttons.push(awardButton("page","Next",t.id,pageIndex+1,i.user.id));
     if(isLastPage) buttons.push(awardButton("finish","Finish tournament",t.id,pageIndex,i.user.id,ButtonStyle.Success));
     const lines = slice.map(p => {
         const win = paid.find(w=>w.userId===p.userId);
@@ -79,9 +97,24 @@ async function page(i,t,pageIndex,notice = "") {
         const identity = p.userId.startsWith("gyro_")
             ? "Gyro · " + (account?.displayName || (account?.handle || account?.username ? "@" + (account.handle || account.username) : "account"))
             : "<@" + p.userId + ">";
+        if (t.bookingSize > 1) {
+            const members = teamMembers(t, p);
+            const lines = members.map(m => {
+                const part = win?.prizeBreakdown?.find(row => row.slot === m.slot);
+                return "#" + m.slot + " · `" + clean(m.gameName) + "` · UID `" + clean(m.gameUid) + "`" +
+                    (part ? " · ₹" + part.amount : "");
+            });
+            return [
+                "**Team " + (pageIndex + 1) + " of " + players.length + "** · " + (players.length * t.bookingSize) + " approved players",
+                ...lines,
+                "Captain wallet: " + identity + " · " + (win ? "Credited ₹" + win.amount : "Unpaid"),
+                !members.length ? "Incomplete roster. Credit blocked." : win ? "" :
+                    "Enter every player's prize together. The total goes to the captain once. Use 0 for no prize."
+            ].filter(Boolean).join("\n");
+        }
         return "#" + (p.slotNumber || "—") + " " + (p.gameName || "Player") + " · " + identity + " · " + (win ? "Credited ₹"+win.amount : "Unpaid");
     });
-    return i.editReply({content:[notice,"**"+t.name+"** · Page "+(pageIndex+1)+"/"+Math.ceil(players.length/5),...lines].filter(Boolean).join("\n"),components:[new ActionRowBuilder().addComponents(buttons)],allowedMentions:{parse:[]}});
+    return i.editReply({content:[notice,"**"+t.name+"** · Page "+(pageIndex+1)+"/"+Math.ceil(players.length/pageSize(t)),...lines].filter(Boolean).join("\n"),components:[new ActionRowBuilder().addComponents(buttons)],allowedMentions:{parse:[]}});
 }
 
 module.exports = {
@@ -128,10 +161,24 @@ module.exports = {
         if(action==="edit"){
             const t=await Tournament.findOne(filter);
             if(!t) return i.reply({...privateReply,content:"Tournament no longer available."});
-            const players=roster(t).slice(Number(n)*5,Number(n)*5+5);
+            const players=pagePlayers(t, Number(n));
             const paid=await Ledger.distinct("userId",{guildId:i.guildId,tournamentId:id,kind:"tournament_win"});
             const eligible=players.filter(p=>!paid.includes(p.userId));
             if(!eligible.length) return i.reply({...privateReply,content:"Everyone on this page was already credited."});
+            if (t.bookingSize > 1) {
+                const captain = eligible[0];
+                const members = teamMembers(t, captain);
+                if (!members.length) return i.reply({...privateReply, content:"Incomplete team roster. Nothing credited."});
+                const form = new ModalBuilder().setCustomId(["award","team",id,n,owner].join(":"))
+                    .setTitle(("Total to captain: " + captain.gameName).slice(0,45));
+                for (const m of members) {
+                    form.addLabelComponents(new LabelBuilder().setLabel(("#" + m.slot + " " + m.gameName).slice(0,45))
+                        .setDescription("UID " + m.gameUid + " · ₹0 for no prize")
+                        .setTextInputComponent(new TextInputBuilder().setCustomId(m.key).setStyle(TextInputStyle.Short)
+                            .setRequired(true).setMaxLength(9).setPlaceholder("Whole rupees · one payout per team")));
+                }
+                return i.showModal(form);
+            }
             const modal=new ModalBuilder().setCustomId(["award","save",id,n,owner].join(":")).setTitle("Credit winnings in rupees");
             for(const p of eligible) modal.addLabelComponents(new LabelBuilder().setLabel(("#"+(p.slotNumber||"—")+" "+(p.gameName||p.userId)).slice(0,45))
                 .setTextInputComponent(new TextInputBuilder().setCustomId(p.userId).setStyle(TextInputStyle.Short).setRequired(false).setMaxLength(9).setPlaceholder("Whole rupees; leave blank to skip")));
@@ -142,7 +189,22 @@ module.exports = {
         if(!t) return i.editReply({content:"Tournament no longer available.",components:[]});
         if(action==="page") return page(i,t,Number(n));
         const awards=[];
-        for(const p of roster(t).slice(Number(n)*5,Number(n)*5+5)){
+        if (t.bookingSize > 1) {
+            const captain = pagePlayers(t, Number(n))[0];
+            const members = captain && teamMembers(t, captain);
+            if (action !== "team" || !members?.length || members.some(m => !i.fields.fields.has(m.key))) {
+                return page(i,t,Number(n),"This form is out of date. Nothing credited. Reopen /add.");
+            }
+            const prizeBreakdown = [];
+            for (const member of members) {
+                const raw = i.fields.getTextInputValue(member.key).trim();
+                if (!/^(0|[1-9]\d{0,8})$/.test(raw)) return page(i,t,Number(n),"Enter whole rupees or 0 for each player. Nothing credited.");
+                prizeBreakdown.push({ slot: member.slot, amount: Number(raw) });
+            }
+            const amount = prizeBreakdown.reduce((sum, p) => sum + p.amount, 0);
+            if (!amount || amount > 999999999) return page(i,t,Number(n),"Team total must be ₹1–₹999999999. Nothing credited.");
+            awards.push({ userId: captain.userId, amount, prizeBreakdown });
+        } else for(const p of pagePlayers(t, Number(n))){
             if(!i.fields.fields.has(p.userId)) continue;
             const raw=i.fields.getTextInputValue(p.userId).trim();
             if(!raw || raw==="0") continue;
@@ -170,6 +232,10 @@ module.exports = {
             name:t.name
         })));
         const notice = await proofNotice(i.guild,t);
+        if (t.bookingSize > 1) {
+            const summary = credited.length ? "Captain credited ₹" + credited[0].amount + "." : "Already paid. No new credit.";
+            return page(i,t,Number(n),summary + " " + notice);
+        }
         return page(i,t,Number(n),"Players credited: "+credited.length+". "+notice);
     }
 };

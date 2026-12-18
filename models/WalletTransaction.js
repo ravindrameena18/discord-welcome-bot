@@ -18,6 +18,10 @@ const walletTransactionSchema = new mongoose.Schema({
     upiId: { type: String, default: null },
     proofUrl: { type: String, default: null },
     proofFileName: { type: String, default: null },
+    prizeBreakdown: { type: [new mongoose.Schema({
+        slot: { type: Number, required: true, min: 1 },
+        amount: { type: Number, required: true, min: 0 }
+    }, { _id: false })], default: undefined },
     proofBatch: String,
     proofPosted: Boolean,
     tournamentName: String,

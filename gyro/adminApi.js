@@ -516,7 +516,7 @@ function mountAdminApi(api, guildId, client) {
         }
 
         const tournament = await Tournament.findOne({ _id: tournamentId, guildId })
-            .select("name status completedAt startsAt participants.teammates participants.userId participants.gameName participants.gameUid participants.status")
+            .select("name status completedAt startsAt bookingSize participants.slotNumber participants.teammates participants.userId participants.gameName participants.gameUid participants.status")
             .lean();
         if (!tournament) return res.status(404).json({ error: "No tournament was found for that ID." });
 
@@ -526,10 +526,15 @@ function mountAdminApi(api, guildId, client) {
             ? await Account.find({ _id: { $in: [...entries.keys()] } }).select("_id displayName phone").lean()
             : [];
         const accountsById = new Map(accounts.map(account => [account._id, account]));
-        const players = [...entries.values()].flatMap(entry => {
+        const players = [...entries.values()].sort((a,b) => (a.slotNumber || Infinity) - (b.slotNumber || Infinity)).flatMap(entry => {
             const account = accountsById.get(entry.userId);
             return [entry, ...(entry.teammates || [])].map((member, i) => ({
-                name: i ? "Captain: " + (account?.displayName || entry.gameName) : account?.displayName || null,
+                ...(tournament.bookingSize > 1 ? {
+                    slot: entry.slotNumber ? entry.slotNumber + i : null,
+                    captain: entry.gameName,
+                    isCaptain: i === 0
+                } : {}),
+                name: i ? null : account?.displayName || null,
                 phone: i ? null : account?.phone || null,
                 gameName: member.gameName || null,
                 gameUid: member.gameUid || null,

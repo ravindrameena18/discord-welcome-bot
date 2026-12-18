@@ -691,10 +691,13 @@
         const { tournament, players } = await api("/tournaments/" + encodeURIComponent(tournamentId) + "/roster");
         if (!result.isConnected) return;
         const count = `${players.length} registered player${players.length === 1 ? "" : "s"}`;
+        const team = players.some(player => player.isCaptain !== undefined);
         const rows = players.map(player => `
           <tr>
-            <td>${escapeHtml(player.name || "Not recorded")}</td>
-            <td class="mono">${escapeHtml(player.phone || "Not recorded")}</td>
+            ${team ? `<td>${player.slot ? "#" + player.slot : "—"}</td>
+            <td>${player.isCaptain ? "<strong>Captain</strong>" : "With " + escapeHtml(player.captain || "captain")}</td>` : ""}
+            <td>${escapeHtml(player.name || (team ? "—" : "Not recorded"))}</td>
+            <td class="mono">${escapeHtml(player.phone || (team ? "—" : "Not recorded"))}</td>
             <td>${escapeHtml(player.gameName || "Not recorded")}</td>
             <td class="mono">${escapeHtml(player.gameUid || "Not recorded")}</td>
             <td>${statusPill(player.status)}</td>
@@ -704,7 +707,7 @@
             <div class="panel-sub">${escapeHtml(date(tournament.startsAt))} · ${statusPill(tournament.status)}</div></div>
             <div class="muted">${count}</div></div>
           ${rows ? `<div class="table-scroll"><table class="roster-table" aria-label="Tournament registrations">
-            <thead><tr><th scope="col">Real name</th><th scope="col">Mobile number</th><th scope="col">Gaming name</th><th scope="col">Gaming UID</th><th scope="col">Registration</th></tr></thead>
+            <thead><tr>${team ? '<th scope="col">Slot</th><th scope="col">Team</th>' : ""}<th scope="col">Real name</th><th scope="col">Mobile number</th><th scope="col">Gaming name</th><th scope="col">Gaming UID</th><th scope="col">Registration</th></tr></thead>
             <tbody>${rows}</tbody></table></div>` : `<div class="empty">No registrations for this tournament.</div>`}
         </section>`;
         status.textContent = count + " found.";
