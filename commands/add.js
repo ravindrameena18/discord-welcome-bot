@@ -56,12 +56,10 @@ function pagePlayers(t, index) {
     const size = pageSize(t);
     return roster(t).slice(index * size, (index + 1) * size);
 }
-function teamPrizeSlots(t, captain) {
-    if (!captain.slotNumber || 1 + (captain.teammates?.length || 0) !== t.bookingSize) return [];
-    return Array.from({ length: t.bookingSize }, (_, index) => ({
-        slot: captain.slotNumber + index,
-        key: "member_" + captain.userId + "_" + index
-    }));
+function teamTotalKey(t, captain) {
+    if (!captain?.slotNumber || 1 + (captain.teammates?.length || 0) !== t.bookingSize) return null;
+    // Bind the amount to the booking owner, even if the roster changes while the form is open.
+    return "total_" + captain.userId;
 }
 function clean(value) {
     return String(value || "—").replace(/[\r\n\x60]/g, " ");
@@ -101,8 +99,8 @@ async function page(i,t,pageIndex,notice = "") {
                 "**Team " + (pageIndex + 1) + " of " + players.length + "**",
                 "Captain #" + (p.slotNumber || "—") + " · `" + clean(p.gameName) + "` · UID `" + clean(p.gameUid) + "`",
                 "Captain wallet: " + identity + " · " + (win ? "Credited ₹" + win.amount : "Unpaid"),
-                !teamPrizeSlots(t, p).length ? "Incomplete roster. Credit blocked." : win ? "" :
-                    "Enter prizes by slot. The team total goes to the captain once."
+                !teamTotalKey(t, p) ? "Incomplete roster. Credit blocked." : win ? "" :
+                    "Enter one team total. The full amount goes to the captain’s wallet."
             ].filter(Boolean).join("\n");
         }
         return "#" + (p.slotNumber || "—") + " " + (p.gameName || "Player") + " · " + identity + " · " + (win ? "Credited ₹"+win.amount : "Unpaid");
@@ -160,17 +158,14 @@ module.exports = {
             if(!eligible.length) return i.reply({...privateReply,content:"Everyone on this page was already credited."});
             if (t.bookingSize > 1) {
                 const captain = eligible[0];
-                const slots = teamPrizeSlots(t, captain);
-                if (!slots.length) return i.reply({...privateReply, content:"Incomplete team roster. Nothing credited."});
+                const key = teamTotalKey(t, captain);
+                if (!key) return i.reply({...privateReply, content:"Incomplete team roster. Nothing credited."});
                 const form = new ModalBuilder().setCustomId(["award","team",id,n,owner].join(":"))
-                    .setTitle(("Total to captain: " + captain.gameName).slice(0,45));
-                for (const {slot, key} of slots) {
-                    const isCaptain = slot === captain.slotNumber;
-                    form.addLabelComponents(new LabelBuilder().setLabel("Slot #" + slot + (isCaptain ? " · Captain" : ""))
-                        .setDescription((isCaptain ? "UID " + clean(captain.gameUid) + " · " : "") + "₹0 for no prize")
+                    .setTitle(("Captain: " + clean(captain.gameName)).slice(0,45))
+                    .addLabelComponents(new LabelBuilder().setLabel("Total team winnings (₹)")
+                        .setDescription("Captain UID " + clean(captain.gameUid) + " · Paid once to the captain")
                         .setTextInputComponent(new TextInputBuilder().setCustomId(key).setStyle(TextInputStyle.Short)
-                            .setRequired(true).setMaxLength(9).setPlaceholder("Whole rupees · one payout per team")));
-                }
+                            .setRequired(true).setMaxLength(9).setPlaceholder("Enter the total in whole rupees")));
                 return i.showModal(form);
             }
             const modal=new ModalBuilder().setCustomId(["award","save",id,n,owner].join(":")).setTitle("Credit winnings in rupees");
@@ -185,19 +180,13 @@ module.exports = {
         const awards=[];
         if (t.bookingSize > 1) {
             const captain = pagePlayers(t, Number(n))[0];
-            const slots = captain && teamPrizeSlots(t, captain);
-            if (action !== "team" || !slots?.length || slots.some(s => !i.fields.fields.has(s.key))) {
+            const key = teamTotalKey(t, captain);
+            if (action !== "team" || !key || !i.fields?.fields.has(key)) {
                 return page(i,t,Number(n),"This form is out of date. Nothing credited. Reopen /add.");
             }
-            const prizeBreakdown = [];
-            for (const {slot, key} of slots) {
-                const raw = i.fields.getTextInputValue(key).trim();
-                if (!/^(0|[1-9]\d{0,8})$/.test(raw)) return page(i,t,Number(n),"Enter whole rupees or 0 for each player. Nothing credited.");
-                prizeBreakdown.push({ slot, amount: Number(raw) });
-            }
-            const amount = prizeBreakdown.reduce((sum, p) => sum + p.amount, 0);
-            if (!amount || amount > 999999999) return page(i,t,Number(n),"Team total must be ₹1–₹999999999. Nothing credited.");
-            awards.push({ userId: captain.userId, amount, prizeBreakdown });
+            const raw = i.fields.getTextInputValue(key).trim();
+            if (!/^[1-9]\d{0,8}$/.test(raw)) return page(i,t,Number(n),"Enter the team total in positive whole rupees. Nothing credited.");
+            awards.push({ userId: captain.userId, amount: Number(raw) });
         } else for(const p of pagePlayers(t, Number(n))){
             if(!i.fields.fields.has(p.userId)) continue;
             const raw=i.fields.getTextInputValue(p.userId).trim();
