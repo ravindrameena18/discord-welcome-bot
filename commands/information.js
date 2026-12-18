@@ -36,6 +36,10 @@ async function responseFor(interaction, tournamentId, pageIndex) {
 
     const players = tournament.participants
         .filter(player => player.status === "approved" || player.status === "pending")
+        .flatMap(p => [p, ...(p.teammates || []).map((member, i) => ({
+            userId: p.userId, gameName: member.gameName, gameUid: member.gameUid, teammate: true,
+            status: p.status, joinedAt: p.joinedAt, slotNumber: p.slotNumber ? p.slotNumber + i + 1 : null
+        }))])
         .sort((a, b) => (a.slotNumber || Number.MAX_SAFE_INTEGER) - (b.slotNumber || Number.MAX_SAFE_INTEGER) ||
             new Date(a.joinedAt || 0) - new Date(b.joinedAt || 0));
     if (!players.length) {
@@ -57,7 +61,7 @@ async function responseFor(interaction, tournamentId, pageIndex) {
         return [
             `**#${player.slotNumber || "—"} · ${inline(player.gameName || "Player")} · ${player.status}**`,
             `Game UID: ${inline(player.gameUid)}`,
-            identity
+            player.teammate ? "Captain · " + identity : identity
         ].join("\n");
     });
     const content = [

@@ -32,11 +32,13 @@ function amountText(amount) {
     return "₹" + Number(amount).toLocaleString("en-IN");
 }
 
+const { validateRoster, reservationGuard } = require("../services/teamBooking");
+
 function activeSeatCount(tournament) {
-    return tournament.participants.filter(participant => ["pending", "approved"].includes(participant.status)).length;
+    return tournament.participants.filter(participant => ["pending", "approved"].includes(participant.status)).length * (tournament.bookingSize || 1);
 }
 
-function buildJoinModal(tournamentId, announcementMessageId) {
+function buildJoinModal(tournamentId, announcementMessageId, size = 1) {
     const input = (customId, placeholder, maxLength) => new TextInputBuilder()
         .setCustomId(customId)
         .setStyle(TextInputStyle.Short)
@@ -45,7 +47,7 @@ function buildJoinModal(tournamentId, announcementMessageId) {
         .setMaxLength(maxLength)
         .setPlaceholder(placeholder);
 
-    return new ModalBuilder()
+    const modal = new ModalBuilder()
         .setCustomId("tournament:join-form:" + tournamentId + ":" + announcementMessageId)
         .setTitle("Tournament Join Details")
         .addLabelComponents(
@@ -58,6 +60,12 @@ function buildJoinModal(tournamentId, announcementMessageId) {
                 .setDescription("Enter the UID exactly as shown on your game profile.")
                 .setTextInputComponent(input("game_uid", "Your game UID", 32))
         );
+    for (let i = 2; i <= size; i++) {
+        modal.addLabelComponents(new LabelBuilder().setLabel("Player " + i + " · Name | UID")
+            .setDescription("Separate the game name and UID with |")
+            .setTextInputComponent(input("member_" + i, "Example: Nova | 123456789", 100)));
+    }
+    return modal;
 }
 
 function codeField(value) {
@@ -80,7 +88,9 @@ function buildTournamentEmbed(tournament) {
     return new EmbedBuilder()
         .setColor(lifecycleStatus === "open" ? "Blue" : lifecycleStatus === "ongoing" ? "Gold" : "Grey")
         .setTitle("🏆 " + tournament.name)
-        .setDescription(description)
+        .setDescription(tournament.bookingSize > 1
+            ? "Captain: press **Join Now** and enter all " + tournament.bookingSize + " players. One fee covers the entire team. Rejection refunds the captain. Room details go to the captain."
+            : description)
         .addFields(
             prizeField(tournament),
             { name: "Map", value: tournament.map, inline: true },
@@ -89,13 +99,13 @@ function buildTournamentEmbed(tournament) {
             { name: "Scheduled time", value: "<t:" + timestamp + ":F> (entered in IST)", inline: false },
             { name: "Seats reserved", value: seats + " / " + tournament.capacity, inline: true },
             { name: "Registration", value: status, inline: true },
-            { name: "Entry", value: entryText, inline: true }
+            { name: "Entry", value: tournament.bookingSize > 1 ? entryText + " per team of " + tournament.bookingSize : entryText, inline: true }
         )
         .setFooter({ text: "Tournament ID: " + tournament._id });
 }
 
 function buildJoinComponents(tournament) {
-    const full = activeSeatCount(tournament) >= tournament.capacity;
+    const full = activeSeatCount(tournament) + (tournament.bookingSize || 1) > tournament.capacity;
     const disabled = tournament.status !== "open" || full;
 
     return [new ActionRowBuilder().addComponents(
@@ -123,7 +133,9 @@ function buildReviewEmbed(tournament, participant, status, appAccount) {
         .setColor(color)
         .setTitle("Tournament RSVP review")
         .setDescription(
-            tournament.entryType === "paid"
+            tournament.bookingSize > 1
+                ? "One team of " + tournament.bookingSize + " players. Review all IDs together. Any held fee is refunded once on rejection."
+                : tournament.entryType === "paid"
                 ? "A player requested entry. The fee has been held from their wallet. Approving confirms the roster; rejecting refunds the fee."
                 : "A player requested a free seat. Approving selects them for the locked tournament roster."
         )
@@ -245,7 +257,10 @@ async function finishTournamentCreation(interaction, details, entryType, entryFe
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const result = await createTournamentAnnouncement(interaction, details, entryType, entryFee);
     if (result.error) return interaction.editReply(result.error);
-    return interaction.editReply("Tournament posted in <#" + config.TOURNAMENT_INFO_CHANNEL_ID + ">. Tournament ID: " + result.tournamentId);
+    const size = details.bookingSize || 1;
+    const booking = size === 1 ? "Individual entry" : "Team entry · " + size + " players · " +
+        Math.floor(details.capacity / size) + " full teams · " + (details.capacity % size) + " unused slots";
+    return interaction.editReply(booking + "\nTournament posted in <#" + config.TOURNAMENT_INFO_CHANNEL_ID + ">. Tournament ID: " + result.tournamentId);
 }
 
 async function handleTournamentCreate(interaction) {
@@ -288,6 +303,12 @@ async function handleTournamentCreate(interaction) {
         return interaction.reply({ content: "Full Map tournaments need the Solo, Duo, or Squad format.", flags: MessageFlags.Ephemeral });
     }
     const details = { name, map, startsAt, prizes, gameType, mode, capacity: options.getInteger("slots", true) };
+    if (options.getString("entry-type") === "team") {
+        details.bookingSize = mode === "Squad" ? 4 : mode === "Duo" ? 2 : 0;
+        if (!details.bookingSize || details.capacity < details.bookingSize) {
+            return interaction.reply({ content: "Team entry requires Duo (2 slots) or Squad (4 slots) and space for a full team.", flags: MessageFlags.Ephemeral });
+        }
+    }
     return finishTournamentCreation(interaction, details, fee ? "paid" : "free", fee);
 }
 async function handleTournamentJoin(interaction, tournamentId) {
@@ -303,7 +324,7 @@ async function handleTournamentJoin(interaction, tournamentId) {
         guildId: interaction.guildId,
         channelId: interaction.channelId,
         messageId: interaction.message.id
-    }).select("participants.status participants.userId").lean();
+    }).select("bookingSize participants.status participants.userId").lean();
     if (!tournament) {
         return interaction.reply({ content: "This tournament announcement could not be found.", flags: MessageFlags.Ephemeral });
     }
@@ -315,7 +336,7 @@ async function handleTournamentJoin(interaction, tournamentId) {
         });
     }
 
-    return interaction.showModal(buildJoinModal(tournamentId, interaction.message.id));
+    return interaction.showModal(buildJoinModal(tournamentId, interaction.message.id, tournament.bookingSize));
 }
 
 async function handleTournamentJoinSubmit(interaction, tournamentId, announcementMessageId) {
@@ -338,14 +359,24 @@ async function handleTournamentJoinSubmit(interaction, tournamentId, announcemen
     if (!tournament || tournament.channelId !== interaction.channelId || tournament.messageId !== announcementMessageId) {
         return interaction.editReply("This tournament announcement could not be found.");
     }
-    const result = await submitTournamentJoin(interaction.client, tournament, interaction.user.id, gameName, gameUid);
+    const teammates = [];
+    for (let i = 2; i <= tournament.bookingSize; i++) {
+        const raw = interaction.fields.getTextInputValue("member_" + i);
+        const split = raw.lastIndexOf("|");
+        if (split < 1) return interaction.editReply("Use Name | UID for player " + i + ".");
+        teammates.push({ gameName: raw.slice(0, split), gameUid: raw.slice(split + 1) });
+    }
+    const result = await submitTournamentJoin(interaction.client, tournament, interaction.user.id, gameName, gameUid, { teammates });
     return interaction.editReply(result.message);
 }
 
-async function submitTournamentJoin(client, tournament, userId, gameName, gameUid, { fromGyro = false } = {}) {
+async function submitTournamentJoin(client, tournament, userId, gameName, gameUid, { fromGyro = false, teammates = [] } = {}) {
     const { guildId, _id: tournamentId } = tournament;
     if (tournament.cupRules && +tournament.startsAt <= Date.now())
         return { ok:false, message:"New Year Cup registration is closed." };
+    const size = tournament.bookingSize || 1;
+    const roster = validateRoster(size, gameName, gameUid, teammates);
+    if (roster.error) return { ok: false, message: roster.error };
     const appPlayer = userId.startsWith("gyro_");
     const reply = message => ({ ok: false, message });
     const success = message => ({ ok: true, message });
@@ -353,9 +384,9 @@ async function submitTournamentJoin(client, tournament, userId, gameName, gameUi
         await refreshTournamentPost(client, tournament);
         return reply("RSVPs for this tournament are closed.");
     }
-    if (activeSeatCount(tournament) >= tournament.capacity) {
+    if (activeSeatCount(tournament) + (tournament.bookingSize || 1) > tournament.capacity) {
         await refreshTournamentPost(client, tournament);
-        return reply("All tournament seats are currently reserved.");
+        return reply(size > 1 ? "Not enough seats for a full team." : "All tournament seats are currently reserved.");
     }
 
     const staffChannel = await client.channels.fetch(config.TOURNAMENT_STAFF_CHANNEL_ID).catch(() => null);
@@ -372,17 +403,7 @@ async function submitTournamentJoin(client, tournament, userId, gameName, gameUi
         entryType: tournament.entryType,
         entryFee: tournament.entryFee,
         ...(tournament.cupRules ? {startsAt:{$gt:now,$eq:tournament.startsAt}, map:tournament.map} : {}),
-        participants: { $not: { $elemMatch: { userId, status: { $in: ["pending", "approved"] } } } },
-        $expr: {
-            $lt: [
-                { $size: { $filter: {
-                    input: { $ifNull: ["$participants", []] },
-                    as: "participant",
-                    cond: { $in: ["$$participant.status", ["pending", "approved"]] }
-                } } },
-                "$capacity"
-            ]
-        }
+        ...reservationGuard(size, userId, roster.ids)
     };
 
     let reservation;
@@ -393,6 +414,7 @@ async function submitTournamentJoin(client, tournament, userId, gameName, gameUi
                     userId,
                     gameName,
                     gameUid,
+                    ...(size > 1 ? { teammates: roster.members } : {}),
                     status: "pending",
                     joinedAt: now,
                     walletTransactionId
@@ -450,7 +472,7 @@ async function submitTournamentJoin(client, tournament, userId, gameName, gameUi
             return reply("RSVPs for this tournament are closed.");
         }
         await refreshTournamentPost(client, latest);
-        return reply("All tournament seats are currently reserved.");
+        return reply(size > 1 ? "Not enough slots or a gaming UID is already registered." : "All tournament seats are currently reserved.");
     }
 
     let reviewMessage = null;
@@ -503,6 +525,8 @@ async function submitTournamentJoin(client, tournament, userId, gameName, gameUi
         await Tournament.findOne({ _id: tournamentId, guildId })
     );
     void notifyAdmins(guildId, "tournament_entry_request", { id: `${tournamentId}:${userId}` });
+    if (size > 1) return success("Staff received all " + size + " players. " +
+        (walletTransactionId ? amountText(tournament.entryFee) + " held once for the team." : "Free team entry."));
     return success(tournament.entryType === "paid"
         ? "Your request for " + codeField(gameName) + " (UID " + codeField(gameUid) + ") was sent to staff. " + amountText(tournament.entryFee) + " is held from your wallet and will be refunded if your request is rejected."
         : "Your entry request for " + codeField(gameName) + " (UID " + codeField(gameUid) + ") was sent to staff for approval.");
@@ -554,7 +578,7 @@ async function handleTournamentReview(interaction, tournamentId, userId, decisio
             const participant = updated.participants.find(entry => entry.userId === userId && entry.reviewMessageId === interaction.message.id);
             if (!participant) throw new Error("Approved RSVP participant was not found after the status update.");
             if (status === "approved") {
-                const slotNumber = updated.participants.filter(entry => entry.status === "approved").length;
+                const slotNumber = (updated.participants.filter(entry => entry.status === "approved").length - 1) * (updated.bookingSize || 1) + 1;
                 const slotUpdate = await Tournament.updateOne({
                     _id: tournamentId,
                     guildId: interaction.guildId,
@@ -628,7 +652,7 @@ async function handleTournamentReview(interaction, tournamentId, userId, decisio
         const approved = status === "approved";
         const slotNumber = assignedSlotNumber(tournament, participant);
         const description = approved
-            ? "Your seat is confirmed as **slot #" + slotNumber + " / " + tournament.capacity + "**. Join using this exact Gaming ID and UID; incorrect details may result in removal. Staff will send the custom-room ID and password privately when they are ready."
+            ? "Your entry is confirmed · **slot #" + slotNumber + (participant.teammates?.length ? "–" + (slotNumber + participant.teammates.length) : "") + " / " + tournament.capacity + "**. Join using this exact Gaming ID and UID; incorrect details may result in removal. Staff will send the custom-room ID and password privately when they are ready."
             : participant.walletTransactionId
                 ? "Your entry was not approved. " + amountText(original.entryFee) + " has been refunded to your wallet."
                 : "Your entry request was not approved. Contact staff if you need help.";

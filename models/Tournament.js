@@ -2,6 +2,10 @@ const mongoose = require("mongoose");
 
 const participantSchema = new mongoose.Schema({
     userId: { type: String, required: true },
+    teammates: { type: [new mongoose.Schema({
+        gameName: { type: String, required: true, maxlength: 64 },
+        gameUid: { type: String, required: true, maxlength: 32 }
+    }, { _id: false })], default: undefined },
     gameName: { type: String, default: "" },
     gameUid: { type: String, default: "" },
     status: { type: String, enum: ["pending", "approved", "rejected"], required: true },
@@ -30,6 +34,7 @@ const tournamentSchema = new mongoose.Schema({
     map: { type: String, required: true, trim: true },
     gameType: { type: String, trim: true, default: "" },
     mode: { type: String, required: true },
+    bookingSize: { type: Number, enum: [1, 2, 4], default: 1, immutable: true },
     entryType: { type: String, enum: ["free", "paid"], default: "free" },
     prizes: { perKill: Number, pool: Number, first: Number, second: Number, third: Number },
     entryFee: { type: Number, min: 0, default: 0 },

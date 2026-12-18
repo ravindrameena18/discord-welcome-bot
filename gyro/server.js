@@ -70,12 +70,14 @@ function tournamentView(tournament, userId) {
     return {
         id, name, map, gameType, mode, entryType, entryFee, prizes, startsAt, capacity, status: lifecycleStatus, room,
         ...(tournament.cupRules && lifecycleStatus !== "closed" ? {cupRules:tournament.cupRules} : {}),
-        reserved: participants.filter(active).length,
+        bookingSize: tournament.bookingSize || 1,
+        reserved: participants.filter(active).length * (tournament.bookingSize || 1),
         entry: entry ? {
             status: entry.status,
             slot: assignedSlotNumber(tournament, entry),
             gameName: entry.gameName,
-            gameUid: entry.gameUid
+            gameUid: entry.gameUid,
+            ...(entry.teammates?.length ? { teammates: entry.teammates } : {})
         } : null
     };
 }
@@ -115,7 +117,7 @@ function mountGyro(app, client) {
         const routes = ["/gyro/" + file];
         if (file === "index.html") routes.push("/gyro/");
         app.get(routes, (req, res, next) => {
-            const version = { "app.js": "home-36", "gyro.css": "web-42" }[file];
+            const version = { "app.js": "team-1", "gyro.css": "web-42" }[file];
             if (version && req.query.v === version) res.set("Cache-Control", "public, max-age=86400, immutable");
             res.vary("Accept-Encoding");
             if (req.get("Range") || !req.get("Accept-Encoding") || req.acceptsEncodings("gzip", "identity") !== "gzip") return next();
@@ -166,8 +168,8 @@ function mountGyro(app, client) {
         const visibility = [{ startsAt: { $gte: new Date(Date.now() - 7 * 86400000) } }];
         visibility.push({ status: "ongoing" }, { status: "closed", completedAt: null });
         if (user) visibility.push({ participants: { $elemMatch: { userId: user._id, status: { $in: ["pending", "approved"] } } } });
-        const tournamentFields = "name cupRules map gameType mode entryType entryFee prizes startsAt capacity status completedAt participants.status";
-        const privateFields = " participants.userId participants.gameName participants.gameUid participants.slotNumber participants.reviewedAt participants.joinedAt participants.reviewMessageId roomCredentials";
+        const tournamentFields = "bookingSize name cupRules map gameType mode entryType entryFee prizes startsAt capacity status completedAt participants.status";
+        const privateFields = " participants.teammates participants.userId participants.gameName participants.gameUid participants.slotNumber participants.reviewedAt participants.joinedAt participants.reviewMessageId roomCredentials";
         const fields = tournamentFields + (user ? privateFields : "");
         const [openTournaments, recentTournaments, wallet, activity, matchHistory, referral, lastEntries] = await Promise.all([
             Tournament.find({ guildId, status: "open" }).select(fields).sort({ startsAt: -1 }).lean(),
@@ -434,7 +436,7 @@ function mountGyro(app, client) {
         const tournament = await Tournament.findOne({ _id: req.params.id, guildId });
         if (!tournament) return res.status(404).json({ error: "Tournament not found." });
         if (!client.isReady()) return res.status(503).json({ error: "Tournament registration is temporarily unavailable." });
-        const result = await submitTournamentJoin(client, tournament, req.gyroUser._id, gameName, gameUid, { fromGyro: true });
+        const result = await submitTournamentJoin(client, tournament, req.gyroUser._id, gameName, gameUid, { fromGyro: true, teammates: req.body?.teammates });
         if (!result.ok) return res.status(409).json({ error: result.message });
         res.status(201).json({ message: "Entry request sent for approval." });
     });

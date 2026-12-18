@@ -516,7 +516,7 @@ function mountAdminApi(api, guildId, client) {
         }
 
         const tournament = await Tournament.findOne({ _id: tournamentId, guildId })
-            .select("name status completedAt startsAt participants.userId participants.gameName participants.gameUid participants.status")
+            .select("name status completedAt startsAt participants.teammates participants.userId participants.gameName participants.gameUid participants.status")
             .lean();
         if (!tournament) return res.status(404).json({ error: "No tournament was found for that ID." });
 
@@ -526,15 +526,15 @@ function mountAdminApi(api, guildId, client) {
             ? await Account.find({ _id: { $in: [...entries.keys()] } }).select("_id displayName phone").lean()
             : [];
         const accountsById = new Map(accounts.map(account => [account._id, account]));
-        const players = [...entries.values()].map(entry => {
+        const players = [...entries.values()].flatMap(entry => {
             const account = accountsById.get(entry.userId);
-            return {
-                name: account?.displayName || null,
-                phone: account?.phone || null,
-                gameName: entry.gameName || null,
-                gameUid: entry.gameUid || null,
+            return [entry, ...(entry.teammates || [])].map((member, i) => ({
+                name: i ? "Captain: " + (account?.displayName || entry.gameName) : account?.displayName || null,
+                phone: i ? null : account?.phone || null,
+                gameName: member.gameName || null,
+                gameUid: member.gameUid || null,
                 status: entry.status
-            };
+            }));
         });
 
         await writeAdminAudit(req.gyroAdmin, "tournament.roster.view", tournamentId, null, { playerCount: players.length });

@@ -26,4 +26,9 @@ for (const [key, label] of Object.entries(labels)) {
         .setMinValue(0).setMaxValue(999999999));
 }
 
+data.addStringOption(o => o.setName("entry-type")
+    .setDescription("Who pays the entry fee? Defaults to individual.")
+    .addChoices({ name: "Individual · each player pays", value: "individual" },
+        { name: "Team · one fee for Duo or Squad", value: "team" }));
+
 module.exports = { data, execute: handleTournamentCreate };

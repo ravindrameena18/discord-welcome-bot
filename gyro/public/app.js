@@ -949,12 +949,29 @@ function joinDialog(match) {
     content.append(element("p", paid
         ? money.format(match.entryFee) + " will be held in your wallet while staff review your entry. A rejection returns the fee."
         : "Send your in-game details for staff to review your entry."));
-    content.append(form([
-        field("In-game name", "gameName", { maxLength: 64, value: dashboard.lastGameDetails?.gameName ?? "" }),
-        field("Gaming UID", "gameUid", { maxLength: 32, value: dashboard.lastGameDetails?.gameUid ?? "" })
-    ], "Request entry", async data => {
+    const size = match.bookingSize || 1;
+    const fields = [];
+    if (size > 1) content.append(element("p", "One booking for " + size + " players. Only the captain receives room details and wallet credits."));
+    for (let i = 0; i < size; i++) {
+        if (size > 1) fields.push(element("strong", i ? "Player " + (i + 1) : "Player 1 · Captain"));
+        const suffix = i || "";
+        fields.push(
+            field("In-game name", "gameName" + suffix, { maxLength: 64, value: i ? "" : dashboard.lastGameDetails?.gameName ?? "" }),
+            field("Gaming UID", "gameUid" + suffix, { maxLength: 32, value: i ? "" : dashboard.lastGameDetails?.gameUid ?? "",
+                ...(size > 1 ? { inputMode: "numeric", pattern: "[1-9][0-9]{0,31}" } : {}) })
+        );
+    }
+    content.append(form(fields, size > 1 ? "Request " + size + " slots · " + (paid ? money.format(match.entryFee) + " total" : "Free") : "Request entry", async data => {
+        const body = { gameName: data.get("gameName"), gameUid: data.get("gameUid") };
+        if (size > 1) {
+            body.teammates = Array.from({length: size - 1}, (_, i) => ({
+                gameName: data.get("gameName" + (i + 1)), gameUid: data.get("gameUid" + (i + 1))
+            }));
+            const ids = [body.gameUid, ...body.teammates.map(p => p.gameUid)];
+            if (new Set(ids).size !== size) throw new Error("Each player needs a different Gaming UID.");
+        }
         const result = await api("/tournaments/" + encodeURIComponent(match.id) + "/join", {
-            method: "POST", body: Object.fromEntries(data)
+            method: "POST", body
         });
         dialog.close();
         message("feedback", result.message);
@@ -1358,7 +1375,7 @@ async function depositDialog() {
 }
 
 function joinable(match) {
-    return match.status === "open" && match.reserved < match.capacity && (!match.cupRules || Date.parse(match.startsAt)>Date.now());
+    return match.status === "open" && match.reserved + (match.bookingSize || 1) <= match.capacity && (!match.cupRules || Date.parse(match.startsAt)>Date.now());
 }
 
 function withdrawalDialog() {
@@ -1423,6 +1440,9 @@ function renderRooms(next) {
         card.append(element("h3", match.name));
         const player = element("p", "In-game name · " + (match.entry.gameName || "—") + "  •  Gaming UID · " + (match.entry.gameUid || "—"), "room-player");
         card.append(player);
+        for (const [i, member] of (match.entry.teammates || []).entries()) {
+            card.append(element("p", "Player " + (i + 2) + " · " + member.gameName + " · UID " + member.gameUid, "room-player"));
+        }
         const details = element("div", undefined, "room-credentials");
         details.append(roomCredential("Room ID", match.room.id, match.name, match.room.expiresAt));
         details.append(roomCredential("Password", match.room.password, match.name, match.room.expiresAt));
@@ -1447,7 +1467,7 @@ function matchCard(match) {
     const bucket = tournamentBucket(match);
     title.append(element("span", bucket === "ongoing" ? "Ongoing" : bucket === "closed" ? "Closed" : "Upcoming", "match-state match-state-" + bucket));
     title.append(element("h3", match.name));
-    header.append(title, element("span", match.entryType === "paid" ? money.format(match.entryFee) : "Free", "tag match-entry-tag"));
+    header.append(title, element("span", (match.entryType === "paid" ? money.format(match.entryFee) : "Free") + (match.bookingSize > 1 ? " / team" : ""), "tag match-entry-tag"));
     const details = element("dl", undefined, "match-details");
     const mapItem = element("div", undefined, "match-detail match-detail-map");
     const mapLabel = element("dt", "Map");
@@ -1513,20 +1533,24 @@ function matchCard(match) {
     article.append(idDetails);
 
     if (match.entry) {
+        const slot = match.entry.slot;
+        const approved = !slot ? "Entry approved" : match.bookingSize > 1
+            ? "Entry approved · Slots " + slot + "–" + (slot + match.bookingSize - 1)
+            : "Entry approved · Slot " + slot;
         article.append(element("p", {
             pending: "Entry awaiting approval",
             rejected: "Entry declined",
-            approved: match.entry.slot ? "Entry approved · Slot " + match.entry.slot : "Entry approved"
+            approved
         }[match.entry.status], "entry-status entry-" + match.entry.status));
     }
     if (joinable(match) && (!match.entry || match.entry.status === "rejected")) {
-        article.append(button(match.entry ? "Request again" : "Join tournament", () => joinDialog(match), "match-action"));
+        article.append(button(match.entry ? "Request again" : match.bookingSize > 1 ? "Join team · " + match.bookingSize + " players" : "Join tournament", () => joinDialog(match), "match-action"));
     } else if (bucket === "ongoing") {
         article.append(element("p", "Entries closed · Match in progress"));
     } else if (bucket === "closed") {
         article.append(element("p", "Tournament completed"));
     } else if (!joinable(match)) {
-        article.append(element("p", "All seats reserved"));
+        article.append(element("p", match.bookingSize > 1 ? "No full team slots left" : "All seats reserved"));
     }
     return article;
 }
