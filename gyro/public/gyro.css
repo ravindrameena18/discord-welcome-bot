@@ -1151,3 +1151,22 @@ dialog.cup-modal{padding:0;border-color:#ceab65;background:#10131c;width:min(460
 @media(max-width:600px){
     .slide-track .home-hero,.slide-track .cup-hero,.slide-track .deposit-offer-hero{padding-top:.85rem;padding-bottom:1.25rem}
 }
+
+/* Compact desktop player layout. Keep touch layouts at their original scale. */
+@media (min-width: 761px) {
+    html.web-scrollbar:has(body.player-page) { font-size: 90%; }
+    :where(html.web-scrollbar) .player-page .topbar { min-height: 4.25rem; }
+    :where(html.web-scrollbar) .player-page .wrap { padding-inline: clamp(1.25rem, 3vw, 2.5rem); }
+    :where(html.web-scrollbar) .player-shell, :where(html.web-scrollbar) .startup-shell { gap: 1.5rem; }
+    :where(html.web-scrollbar) .player-shell .dashboard, .startup-shell { padding-top: 1.4rem; }
+    :where(html.web-scrollbar) .player-shell .app-nav { margin-top: 1.4rem; gap: .25rem; }
+    :where(html.web-scrollbar) .player-shell .app-nav a { min-height: 2.8rem; padding-inline: .4rem; gap: .45rem; }
+    :where(html.web-scrollbar) .player-page .slide-track .home-hero {
+        min-height: clamp(16rem, 24vw, 19rem);
+        padding: 1.35rem 1.8rem 1.85rem;
+    }
+    :where(html.web-scrollbar) .slide-track .home-hero-actions .button,
+    :where(html.web-scrollbar) .slide-track .cup-hero .cup-entry,
+    :where(html.web-scrollbar) .slide-track .deposit-promo-copy #deposit-offer-open { height: 42px; min-height: 42px; }
+    :where(html.web-scrollbar) .player-page .home-status-card { padding-block: .6rem; }
+}
