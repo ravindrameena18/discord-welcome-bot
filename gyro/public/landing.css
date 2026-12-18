@@ -69,7 +69,8 @@ summary{cursor:pointer;font-weight:700}
 footer{padding:32px 0 95px;font-size:14px}
 .footerlinks{gap:14px}
 .float{display:inline-flex;align-items:center;gap:8px;position:fixed;bottom:18px;right:18px;padding:13px 17px;border-radius:50px;font-size:14px;font-weight:800;background:#21bf68;box-shadow:0 8px 25px #0004}
-dialog{width:min(480px,94vw);padding:25px;color:inherit}
+html:has(dialog[open]){overflow:hidden;overscroll-behavior:none;scroll-behavior:auto}
+dialog{overflow-y:auto;overscroll-behavior:contain;width:min(480px,94vw);padding:25px;color:inherit}
 dialog::backdrop{background:#000a}
 dialog h2{font-size:26px;margin-right:35px}
 #close{float:right;font-size:24px}
