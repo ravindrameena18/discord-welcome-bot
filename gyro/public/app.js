@@ -228,10 +228,19 @@ function button(label, action, style = "") {
     return node;
 }
 
+let feedbackTimer;
 function message(id, value) {
     const node = select(id);
     node.textContent = value;
     node.hidden = !value;
+    if (id !== "feedback") return;
+    clearTimeout(feedbackTimer);
+    if (value) {
+        feedbackTimer = setTimeout(() => {
+            node.hidden = true;
+            node.textContent = "";
+        }, 3000);
+    }
 }
 
 async function api(endpoint, options = {}, initialResponse = null) {
