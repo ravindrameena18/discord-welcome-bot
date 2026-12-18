@@ -157,6 +157,7 @@ function mountGyro(app, client) {
     mountAdminApi(api, guildId, client);
     mountIpBlockEnforcement(api, guildId);
     api.post("/landing-visit", limitRequests(120, 60000), require("./visits").recordVisit);
+    api.get("/landing-records", require("./landing")(guildId));
     mountAuth(api, guildId);
     mountGyroPushApi(api, guildId);
 

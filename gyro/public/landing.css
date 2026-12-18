@@ -1,0 +1,105 @@
+*{box-sizing:border-box}
+:root{color-scheme:dark;--gold:#f6cb70;--line:#303541;--muted:#aeb5c2;scroll-padding-top:82px}
+@media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+body{background:#10131b;color:#f7f8fb;font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;margin:0}
+a,button{color:inherit;text-decoration:none;cursor:pointer}
+button{font:inherit;background:none;border:0;padding:0}
+a:hover,button:hover,summary:hover{color:var(--gold)}
+.wrap{max-width:1120px;margin:auto;padding:0 20px}
+header{position:sticky;top:0;background:#10131bee;backdrop-filter:blur(12px);z-index:5;border-bottom:1px solid var(--line)}
+.nav,.brand,nav,.actions,.empty,.support,.community,.footerlinks{display:flex;align-items:center}
+.nav,.support{justify-content:space-between;gap:20px}
+.nav{height:66px}
+.brand{font-size:14px;letter-spacing:.14em;font-weight:850;gap:9px;width:max-content}
+.brand img{width:50px;height:31px;object-fit:cover}
+nav{gap:24px;font-size:14px}
+.menu{display:none}
+.notice{text-align:center;font-size:13px;background:#1d2029;color:var(--muted);padding:7px 16px;border-bottom:1px solid var(--line)}
+.hero{display:grid;grid-template-columns:.95fr 1.05fr;align-items:center;gap:44px;padding:56px 0 32px}
+h1,h2,h3,p{margin:0}
+p{color:var(--muted);margin-top:8px}
+.eyebrow,.tag,.date,.prize,.num,h1 span{color:var(--gold)}
+.eyebrow{font-size:13px;letter-spacing:.15em;font-weight:800;margin:0 0 12px}
+h1{font-size:clamp(43px,5.4vw,76px);line-height:1.04;font-weight:900;letter-spacing:-.055em}
+.lead{margin:18px 0 22px;max-width:470px}
+.actions{gap:10px}
+.btn{display:inline-flex;align-items:center;justify-content:center;text-align:center;padding:12px 19px;font-weight:750;color:#f9d789;border:1px solid #b59045;border-radius:10px}
+.btn:hover,.float:hover{filter:brightness(1.1)}
+.gold,.gold:hover{background:linear-gradient(115deg,#f8dd95,#eab34f);color:#17130c;border:0}
+.fine{margin-top:12px;font-size:13px}
+.tournament{isolation:isolate;position:relative;overflow:hidden;background:#090c13;border:1px solid #8d702e;border-radius:20px;box-shadow:0 14px 70px #0006}
+.tournament:before{position:absolute;content:"";inset:0;z-index:-1;background:linear-gradient(90deg,#090c13 36%,rgba(9,12,19,.02)),url(cup-v1.webp) calc(100% + 68px) center/auto 100% no-repeat}
+.cupcontent{padding:28px 24px}
+.date{font-size:14px;font-weight:800;letter-spacing:.1em;margin-bottom:10px}
+.cupname{font-size:26px;line-height:1.2;font-weight:900;max-width:240px}
+.prize{font-size:72px;line-height:1.07;font-weight:900;letter-spacing:-.06em;margin-top:8px}
+.label,.entry,.tournament .btn{font-size:14px}
+.entry{display:inline-block;color:var(--gold);font-weight:750;margin-top:15px;padding:5px 10px;border-radius:7px;background:#1f1c16;border:1px solid #a6853d}
+.tournament .btn{margin-top:20px;padding:9px 15px;min-height:42px}
+.stats,.grid,.result,.platforms{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.stats,.card,details,dialog{border:1px solid var(--line);background:#191e29;border-radius:15px}
+.stats{background:#151924;gap:0;margin:12px 0 8px}
+.stat,.card{padding:22px}
+.stat+.stat{border-left:1px solid var(--line)}
+.num{font-size:30px;line-height:1.1;font-weight:850}
+.stat span{color:var(--muted);font-size:14px;display:block;margin-top:7px;line-height:1.2}
+.section{padding:44px 0;border-bottom:1px solid var(--line)}
+.heading{margin-bottom:21px}
+h2{font-size:clamp(25px,3vw,38px);letter-spacing:-.025em;line-height:1.16}
+h3{font-size:18px;line-height:1.3}
+.tag{font-size:14px;font-weight:750;margin-bottom:10px}
+.result{grid-template-columns:1.1fr .9fr;gap:14px}
+.result .card{min-height:160px;overflow-wrap:anywhere}
+.empty{margin-top:20px;gap:14px;font-size:14px;color:var(--muted)}
+.empty strong{color:#f7f8fb}
+.emptyicon{flex:none;width:48px;height:48px;border:1px dashed #535764;color:var(--gold);border-radius:10px;display:grid;place-items:center;font-size:23px}
+.platforms{grid-template-columns:1fr 1fr}
+.platform{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.platform .btn{margin-top:8px}
+.support p{color:#b5c7bd;margin-top:6px}
+footer p{margin-top:12px}
+.support{border-radius:18px;padding:25px;gap:18px;background:linear-gradient(115deg,#15291e,#171d23);border:1px solid #466850}
+.wa,.wa:hover,.float,.float:hover{color:#052411;background:#1fbd67;border:0}
+.community,.footerlinks{gap:10px;flex-wrap:wrap;margin-top:16px}
+.community a,details,.menu{border:1px solid var(--line);border-radius:10px}
+.community a{padding:10px 14px;font-size:14px;font-weight:700;border-radius:9px;background:#1b212e}
+details{background:#171c26;padding:15px 18px;margin:8px 0}
+summary{cursor:pointer;font-weight:700}
+footer{padding:32px 0 95px;font-size:14px}
+.footerlinks{gap:14px}
+.float{position:fixed;bottom:18px;right:18px;padding:13px 17px;border-radius:50px;font-size:14px;font-weight:800;background:#21bf68;box-shadow:0 8px 25px #0004}
+dialog{width:min(480px,94vw);padding:25px;color:inherit}
+dialog::backdrop{background:#000a}
+dialog h2{font-size:26px;margin-right:35px}
+#close{float:right;font-size:24px}
+#content{white-space:pre-line;margin:18px 0}
+#content p{display:flex;justify-content:space-between;gap:10px}
+#content b{color:var(--gold)}
+@media(max-width:850px){
+.wrap{padding:0 16px}
+.brand{font-size:13px}
+.menu{display:block;padding:8px 12px}
+nav{display:none;position:absolute;top:66px;left:0;right:0;background:#151924;padding:16px;box-shadow:0 8px 24px #0004}
+.menu[aria-expanded=true]+nav{display:grid;gap:16px}
+.hero,.grid,.result,.platforms{grid-template-columns:minmax(0,1fr)}
+.hero{gap:22px;padding:28px 0 18px}
+h1{font-size:43px}
+.lead{margin:12px 0 16px}
+.actions{display:grid;grid-template-columns:1fr 1fr}
+.actions .btn,.tournament .btn{padding:11px 8px;font-size:14px}
+.actions .btn{min-height:48px}
+.tournament:before{background-position:center,calc(100% + 60px) center}
+.cupcontent{padding:20px}
+.cupname{font-size:22px}
+.prize{font-size:52px}
+.stats{margin-top:10px}
+.stat{text-align:center;padding:15px 6px}
+.stat span{font-size:12px;line-height:1.2;margin-top:7px}
+.num{font-size:24px}
+.section{padding:32px 0}
+h2{font-size:25px}
+.heading{margin-bottom:16px}
+.card{padding:18px}
+.support{flex-direction:column;align-items:flex-start}
+}
+@media(max-width:370px){.actions .btn{font-size:12px}.stat span{font-size:11px}.cupcontent{padding:17px}.prize{font-size:46px}}

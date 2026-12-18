@@ -1,101 +1,76 @@
 <!doctype html>
-<html lang="en" class="web-scrollbar">
+<html lang="en">
 <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#10121a">
-    <meta name="description" content="Install the Gyro web app, download Gyro for Windows, or play in your browser.">
-    <link rel="manifest" href="/gyro/manifest.webmanifest">
-    <meta name="mobile-web-app-capable" content="yes">
-    <title>Gyro Esports | Download or play online</title>
-    <link rel="icon" href="/gyro/icon-192.png?v=silver-gr-clear">
-    <link rel="preload" as="image" href="/gyro/cup-v1.webp" type="image/webp" fetchpriority="high">
-    <link rel="stylesheet" href="/gyro/gyro.css?v=web-41-cup">
-    <script defer src="/gyro/install.js?v=3"></script>
-    <script defer src="/gyro/visit.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#10131b">
+<meta name="description" content="Discover Free Fire custom tournaments, match results and GYRO Esports downloads.">
+<link rel="manifest" href="/gyro/manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<title>GYRO ESPORTS | Find your next match</title>
+<link rel="icon" href="/gyro/icon-192.png?v=silver-gr-clear">
+<link rel="preload" as="image" href="/gyro/cup-v1.webp" type="image/webp" fetchpriority="high">
+<link rel="stylesheet" href="/gyro/landing.css?v=2">
+<script defer src="/gyro/install.js?v=3"></script>
+<script defer src="/gyro/visit.js"></script>
+<script defer src="/gyro/landing.js?v=2"></script>
 </head>
-<body class="download-page">
-    <header class="topbar wrap">
-        <a class="brand landing-brand" href="/gyro/" aria-label="Gyro Esports home">
-            <img src="/gyro/icon-192.png?v=silver-gr-clear" alt="">
-            <span>GYRO ESPORTS</span>
-        </a>
-    </header>
-    <main class="wrap">
-        <div class="hero-copy landing-intro">
-            <p class="eyebrow">GYRO ESPORTS</p>
-            <h1>Find your <em>next match.</em></h1>
-        </div>
-        <section class="landing-cup">
-            <time datetime="2027-01-01">1 JAN 2027</time>
-            <h2>NEW YEAR CUP</h2>
-            <div><strong class="gold-number">₹10,000</strong> Prize pool</div>
-            <span class="cup-free">ENTRY FEE &#8377;30</span>
-        </section>
-        <section class="hero">
-            <div class="hero-copy">
-                <p>Find tournaments, reserve your seat and get room details with a Gyro account. Manage your wallet and follow match updates from the same app.</p>
-                <div class="actions install-actions">
-                    <a class="button" href="https://github.com/ravindrameena18/discord-welcome-bot/releases/latest/download/Gyro-Android.apk">
-                        <svg viewBox="0 0 24 24" fill="#65db58" aria-hidden="true"><path fill-rule="evenodd" d="M1 19a11 11 0 0 1 22 0H1ZM6 14a1 1 0 1 0 2 0 1 1 0 1 0-2 0m10 0a1 1 0 1 0 2 0 1 1 0 1 0-2 0"/><path d="m4 5 3 5m13-5-3 5" stroke="#65db58" stroke-linecap="round"/></svg>
-                        Download Android APK
-                    </a>
-                    <a class="button" href="https://github.com/ravindrameena18/discord-welcome-bot/releases/latest/download/Gyro-Windows.exe">
-                        <svg viewBox="0 0 24 24" fill="#1da1ff" aria-hidden="true"><path d="M1 4.1 10 3v8.4H1zm10.2-1.3L23 1.2v10.2H11.2zM1 12.6h9V21l-9-1.2zm10.2 0H23v10.2l-11.8-1.6z"/></svg>
-                        Download Windows EXE
-                    </a>
-                    <a class="button" href="/gyro/app.html">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="#ffda85" stroke-width="1.45" aria-hidden="true"><circle cx="12" cy="12" r="10.6"/><ellipse cx="12" cy="12" rx="4.5" ry="10.6"/><path d="M1.5 12h21M3 6.5h18M3 17.5h18"/></svg>
-                        Open in browser
-                    </a>
-                </div>
-                <p id="download-note">Android download: latest signed Gyro APK from GitHub Releases. Android will ask you to confirm installation.</p>
-            </div>
-            <div class="hero-art" aria-hidden="true"><img src="/gyro/icon-512.png?v=silver-gr-clear" width="512" height="512" alt=""></div>
-        </section>
-        <section class="landing-community" aria-labelledby="community-title">
-            <div class="community-heading">
-                <p class="eyebrow">PLAY TOGETHER</p>
-                <h2 id="community-title">Join the Gyro community</h2>
-                <p>Follow the action, meet the players and catch every update.</p>
-            </div>
-            <nav class="landing-social-links" aria-label="Gyro social links">
-                <a class="landing-social social-youtube" href="https://www.youtube.com/@GYRORISHABH" target="_blank" rel="noopener noreferrer" aria-label="Subscribe to Gyro on YouTube">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2 31 31 0 0 0 0 12a31 31 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1A31 31 0 0 0 24 12a31 31 0 0 0-.5-5.8ZM9.6 15.6V8.4l6.3 3.6-6.3 3.6Z"/></svg>
-                    <span>YouTube</span><span class="social-action">Subscribe <span aria-hidden="true">↗</span></span>
-                </a>
-                <a class="landing-social social-instagram" href="https://www.instagram.com/gyrorishabh/" target="_blank" rel="noopener noreferrer" aria-label="Follow Gyro on Instagram">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2h10a5 5 0 0 1 5 5v10a5 5 0 0 1-5 5H7a5 5 0 0 1-5-5V7a5 5 0 0 1 5-5Zm0 2.2A2.8 2.8 0 0 0 4.2 7v10A2.8 2.8 0 0 0 7 19.8h10a2.8 2.8 0 0 0 2.8-2.8V7A2.8 2.8 0 0 0 17 4.2H7Zm5 2.3a5.5 5.5 0 1 1 0 11 5.5 5.5 0 0 1 0-11Zm0 2.2a3.3 3.3 0 1 0 0 6.6 3.3 3.3 0 0 0 0-6.6Zm5.8-3.1a1.3 1.3 0 1 1 0 2.6 1.3 1.3 0 0 1 0-2.6Z"/></svg>
-                    <span>Instagram</span><span class="social-action">Follow <span aria-hidden="true">↗</span></span>
-                </a>
-                <a class="landing-social social-discord" href="https://discord.gg/3urNetD63r" target="_blank" rel="noopener noreferrer" aria-label="Join the Gyro Discord server">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.7 5.1a18 18 0 0 0-4.4-1.4l-.6 1.2a16 16 0 0 0-5.4 0l-.6-1.2a18 18 0 0 0-4.4 1.4C1.5 9.2.8 13.2 1.2 17.1a18 18 0 0 0 5.4 2.7l1.2-1.9-1.9-.9.5-.4a13 13 0 0 0 11.2 0l.5.4-1.9.9 1.2 1.9a18 18 0 0 0 5.4-2.7c.5-4.5-.8-8.5-3.1-12Zm-11 9.7c-1.1 0-2-1-2-2.2s.9-2.2 2-2.2 2 1 2 2.2-.9 2.2-2 2.2Zm6.6 0c-1.1 0-2-1-2-2.2s.9-2.2 2-2.2 2 1 2 2.2-.9 2.2-2 2.2Z"/></svg>
-                    <span>Discord</span><span class="social-action">Join server <span aria-hidden="true">↗</span></span>
-                </a>
-                <a class="landing-social social-whatsapp" href="https://whatsapp.com/channel/0029VbEcLliKgsNlcFasHs2r" target="_blank" rel="noopener noreferrer" aria-label="Follow the Gyro WhatsApp channel">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 3.5A11.8 11.8 0 0 0 1.9 17.7L.3 23.5l6-1.6a11.8 11.8 0 0 0 14.2-18.4ZM12 21a9.7 9.7 0 0 1-5-1.4l-.4-.2-3.5.9.9-3.4-.2-.4A9.7 9.7 0 1 1 12 21Zm5.3-7.3c-.3-.1-1.6-.8-1.9-.9-.3-.1-.5-.1-.7.2l-.9 1.1c-.2.2-.4.2-.7.1a8 8 0 0 1-2.4-1.5 9 9 0 0 1-1.7-2.1c-.2-.3 0-.5.1-.6l.5-.6.3-.5c.1-.2 0-.4 0-.6l-.9-2.1c-.2-.5-.5-.4-.7-.4h-.6c-.2 0-.6.1-.9.4-.3.3-1.2 1.2-1.2 2.8s1.2 3.2 1.4 3.4c.2.2 2.4 3.6 5.8 5 .8.3 1.4.5 1.9.6.8.2 1.5.2 2 .1.6-.1 1.6-.7 1.8-1.3.2-.6.2-1.1.2-1.3-.1-.1-.3-.2-.6-.3Z"/></svg>
-                    <span>WhatsApp</span><span class="social-action">Follow channel <span aria-hidden="true">↗</span></span>
-                </a>
-            </nav>
-        </section>
-        <section class="features" aria-label="Why play with Gyro">
-            <article class="feature-card feature-tournaments">
-                <span class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 3h10v3h4v2a6 6 0 0 1-5 5.9A5 5 0 0 1 13 17v2h4v2H7v-2h4v-2a5 5 0 0 1-3-3.1A6 6 0 0 1 3 8V6h4V3Zm0 5H5a4 4 0 0 0 3.4 3.9A8 8 0 0 1 7 8Zm12 0h-2a8 8 0 0 1-1.4 3.9A4 4 0 0 0 19 8Z"/></svg></span>
-                <p class="feature-kicker">01 · COMPETE</p><h2>Enter tournaments</h2><p>Browse free and paid matches, send your gaming ID and track your slot.</p>
-            </article>
-            <article class="feature-card feature-wallet">
-                <span class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 5.5A2.5 2.5 0 0 1 5.5 3H20v3H5.5a.5.5 0 0 0 0 1H21a1 1 0 0 1 1 1v11a2 2 0 0 1-2 2H5a3 3 0 0 1-3-3V5.5ZM4 17a1 1 0 0 0 1 1h15v-8H5a2.5 2.5 0 0 1-1-.2V17Zm12-4h2v2h-2v-2Z"/></svg></span>
-                <p class="feature-kicker">02 · TOP UP</p><h2>Manage your wallet</h2><p>Pay using UPI, submit your receipt and follow approval from your wallet.</p>
-            </article>
-            <article class="feature-card feature-updates">
-                <span class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7v3.6L3.3 16A1.3 1.3 0 0 0 4.5 18h15a1.3 1.3 0 0 0 1.2-2l-1.7-3.4V9a7 7 0 0 0-7-7Zm0 20a3 3 0 0 0 2.8-2H9.2a3 3 0 0 0 2.8 2Z"/></svg></span>
-                <p class="feature-kicker">03 · STAY READY</p><h2>Get match updates</h2><p>See announcements and open private room details when staff release them.</p>
-            </article>
-        </section>
-        <footer>
-            <p>Windows v1.2.38 is unsigned. Gyro is seeking SignPath Foundation support for future releases.</p>
-            <a href="https://github.com/ravindrameena18/discord-welcome-bot/blob/main/CODE_SIGNING.md">Code signing policy</a> · <a href="/gyro/privacy.html">Privacy policy</a> · <a href="https://github.com/ravindrameena18/discord-welcome-bot">Source code</a>
-        </footer>
-    </main>
-</body>
-</html>
+<body>
+<header><div class="wrap nav">
+<a class="brand" href="#home"><img src="/gyro/icon-192.png?v=silver-gr-clear" alt="GR">GYRO ESPORTS</a>
+<button class="menu" aria-label="Open menu" aria-expanded="false" aria-controls="links">☰</button>
+<nav id="links"><a href="#tournaments">Tournaments</a><a href="#results">Results</a><a href="#downloads">Download</a><a href="#support">Support</a></nav>
+</div></header>
+<div class="notice">Private redesign preview · No registrations or payments are processed here</div>
+<main class="wrap" id="home">
+<section class="hero">
+<div><p class="eyebrow">FREE FIRE CUSTOM TOURNAMENTS</p>
+<h1>Find your<br><span>next match.</span></h1>
+<p class="lead">Discover tournaments, check room details and stay connected with the GYRO community.</p>
+<div class="actions"><a class="btn gold" href="#tournaments">Explore tournaments</a><a class="btn" href="/gyro/app.html">Play in browser</a></div>
+<p class="fine">No app required to explore tournament information.</p></div>
+<article class="tournament" id="tournaments"><div class="cupcontent">
+<div class="date">1 JAN 2027</div><div class="cupname">NEW YEAR CUP</div>
+<div class="prize">₹10,000</div><div class="label">Total prize pool</div>
+<span class="entry">Entry fee ₹30</span><br><button class="btn gold" data-dialog="cup">Tournament details</button>
+</div></article></section>
+<div class="stats">
+<div class="stat"><div class="num">—</div><span>WhatsApp followers</span></div>
+<div class="stat"><div class="num" id="registered">—</div><span>Cup registrations</span></div>
+<div class="stat"><div class="num" id="paid">—</div><span>Completed payouts</span></div>
+</div>
+<p class="fine" id="note">Loading community records…</p>
+<section class="section"><div class="heading"><h2>Choose your format</h2><p>Explore the match categories available on GYRO.</p></div>
+<div class="grid">
+<div class="card"><div class="tag">FULL MAP</div><h3>Solo, Duo &amp; Squad</h3><p>Battle royale custom rooms.</p></div>
+<div class="card"><div class="tag">LONE WOLF</div><h3>Head-to-head</h3><p>Small-room skill battles.</p></div>
+<div class="card"><div class="tag">CLASH SQUAD</div><h3>CS, 2v2 &amp; 4v4</h3><p>Fast-paced team formats.</p></div>
+</div><p class="fine">Actual room availability and schedule are shown on the <a href="/gyro/app.html">original portal.</a></p></section>
+<section class="section" id="results"><div class="heading"><h2>Match results &amp; payouts</h2><p>Transparent tournament outcomes.</p></div>
+<div class="result"><article class="card"><h3>Recent winners</h3><div id="winners"><div class="empty"><div class="emptyicon">🏆</div><div><strong>Awaiting published results</strong><br>Winner, match date and prize details will appear here.</div></div></div></article>
+<article class="card"><h3>Payment proof</h3><div id="proofs"><div class="empty"><div class="emptyicon">✓</div><div><strong>No proof added yet</strong><br>Only consented, privacy-redacted receipts should be displayed.</div></div></div></article></div></section>
+<section class="section"><div class="heading"><h2>How GYRO works</h2></div>
+<div class="grid">
+<article class="card"><div class="tag">CREATE AN ACCOUNT</div><h3>Access the portal</h3><p>Use your browser or choose the app download.</p></article>
+<article class="card"><div class="tag">CHECK MATCH DETAILS</div><h3>Choose a room</h3><p>Review format, schedule, eligibility and rules before joining.</p></article>
+<article class="card"><div class="tag">STAY READY</div><h3>Follow match updates</h3><p>Watch announcements and room details released by staff.</p></article>
+</div></section>
+<section class="section" id="downloads"><div class="heading"><h2>Play your way</h2><p>Access GYRO on your preferred device.</p></div>
+<div class="platforms">
+<article class="card platform"><div class="tag">ANDROID</div><h3>GYRO Android APK</h3><p>See the latest release and installation instructions on the original website.</p><a class="btn" href="https://github.com/ravindrameena18/discord-welcome-bot/releases/latest/download/Gyro-Android.apk">Android download</a></article>
+<article class="card platform"><div class="tag">WINDOWS</div><h3>GYRO Desktop EXE</h3><p>GYRO Windows v1.2.38 is unsigned. Confirm the latest signing status before installing.</p><a class="btn" href="https://github.com/ravindrameena18/discord-welcome-bot/releases/latest/download/Gyro-Windows.exe">Windows download</a></article>
+</div></section>
+<section id="support" class="section"><div class="support"><div><h2>Need help?</h2><p>WhatsApp support · +91 7976793694</p></div><a href="https://wa.me/917976793694" class="btn wa">Chat on WhatsApp</a></div>
+<div class="community"><a href="https://whatsapp.com/channel/0029VbEcLliKgsNlcFasHs2r">WhatsApp channel</a><a href="https://discord.gg/3urNetD63r">Discord</a><a href="https://instagram.com/gyrorishabh/">Instagram</a></div></section>
+<section class="section"><div class="heading"><h2>Frequently asked questions</h2></div>
+<details><summary>Do I need to install the app?</summary><p>No. Choose Play in browser to use GYRO without installing the app.</p></details>
+<details><summary>How do I get the room ID and password?</summary><p>Room details are released by tournament staff. Check Room info after your entry is approved.</p></details>
+<details><summary>Where can I see the rules and refund policy?</summary><p>Review the tournament rules and eligibility requirements before entering any event. See the links below for details.</p></details></section>
+<footer><a class="brand" href="#home"><img src="/gyro/icon-192.png?v=silver-gr-clear" alt="GR">GYRO ESPORTS</a>
+<p>Independent tournament community. Not presented as affiliated with Garena.</p>
+<div class="footerlinks"><button data-dialog="rules">Tournament rules</button><button data-dialog="refund">Refund &amp; cancellation</button><button data-dialog="terms">Terms &amp; eligibility</button><a href="/gyro/privacy.html">Privacy policy</a><a href="https://github.com/ravindrameena18/discord-welcome-bot/blob/main/CODE_SIGNING.md">Code signing</a></div>
+<p>© 2026 GYRO ESPORTS · Private design preview</p></footer>
+</main>
+<a class="float" href="https://wa.me/917976793694" aria-label="WhatsApp support">◉ WhatsApp support</a>
+<dialog aria-labelledby="title"><button aria-label="Close dialog" id="close">×</button><h2 id="title"></h2><div id="content"></div><a class="btn gold" href="/gyro/app.html">View original GYRO portal</a></dialog>
+</body></html>
