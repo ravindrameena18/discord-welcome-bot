@@ -14,7 +14,6 @@ header{position:sticky;top:0;background:#10131bee;backdrop-filter:blur(12px);z-i
 .brand img{width:50px;height:31px;object-fit:cover}
 nav{gap:24px;font-size:14px}
 .menu{display:none}
-.notice{text-align:center;font-size:13px;background:#1d2029;color:var(--muted);padding:7px 16px;border-bottom:1px solid var(--line)}
 .hero{display:grid;grid-template-columns:.95fr 1.05fr;align-items:center;gap:44px;padding:56px 0 32px}
 h1,h2,h3,p{margin:0}
 p{color:var(--muted);margin-top:8px}
@@ -62,12 +61,12 @@ footer p{margin-top:12px}
 .wa,.wa:hover,.float,.float:hover{color:#052411;background:#1fbd67;border:0}
 .community,.footerlinks{gap:10px;flex-wrap:wrap;margin-top:16px}
 .community a,details,.menu{border:1px solid var(--line);border-radius:10px}
-.community a{padding:10px 14px;font-size:14px;font-weight:700;border-radius:9px;background:#1b212e}
+.community a{display:inline-flex;align-items:center;gap:8px;padding:10px 14px;font-size:14px;font-weight:700;border-radius:9px;background:#1b212e}
 details{background:#171c26;padding:15px 18px;margin:8px 0}
 summary{cursor:pointer;font-weight:700}
 footer{padding:32px 0 95px;font-size:14px}
 .footerlinks{gap:14px}
-.float{position:fixed;bottom:18px;right:18px;padding:13px 17px;border-radius:50px;font-size:14px;font-weight:800;background:#21bf68;box-shadow:0 8px 25px #0004}
+.float{display:inline-flex;align-items:center;gap:8px;position:fixed;bottom:18px;right:18px;padding:13px 17px;border-radius:50px;font-size:14px;font-weight:800;background:#21bf68;box-shadow:0 8px 25px #0004}
 dialog{width:min(480px,94vw);padding:25px;color:inherit}
 dialog::backdrop{background:#000a}
 dialog h2{font-size:26px;margin-right:35px}
@@ -103,3 +102,10 @@ h2{font-size:25px}
 .support{flex-direction:column;align-items:flex-start}
 }
 @media(max-width:370px){.actions .btn{font-size:12px}.stat span{font-size:11px}.cupcontent{padding:17px}.prize{font-size:46px}}
+
+#paid{overflow-wrap:anywhere}
+@media(max-width:480px){.community a{flex:1;flex-direction:column;text-align:center;padding:10px 4px;font-size:12px;gap:5px}}
+
+html{scrollbar-width:none}
+html::-webkit-scrollbar{display:none}
+#followers{font-variant-numeric:tabular-nums}

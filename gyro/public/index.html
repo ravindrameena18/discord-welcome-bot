@@ -10,10 +10,10 @@
 <title>GYRO ESPORTS | Find your next match</title>
 <link rel="icon" href="/gyro/icon-192.png?v=silver-gr-clear">
 <link rel="preload" as="image" href="/gyro/cup-v1.webp" type="image/webp" fetchpriority="high">
-<link rel="stylesheet" href="/gyro/landing.css?v=2">
-<script defer src="/gyro/install.js?v=3"></script>
+<link rel="stylesheet" href="/gyro/landing.css?v=6">
+<script defer src="/gyro/install.js?v=6"></script>
 <script defer src="/gyro/visit.js"></script>
-<script defer src="/gyro/landing.js?v=2"></script>
+<script defer src="/gyro/landing.js?v=6"></script>
 </head>
 <body>
 <header><div class="wrap nav">
@@ -21,7 +21,6 @@
 <button class="menu" aria-label="Open menu" aria-expanded="false" aria-controls="links">☰</button>
 <nav id="links"><a href="#tournaments">Tournaments</a><a href="#results">Results</a><a href="#downloads">Download</a><a href="#support">Support</a></nav>
 </div></header>
-<div class="notice">Private redesign preview · No registrations or payments are processed here</div>
 <main class="wrap" id="home">
 <section class="hero">
 <div><p class="eyebrow">FREE FIRE CUSTOM TOURNAMENTS</p>
@@ -35,9 +34,9 @@
 <span class="entry">Entry fee ₹30</span><br><button class="btn gold" data-dialog="cup">Tournament details</button>
 </div></article></section>
 <div class="stats">
-<div class="stat"><div class="num">—</div><span>WhatsApp followers</span></div>
-<div class="stat"><div class="num" id="registered">—</div><span>Cup registrations</span></div>
-<div class="stat"><div class="num" id="paid">—</div><span>Completed payouts</span></div>
+<div class="stat"><div class="num" id="followers">—</div><span>WhatsApp followers</span></div>
+<div class="stat"><div class="num" id="matches">—</div><span>Upcoming matches</span></div>
+<div class="stat"><div class="num" id="paid">₹10K+</div><span id="paid-label">Payout goal</span></div>
 </div>
 <p class="fine" id="note">Loading community records…</p>
 <section class="section"><div class="heading"><h2>Choose your format</h2><p>Explore the match categories available on GYRO.</p></div>
@@ -61,7 +60,7 @@
 <article class="card platform"><div class="tag">WINDOWS</div><h3>GYRO Desktop EXE</h3><p>GYRO Windows v1.2.38 is unsigned. Confirm the latest signing status before installing.</p><a class="btn" href="https://github.com/ravindrameena18/discord-welcome-bot/releases/latest/download/Gyro-Windows.exe">Windows download</a></article>
 </div></section>
 <section id="support" class="section"><div class="support"><div><h2>Need help?</h2><p>WhatsApp support · +91 7976793694</p></div><a href="https://wa.me/917976793694" class="btn wa">Chat on WhatsApp</a></div>
-<div class="community"><a href="https://whatsapp.com/channel/0029VbEcLliKgsNlcFasHs2r">WhatsApp channel</a><a href="https://discord.gg/3urNetD63r">Discord</a><a href="https://instagram.com/gyrorishabh/">Instagram</a></div></section>
+<div class="community"><a href="https://whatsapp.com/channel/0029VbEcLliKgsNlcFasHs2r"><svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="#25D366"><path fill-rule="evenodd" d="M12 1a11 11 0 0 0-9.55 16.46L1 23l5.68-1.45A11 11 0 1 0 12 1Zm0 2a9 9 0 1 1-4.99 16.49l-3.2.82.84-3.13A9 9 0 0 1 12 3Z"/><path d="M7.4 6.7q.3-.4 1.5-.3c.5 0 1.7 3 1.6 3.3-.1.4-.7 1-1.1 1.5.9 1.7 2 2.7 3.9 3.5l1.3-1.5c.4-.4 3.3 1.2 3.4 1.5.1 1.7-1.3 3-3.1 2.9-3.9-.5-8.5-4.9-8.6-8.4 0-1 .4-1.9 1.1-2.5Z"/></svg>WhatsApp channel</a><a href="https://discord.gg/3urNetD63r"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24"><path fill="#7289ff" d="M20.3 4.4A19 19 0 0 0 15.5 3l-.6 1.3a18 18 0 0 0-5.8 0L8.5 3a19 19 0 0 0-4.8 1.4Q0 10 .3 17.7a20 20 0 0 0 6 3l1.3-2-2-1 .5-.4a14 14 0 0 0 11.8 0l.5.4-2 1 1.3 2a20 20 0 0 0 6-3Q24 10 20.3 4.4Z"/><g fill="#181d29"><ellipse cx="8" cy="12.3" rx="2" ry="2.4"/><ellipse cx="16" cy="12.3" rx="2" ry="2.4"/></g></svg>Discord</a><a href="https://instagram.com/gyrorishabh/"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24"><defs><linearGradient id="ig" x1="0" y1="1" x2=".7" y2="0"><stop stop-color="#ffda55"/><stop offset=".35" stop-color="#ff633d"/><stop offset=".65" stop-color="#ed1878"/><stop offset="1" stop-color="#8c41dc"/></linearGradient></defs><rect width="24" height="24" rx="7" fill="url(#ig)"/><g fill="none" stroke="white" stroke-width="1.8"><rect x="4" y="4" width="16" height="16" rx="5"/><circle cx="12" cy="12" r="4"/></g><circle cx="17.2" cy="6.9" r="1.1" fill="white"/></svg>Instagram</a></div></section>
 <section class="section"><div class="heading"><h2>Frequently asked questions</h2></div>
 <details><summary>Do I need to install the app?</summary><p>No. Choose Play in browser to use GYRO without installing the app.</p></details>
 <details><summary>How do I get the room ID and password?</summary><p>Room details are released by tournament staff. Check Room info after your entry is approved.</p></details>
@@ -69,8 +68,8 @@
 <footer><a class="brand" href="#home"><img src="/gyro/icon-192.png?v=silver-gr-clear" alt="GR">GYRO ESPORTS</a>
 <p>Independent tournament community. Not presented as affiliated with Garena.</p>
 <div class="footerlinks"><button data-dialog="rules">Tournament rules</button><button data-dialog="refund">Refund &amp; cancellation</button><button data-dialog="terms">Terms &amp; eligibility</button><a href="/gyro/privacy.html">Privacy policy</a><a href="https://github.com/ravindrameena18/discord-welcome-bot/blob/main/CODE_SIGNING.md">Code signing</a></div>
-<p>© 2026 GYRO ESPORTS · Private design preview</p></footer>
+<p>© 2026 GYRO ESPORTS</p></footer>
 </main>
-<a class="float" href="https://wa.me/917976793694" aria-label="WhatsApp support">◉ WhatsApp support</a>
+<a class="float" href="https://wa.me/917976793694" aria-label="WhatsApp support"><svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M12 1a11 11 0 0 0-9.55 16.46L1 23l5.68-1.45A11 11 0 1 0 12 1Zm0 2a9 9 0 1 1-4.99 16.49l-3.2.82.84-3.13A9 9 0 0 1 12 3Z"/><path d="M7.4 6.7q.3-.4 1.5-.3c.5 0 1.7 3 1.6 3.3-.1.4-.7 1-1.1 1.5.9 1.7 2 2.7 3.9 3.5l1.3-1.5c.4-.4 3.3 1.2 3.4 1.5.1 1.7-1.3 3-3.1 2.9-3.9-.5-8.5-4.9-8.6-8.4 0-1 .4-1.9 1.1-2.5Z"/></svg>WhatsApp support</a>
 <dialog aria-labelledby="title"><button aria-label="Close dialog" id="close">×</button><h2 id="title"></h2><div id="content"></div><a class="btn gold" href="/gyro/app.html">View original GYRO portal</a></dialog>
 </body></html>

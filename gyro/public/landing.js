@@ -43,14 +43,60 @@
     }
     document.querySelectorAll("[data-dialog]").forEach(b => b.onclick = () => show(b));
     $("#close").onclick = () => dialog.close();
-    fetch("/gyro/api/landing-records", {credentials:"omit"}).then(r => {
+    function animateFollowers(value) {
+        const el = $("#followers");
+        const target = Number(String(value).replaceAll(",", ""));
+        if (!target || !Number.isSafeInteger(target) || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            el.textContent = value ?? "—";
+            return;
+        }
+        el.textContent = "0";
+        const observer = new IntersectionObserver(entries => {
+            if (!entries.some(entry => entry.isIntersecting)) return;
+            observer.disconnect();
+            const format = new Intl.NumberFormat("en-IN");
+            const start = performance.now();
+            el.animate?.([
+                {opacity:0.4, transform:"translateY(5px)"},
+                {opacity:1, transform:"translateY(0)"}
+            ], {duration:360, easing:"ease-out"});
+            function frame(now) {
+                const progress = Math.max(0, Math.min(1, (now - start) / 1750));
+                const eased = (1 - Math.cos(Math.PI * progress)) / 2;
+                const next = progress === 1 ? value : format.format(Math.floor(target * eased));
+                if (el.textContent !== next) el.textContent = next;
+                if (progress < 1) requestAnimationFrame(frame);
+            }
+            requestAnimationFrame(frame);
+        });
+        observer.observe(el);
+    }
+    const records = () => fetch("/gyro/api/landing-records", {credentials:"omit", cache:"no-store"});
+    function updatePaid(result) {
+        const amount = result.paidRupees ?? (result.completedPayouts === 0 ? 0 : null);
+        if (!Number.isFinite(amount)) return;
+        $("#paid").textContent = amount > 0 ? "₹" + amount.toLocaleString("en-IN", {maximumFractionDigits:2}) : "₹10K+";
+        $("#paid-label").textContent = amount > 0 ? "Completed payouts" : "Payout goal";
+        $("#note").textContent = amount > 0
+            ? "Total paid on withdrawals requested since 17 Dec 2026."
+            : "No completed withdrawals since 17 Dec 2026.";
+    }
+    records().then(r => {
         if (!r.ok) throw Error();
         return r.json();
     }).then(result => {
         data = result;
-        $("#registered").textContent = data.registrations ?? "—";
-        $("#paid").textContent = data.completedPayouts ?? "—";
-        $("#note").textContent = "Approved cup registrations · Published winner credits since 17 Dec 2026 · WhatsApp count unavailable.";
+        animateFollowers(data.followers);
+        $("#matches").textContent = data.upcomingMatches ?? "—";
+        updatePaid(data);
+        setInterval(async () => {
+            if (document.hidden) return;
+            try {
+                const response = await records();
+                if (response.ok) updatePaid(await response.json());
+            } catch { /* Keep last confirmed amount. */ }
+        }, 65000);
+
         if (!data.payouts.length) return;
         $("#winners").replaceChildren();
         $("#proofs").replaceChildren();
