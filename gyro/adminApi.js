@@ -415,6 +415,35 @@ function mountAdminApi(api, guildId, client) {
         res.json(await require("./indiaAnalytics").report(guildId,days));
     });
 
+    router.get("/match-profit", authenticated, readLimit, async (req, res) => {
+        const period = req.query.period || "last7";
+        if (!allowedPeriods.has(period) && period !== "lifetime") {
+            return res.status(400).json({ error: "Invalid reporting period." });
+        }
+        const { start, end } = dateRange(period, {});
+        const matches = await Tournament.find({ guildId, status: "closed", completedAt: { $gte: start, $lte: end } })
+            .select("name completedAt participants.status participants.teammates.gameUid")
+            .sort({ completedAt: -1 }).lean();
+        const totals = matches.length ? await WalletTransaction.aggregate([
+            { $match: { guildId, tournamentId: { $in: matches.map(m => m._id) }, $or: [
+                { kind: "tournament_entry", status: "approved" },
+                { kind: "tournament_win", status: "paid" }
+            ] } },
+            { $group: { _id: "$tournamentId",
+                fees: { $sum: { $cond: [{ $eq: ["$kind", "tournament_entry"] }, "$amount", 0] } },
+                paid: { $sum: { $cond: [{ $eq: ["$kind", "tournament_win"] }, "$amount", 0] } }
+            } }
+        ]) : [];
+        const ledger = new Map(totals.map(row => [row._id, row]));
+        res.set("Cache-Control", "no-store").json({ matches: matches.map(match => {
+            const entries = match.participants.filter(p => p.status === "approved");
+            const { fees = 0, paid = 0 } = ledger.get(match._id) || {};
+            return { name: match.name, completedAt: match.completedAt, fees, paid,
+                bookings: entries.length,
+                players: entries.reduce((n, p) => n + 1 + (p.teammates?.length || 0), 0) };
+        }) });
+    });
+
     router.get("/overview", authenticated, readLimit, async (req, res) => {
         const period = req.query.period || "today";
         const range = dateRange(period, req.query);

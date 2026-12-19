@@ -6,17 +6,17 @@
   <meta name="robots" content="noindex,nofollow">
   <title>Gyro Esports · Admin</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="admin.css?v=captain-roster-1">
+  <link rel="stylesheet" href="admin.css?v=profit1">
   <link rel="stylesheet" href="india.css?v=2">
   <script src="india.js?v=2" defer></script>
-  <script src="admin.js?v=india1" defer></script>
+  <script src="admin.js?v=profit1" defer></script>
 </head>
 <body>
   <main id="login-panel" class="login-panel" hidden>
     <div class="brand-mark">GR</div>
     <p class="eyebrow">GYRO ESPORTS · ADMIN</p>
     <h1>Admin dashboard</h1>
-    <p class="muted">Sign in with Discord. The Discord server owner has full access; Web Admin members can view Overview, manage players and blocks, and review tournament rosters and audit logs.</p>
+    <p class="muted">Sign in with Discord. The Discord server owner has full access; Web Admin members can view Overview and Match profit, manage players and blocks, and review tournament rosters and audit logs.</p>
     <a class="button primary wide" href="/gyro/api/admin/auth/discord">Continue with Discord</a>
     <p id="login-message" class="notice" role="status" hidden></p>
     <p class="privacy-note">Admin activity is recorded, including access to player contact details. Device MAC addresses are not available to websites.</p>
@@ -28,6 +28,7 @@
       <p class="nav-label">Workspace</p>
       <nav id="navigation" class="navigation" aria-label="Admin sections">
         <button class="nav-item active" data-view="overview"><span>◫</span> Overview</button>
+        <button class="nav-item" data-view="profit"><span>↗</span> Match profit</button>
         <button class="nav-item" data-view="analytics"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.3" ry="9.5"/><path d="M2.5 12h19M4 6.8Q12 10 20 6.8M4 17.2Q12 14 20 17.2"/></svg> India Analytics</button>
         <button class="nav-item" data-view="players"><span>♙</span> Players</button>
         <button class="nav-item" data-view="cup"><span>★</span> New Year Cup</button>

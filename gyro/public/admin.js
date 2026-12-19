@@ -4,8 +4,8 @@
   const state = { view: "overview", period: "today", kind: "all", paymentPeriod: "last90", paymentPage: 1, playersPage: 1, query: "", action: null, adminRole: null, campaignTab: "notify", campaignAudience: "all", campaignRecipients: new Map(), campaignSearchResults: [], campaignSearchQuery: "", campaignSearchTimer: null, campaignSearchSequence: 0, campaignSearchLoading: false };
   const notificationInbox = { items: [], unreadCount: 0, filter: "all", page: 1, hasMore: false, open: false, loading: false, pendingRefresh: null };
   let lastNotificationRefreshAt = 0;
-  const viewTitles = { overview: "Overview", analytics: "India Analytics", players: "Players", cup: "New Year Cup", roster: "Tournament Roster", payments: "Payments", security: "Security & blocks", audit: "Audit log", campaigns: "Campaigns" };
-  const views = { overview: renderOverview, analytics: () => window.showIndia($("#view-root"), api), players: renderPlayers, cup: renderCup, roster: renderRoster, payments: renderPayments, security: renderSecurity, audit: renderAudit, campaigns: renderCampaigns };
+  const viewTitles = { overview: "Overview", profit: "Match profit", analytics: "India Analytics", players: "Players", cup: "New Year Cup", roster: "Tournament Roster", payments: "Payments", security: "Security & blocks", audit: "Audit log", campaigns: "Campaigns" };
+  const views = { overview: renderOverview, profit: renderProfit, analytics: () => window.showIndia($("#view-root"), api), players: renderPlayers, cup: renderCup, roster: renderRoster, payments: renderPayments, security: renderSecurity, audit: renderAudit, campaigns: renderCampaigns };
   let playerDialogScrollY = 0;
   const playerDialog = $("#player-dialog");
   playerDialog.addEventListener("close", () => {
@@ -215,7 +215,7 @@
     try { await work(); }
     catch (error) { if (!$("#login-panel").hidden) return; showMessage(error.message || "The request could not be completed."); }
   }
-  const webAdminViews = new Set(["overview", "players", "roster", "security", "audit"]);
+  const webAdminViews = new Set(["overview", "profit", "players", "roster", "security", "audit"]);
   function setView(name) {
     if (!views[name]) return;
     if (state.adminRole === "web_admin" && !webAdminViews.has(name)) return;
@@ -263,6 +263,71 @@
     const className = status === "approved" || status === "paid" || status === "closed" ? "green" : status === "rejected" ? "red" : status === "review" || status === "ongoing" ? "blue" : "";
     const label = { open: "Upcoming", ongoing: "Ongoing", closed: "Closed" }[status] || status || "unknown";
     return `<span class="pill ${className}">${escapeHtml(label)}</span>`;
+  }
+
+  function renderProfit() {
+    const root = $("#view-root");
+    root.innerHTML = `<section class="profit-view"><div class="report"><div class="row"><div><h1>Match profit</h1><p>Entry fees collected minus winnings credited</p></div><div id="periods" role="group" aria-label="Reporting period in IST"></div></div>
+
+      <div id="results" aria-live="polite"></div>
+      <footer>Completed matches by finish date (IST). Approved entry fees include bonus funds. Winnings are wallet credits. Deposits, withdrawals and operating costs are excluded.</footer>
+    </div></section>`;
+    const output = $("#results");
+    const periods = $("#periods");
+    let request = 0;
+    for (const [period, label] of Object.entries({today:"Today", last7:"7 days", last30:"30 days", last90:"90 days", lifetime:"Lifetime"})) {
+      const button = document.createElement("button");
+      button.textContent = label;
+      button.dataset.period = period;
+      button.onclick = () => load(period);
+      periods.append(button);
+    }
+    async function load(period) {
+      const token = ++request;
+      for (const btn of periods.children) btn.setAttribute("aria-pressed", btn.dataset.period === period);
+      output.innerHTML = overviewSkeleton();
+      let matches;
+      try {
+        ({ matches } = await api("/match-profit?period=" + period));
+      } catch (error) {
+        if (token === request) output.textContent = "Could not load match profit. Select a period to retry.";
+        return;
+      }
+      if (token !== request || !output.isConnected) return;
+      if (!matches.length) {
+        output.innerHTML = '<p class="box">No completed matches in this period.</p>';
+        return;
+      }
+      const rs = n => (n < 0 ? "−" : "") + "₹" + Math.abs(n).toLocaleString("en-IN");
+      const color = n => n < 0 ? "red" : "green";
+      let players = 0, fees = 0, paid = 0;
+      const detail = matches.map(({name, completedAt, bookings, players: count, fees: income, paid: win}) => {
+        players += count;
+        fees += income;
+        paid += win;
+        const date = new Date(completedAt).toLocaleDateString("en-GB", {day:"numeric",month:"short",year:"numeric",timeZone:"Asia/Kolkata"});
+        return `<div class="line"><b>${escapeHtml(name)}<small>${date} · ${bookings} bookings</small></b>
+          <span>${count} players</span><b data-label="Entry fees">${rs(income)}</b>
+          <b data-label="Winnings" class="gold">${rs(win)}</b>
+          <b data-label="Profit" class="${color(income-win)}">${rs(income-win)}</b></div>`;
+      }).join("");
+      const profit = fees - paid;
+      const cards = [
+        ["Players", players, matches.length === 1 ? "1 match" : matches.length + " matches"],
+        ["Entry fees", rs(fees), "Collected"],
+        ["Winnings", rs(paid), "Credited to wallets"],
+        [profit < 0 ? "Match loss" : "Match profit", rs(profit), fees ? +(100*profit/fees).toFixed(1) + "% margin" : "No entry fees"]
+      ];
+      output.innerHTML = `<div class="cards">${cards.map(([label,value,note],i) =>
+        `<div class="tile">${label}<strong class="${i===3 ? color(profit) : ""}">${value}</strong>${note}</div>`).join("")}</div>
+        <div class="box"><div class="row"><h2>Entry fee breakdown</h2>
+        <b>${rs(fees)} − ${rs(paid)} = <span class="${color(profit)}">${rs(profit)}</span></b></div>
+        ${fees ? `<div class="bar"><i style="width:${Math.min(100,100*paid/fees)}%"></i><b style="flex:1"></b></div>` : ""}
+        <div class="key"><span class="gold">● Winnings　${rs(paid)}</span>
+        <span class="${color(profit)}">● ${profit<0?"Loss":"Profit"}　${rs(Math.abs(profit))}</span></div></div>
+        <div class="box"><h2>Match details</h2><div class="line head"><span>Tournament</span><span>Players</span><span>Entry fees</span><span>Winnings</span><span>Profit</span></div>${detail}</div>`;
+    }
+    return load("last7");
   }
 
   async function renderOverview() {
