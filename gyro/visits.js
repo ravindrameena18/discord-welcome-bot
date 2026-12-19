@@ -40,7 +40,10 @@ async function recordVisit(req, res) {
     const result = await Visit.updateOne({ _id }, {
         $setOnInsert: { day, expiresAt: new Date((day + 2) * DAY - 330 * 60000) }
     }, { upsert: true });
-    if (result.upsertedCount) await snapshotDay(day);
+    if (result.upsertedCount) {
+        await snapshotDay(day);
+        if (process.env.GUILD_ID) require("./indiaAnalytics").count(req, process.env.GUILD_ID.trim(), day, "visits");
+    }
     res.status(204).end();
 }
 

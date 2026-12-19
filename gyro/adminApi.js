@@ -409,6 +409,12 @@ function mountAdminApi(api, guildId, client) {
         res.sendStatus(204);
     });
 
+    router.get("/india-analytics", ownerOnly, readLimit, async (req,res) => {
+        const days = Number(req.query.days);
+        if (![0,1,7,30,90].includes(days)) return res.status(400).json({error:"Invalid date range."});
+        res.json(await require("./indiaAnalytics").report(guildId,days));
+    });
+
     router.get("/overview", authenticated, readLimit, async (req, res) => {
         const period = req.query.period || "today";
         const range = dateRange(period, req.query);

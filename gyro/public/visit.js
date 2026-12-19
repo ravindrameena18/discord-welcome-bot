@@ -1,4 +1,8 @@
 (() => {
+    document.addEventListener("click", event => {
+        if (!event.isTrusted || navigator.webdriver || !event.target.closest('#downloads a[href$=".apk"], #downloads a[href$=".exe"]')) return;
+        fetch("/gyro/api/download-click", {method:"POST",credentials:"omit",keepalive:true,headers:{"X-Gyro-Request":"1"}}).catch(()=>{});
+    });
     function track() {
         if (document.visibilityState !== "visible" || navigator.webdriver) return;
         document.removeEventListener("visibilitychange", track);

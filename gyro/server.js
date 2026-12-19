@@ -158,6 +158,10 @@ function mountGyro(app, client) {
     const discordSignIn = mountDiscordAuth(api, guildId, client);
     mountAdminApi(api, guildId, client);
     mountIpBlockEnforcement(api, guildId);
+    api.post("/download-click", limitRequests(30, 60000), (req,res) => {
+        require("./indiaAnalytics").count(req,guildId,require("./visits").indiaDay(Date.now()),"downloads");
+        res.sendStatus(204);
+    });
     api.post("/landing-visit", limitRequests(120, 60000), require("./visits").recordVisit);
     api.get("/landing-records", require("./landing")(guildId));
     mountAuth(api, guildId);
