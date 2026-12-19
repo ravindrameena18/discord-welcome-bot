@@ -326,19 +326,24 @@
           <b data-label="Profit" class="${color(income-win)}">${rs(income-win)}</b></div>`;
       }).join("");
       const profit = fees - paid;
+      const percent = amount => fees ? (100 * amount / fees).toLocaleString("en-IN", {maximumFractionDigits: 2}) + "%" : "";
+      const share = amount => fees ? " · " + percent(amount) : "";
       const cards = [
         ["Players", players, matches.length === 1 ? "1 match" : matches.length + " matches"],
         ["Entry fees", rs(fees), "Collected"],
         ["Winnings", rs(paid), "Credited to wallets"],
-        [profit < 0 ? "Match loss" : "Match profit", rs(profit), fees ? +(100*profit/fees).toFixed(1) + "% margin" : "No entry fees"]
+        [profit < 0 ? "Match loss" : "Match profit", rs(profit), fees ? percent(profit) + " margin" : "No entry fees"]
       ];
       output.innerHTML = `<div class="cards">${cards.map(([label,value,note],i) =>
         `<div class="tile">${label}<strong class="${i===3 ? color(profit) : ""}">${value}</strong>${note}</div>`).join("")}</div>
         <div class="box"><div class="row"><h2>Entry fee breakdown</h2>
-        <b>${rs(fees)} − ${rs(paid)} = <span class="${color(profit)}">${rs(profit)}</span></b></div>
-        ${fees ? `<div class="bar"><i style="width:${Math.min(100,100*paid/fees)}%"></i><b style="flex:1"></b></div>` : ""}
-        <div class="key"><span class="gold">● Winnings　${rs(paid)}</span>
-        <span class="${color(profit)}">● ${profit<0?"Loss":"Profit"}　${rs(Math.abs(profit))}</span></div></div>
+        <b><span class="red">${rs(fees)}</span> − ${rs(paid)} = <span class="${color(profit)}">${rs(profit)}</span></b></div>
+        ${fees ? `<svg class="bar" width="100%" aria-hidden="true">
+          <rect width="100%" height="100%" fill="#53e4af"/>
+          <rect width="${Math.min(100,100*paid/fees)}%" height="100%" fill="#ff686f"/>
+        </svg>` : ""}
+        <div class="key"><span class="red">● Winnings ${rs(paid)}${share(paid)}</span>
+        <span class="${color(profit)}">● ${profit<0?"Loss":"Profit"} <b>${rs(Math.abs(profit))}${share(Math.abs(profit))}</b></span></div></div>
         <div class="box"><h2>Match details</h2><div class="line head"><span>Tournament</span><span>Players</span><span>Entry fees</span><span>Winnings</span><span>Profit</span></div>${detail}</div>`;
     }
     return load("last7");
