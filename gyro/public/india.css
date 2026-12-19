@@ -26,4 +26,13 @@ select{color-scheme:dark;scrollbar-color:#536780 #0d1521;scrollbar-width:thin}
   option::checkmark{order:1;margin-left:auto;color:var(--gold)}
 }
 
-#tip{z-index:2} .stat{box-shadow:none} .stat b{overflow-wrap:anywhere} }
+#tip{z-index:2} .stat{box-shadow:none} .stat b{overflow-wrap:anywhere} }.india-view [hidden]{display:none!important}
+.india-loading .skeleton-line{width:48%;height:12px}
+.india-loading .stat .skeleton-line:last-child{margin-top:10px;height:24px;width:37%}
+.india-loading section>.skeleton-line{margin:24px 18px;width:35%;height:16px}
+.india-loading .row{justify-content:space-between;padding-block:20px}
+.india-loading .row .skeleton-line:last-child{width:15%}
+.india-loading svg{pointer-events:none;animation:india-pulse 1.5s ease-in-out infinite alternate}
+.india-loading path{fill:#42536b;stroke:#172337}
+@keyframes india-pulse{from{opacity:.45}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.india-loading svg{animation:none}}
