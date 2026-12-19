@@ -265,6 +265,20 @@
     return `<span class="pill ${className}">${escapeHtml(label)}</span>`;
   }
 
+  function profitSkeleton() {
+    const line = width => `<span class="skeleton-line" style="width:${width}%"></span>`;
+    const tile = `<div class="tile"><div>${line(42)}</div><strong>${line(55)}</strong><div>${line(64)}</div></div>`;
+    const row = `<div class="line"><div>${line(65)}<small>${line(80)}</small></div>
+      ${[55,35,38,32].map(width => `<div>${line(width)}</div>`).join("")}</div>`;
+    return `<div class="profit-loading" role="status" aria-label="Loading match profit">
+      <div class="cards">${tile.repeat(4)}</div>
+      <div class="box"><div class="row"><h2>Entry fee breakdown</h2>${line(16)}</div>
+        <div class="bar skeleton-shape"></div><div class="key">${line(20)}${line(15)}</div></div>
+      <div class="box"><h2>Match details</h2>
+        <div class="line head"><span>Tournament</span><span>Players</span><span>Entry fees</span><span>Winnings</span><span>Profit</span></div>
+        ${row.repeat(5)}</div></div>`;
+  }
+
   function renderProfit() {
     const root = $("#view-root");
     root.innerHTML = `<section class="profit-view"><div class="report"><div class="row"><div><h1>Match profit</h1><p>Entry fees collected minus winnings credited</p></div><div id="periods" role="group" aria-label="Reporting period in IST"></div></div>
@@ -285,7 +299,7 @@
     async function load(period) {
       const token = ++request;
       for (const btn of periods.children) btn.setAttribute("aria-pressed", btn.dataset.period === period);
-      output.innerHTML = overviewSkeleton();
+      output.innerHTML = profitSkeleton();
       let matches;
       try {
         ({ matches } = await api("/match-profit?period=" + period));

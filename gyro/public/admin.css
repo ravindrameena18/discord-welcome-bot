@@ -273,3 +273,13 @@ body.player-dialog-scroll-lock{position:fixed;inset-inline:0;width:100%;overflow
 
 .line > * { overflow-wrap:anywhere; min-width:0 }
 }
+
+.profit-loading .tile > *, .profit-loading .key, .profit-loading .line > div, .profit-loading small {
+  min-height:1lh; align-content:center;
+}
+.profit-loading .tile strong .skeleton-line{height:22px}
+.profit-loading .bar.skeleton-shape{background-color:#28374c;background-image:linear-gradient(105deg,#344155 20%,#748199 49%,#344155 80%);background-size:220% 100%}
+.profit-loading .line > div:nth-child(n+3) .skeleton-line{margin-left:auto}
+@media(max-width:760px){
+  .profit-loading .line > div:nth-child(n+3) .skeleton-line{margin:20px 0 0}
+}
