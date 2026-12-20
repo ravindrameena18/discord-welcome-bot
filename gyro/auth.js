@@ -267,8 +267,11 @@ function mountAuth(api, guildId) {
     api.post("/account/email",requireAccount,sensitiveLimit,limitEmailOtpByIp,limitEmailOtpByAddress,confirmCurrent,async(req,res)=>{
         const email=normalizedEmail(req.body.email);
         const account=req.currentAccount;
-        if (!validEmail(email)||account.emailVerifiedAt||(account.email&&account.email!==email)||await Account.exists({email,_id:{$ne:account._id}}))
-            return res.status(400).json({error:"Email unavailable for verification."});
+        if (account.emailVerifiedAt || (account.email && account.email!==email))
+            return res.status(400).json({error:"Your linked email cannot be changed."});
+        if (!validEmail(email)) return res.status(400).json({error:"Enter a valid email address."});
+        if (await Account.exists({email,_id:{$ne:account._id}}))
+            return res.status(400).json({error:"Use an email address that is not linked to another GYRO account."});
         const code=randomInt(0,1000000).toString().padStart(6,"0");
         const scope="settings:"+req.gyroSession._id;
         const codeHash=emailVerificationDigest(scope+email,code);
@@ -285,7 +288,13 @@ function mountAuth(api, guildId) {
         const codeHash=typeof req.body?.code==="string"&&emailVerificationDigest(scope+email,req.body.code);
         if(!codeHash||!validEmail(email)||!await EmailVerification.findOneAndDelete({email:scope,codeHash,expiresAt:{$gt:new Date()}}))
             return res.status(400).json({error:"Code incorrect or expired."});
-        const changed=await Account.updateOne({_id:req.gyroUser._id,emailVerifiedAt:null,$or:[{email:null},{email}]},{email,emailVerifiedAt:new Date()});
+        let changed;
+        try {
+            changed=await Account.updateOne({_id:req.gyroUser._id,emailVerifiedAt:null,$or:[{email:null},{email:""},{email}]},{email,emailVerifiedAt:new Date()});
+        } catch (error) {
+            if(error.code!==11000)throw error;
+            return res.status(409).json({error:"Use an email address that is not linked to another GYRO account."});
+        }
         if(!changed.modifiedCount)return res.status(409).json({error:"Check your account details."});
         res.json({ok:true});
     });

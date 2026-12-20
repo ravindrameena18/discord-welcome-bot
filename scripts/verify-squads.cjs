@@ -44,6 +44,9 @@ try{
  await call(2,'/account/email/confirm',{email,code:otp})
  assert.equal((await call(2,'/profile')).verified,true)
  await call(2,'/account/email/confirm',{email,code:otp},'POST',400)
+ await call(2,'/account/email',{email:'new@example.com',password:pass},'POST',400)
+ await call(3,'/account/email',{email,password:pass},'POST',400)
+ assert.equal((await call(2,'/profile')).email,email)
  const players=(await call(0)).players
  assert.equal(players.length,5);assert(players.every(p=>p.uid&&p.rank==='Heroic'&&!p.owner&&!p.phone&&!p.email))
  await call(1,'/profile',{publicUid:false,publicRank:false},'PATCH')
@@ -143,7 +146,7 @@ try{
  await page.locator('#profile-team-finder').click()
  await page.getByText('Find teammates',{exact:true}).waitFor()
  await page.locator('#close-dialog').click()
- for(const name of ['Change Profile Photo','Mobile Number','Email Verification','Change Password','Language','Privacy & Security','Help & FAQ','Privacy Policy','Delete Account','Sign Out']){
+ for(const name of ['Change Profile Photo','Mobile Number','Add Email','Change Password','Language','Privacy & Security','Help & FAQ','Privacy Policy','Delete Account','Sign Out']){
   await page.locator('#profile-settings').click()
   if(name==='Language')assert.equal(await page.locator('.pref').filter({hasText:/Notifications|App Sounds/}).count(),0)
   await page.locator('.pref').filter({hasText:name}).first().click()

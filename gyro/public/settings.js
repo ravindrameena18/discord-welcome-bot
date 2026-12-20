@@ -331,7 +331,10 @@ function settings(note){
  group('Team preferences','टीम की पसंद')
  item('Team Finder','टीम खोजें','',()=>go('players'))
  group('Account & security','अकाउंट और सुरक्षा')
- item('Email Verification','ईमेल वेरिफिकेशन',info.verified?'Verified ✓':'Pending',()=>verify(false))
+ if(dashboard.provider==='mobile'&&!info.verified){
+  if(info.email)item('Verify Email','ईमेल सत्यापित करें','Pending',()=>verify(false))
+  else item('Add Email','ईमेल जोड़ें','',()=>verify(false))
+ }
  item('Mobile Number','मोबाइल नंबर',info.phone?'••••••'+info.phone.slice(-4):'—',()=>verify(true))
  item('Change Password','पासवर्ड बदलें','',password)
  item('Privacy & Security','गोपनीयता और सुरक्षा','',privacy)
@@ -413,10 +416,11 @@ function photo(){
  b.append(img,input,submit,button('Remove photo',()=>working(()=>upload()),'secondary'))
 }
 function verify(phone){
- const b=panel(phone?'Mobile Number':'Email Verification')
+ const b=panel(phone?'Mobile Number':info.email?tr('Verify Email','ईमेल सत्यापित करें'):tr('Add Email','ईमेल जोड़ें'))
  if(dashboard.provider==='discord'){b.append(element('p','Login details are managed by Discord.'));return}
  if(phone){b.append(element('p',dashboard.profile.loginIdentifier));return}
  if(info.verified){b.append(element('p',info.email+' · Verified'));return}
+ b.append(element('p',info.email?tr('Verify your linked address. It cannot be changed.','इसी पते को सत्यापित करें। इसे बदला नहीं जा सकता।'):tr('Use your GYRO password. Once verified, this email cannot be changed.','अपना GYRO पासवर्ड डालें। सत्यापन के बाद ईमेल बदला नहीं जा सकेगा।')))
  const email=field('Email address','email',{type:'email',value:info.email||'',readOnly:!!info.email})
  b.append(settingsForm([email,field('Current password','password',{type:'password',autocomplete:'current-password'})],'Send code',async f=>{
   await api('/account/email',{method:'POST',body:Object.fromEntries(f)})
