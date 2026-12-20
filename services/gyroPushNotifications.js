@@ -57,6 +57,7 @@ function pushConfiguration() {
 
 function notificationEvent(type, details = {}) {
     const events = {
+        chat_message: { title:"GYRO Connect", body:"You have a new message.", target:"messages", sound:"notification", androidType:"campaign_announcement" },
         deposit_approved: {
             title: "Deposit approved",
             body: "Your deposit was approved and added to your Gyro wallet.",

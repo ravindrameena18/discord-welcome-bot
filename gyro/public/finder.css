@@ -29,3 +29,7 @@ footer{padding:10px 0 0}
 @keyframes finder-shimmer { to { background-position:-60% 0; } }
 
 button:is([data-action="disband"],[data-action="leave"]) + [data-action="refresh"] { margin-inline-start: 10px; }
+
+nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px}
+nav button,article button{font-size:12px;padding:6px}
+article.row{flex-wrap:wrap}article .grow{min-width:105px}

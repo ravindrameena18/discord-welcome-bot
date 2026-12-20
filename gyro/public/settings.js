@@ -5,7 +5,7 @@ shadow.innerHTML=`<nav></nav><main></main>`
 // Keep styles attached when the dialog moves between screens.
 let finderStyles
 function prepareFinder(){
- return finderStyles??=fetch('/gyro/finder.css?v=3').then(async response=>{
+ return finderStyles??=fetch('/gyro/finder.css?v=4').then(async response=>{
   if(!response.ok||!response.headers.get('content-type')?.includes('text/css'))throw Error()
   const css=await response.text()
   if(!css.trim())throw Error()
@@ -141,7 +141,7 @@ function card(p,actions=''){
 }
 async function render(msg=''){
  const index=++seq
- menu.innerHTML=menu.hidden?'':Object.entries({players:'Players',teams:'Teams',mine:'My team'}).map(([k,v])=>btn(v,'tab',k,current===k?'on':'')).join('')
+ menu.innerHTML=menu.hidden?'':Object.entries({players:'Players',teams:'Teams',mine:'My team',requests:'Requests'}).map(([k,v])=>btn(v,'tab',k,current===k?'on':'')).join('')
  let html='<output aria-live="polite">'+esc(msg)+'</output>'
  if(current==='profile'){
 
@@ -173,11 +173,13 @@ html+=`<form id="edit"><article>
  const {mine,teams,players,incoming}=data
  const full=mine?.members.length>=5
  if(!info.profile.ign)html+='<article>Save your gaming details in Account Settings → Edit Profile to join or invite.</article>'
- if(current==='players'){
+ if(current==='requests'){
+ if(!mine?.requests.length&&!incoming.length)html+='<p>No pending requests</p>'
+ }else if(current==='players'){
  html+='<div class=row><h2 class=grow>Find teammates</h2>'+btn(mine?'View team':'+ Create team','tab','mine')+'</div><div class=grid><label>Role<select name=role>'+opts(['All roles',...roles],filter)+'</select></label><label>Language<select name=lang>'+opts(['Any language',...langs],language)+'</select></label></div>'
  for(const p of players){
  const action=full?'Full':mine&&!mine.captain?'':mine?.sent.some(x=>x.id===p.id)?'Pending':btn('Invite','invite',p.id,'gold')
- html+=card(p,action)
+ html+=card(p,btn('Message','chat',p.id)+action)
  }
  if(!players.length)html+='<p>No available players for these filters.</p>'
  }else if(current==='teams'){
@@ -191,20 +193,27 @@ html+=`<form id="edit"><article>
  html+='<form id=create><article><h2>Create team</h2><label>Squad name<input required maxlength=24 name=squad></label><button class=gold>Create team'+(pending?' & invite':'')+'</button></article></form>'
  }else{
  html+='<h2>'+esc(mine.name)+' · '+mine.size+'/5</h2>'
- mine.members.forEach((p,i)=>html+=card(p,!i?'Captain':mine.captain?btn('Remove','remove',p.id):''))
+ html+=btn('Team chat','chat','team:'+mine.id,'gold')
+ mine.members.forEach((p,i)=>{
+  const chat=p.id===info.profile._id?'':btn('Message','chat',p.id)
+  html+=card(p,chat+(!i?'Captain':mine.captain?btn('Remove','remove',p.id):''))
+ })
  if(mine.captain){
  if(!full)html+=btn('+ Invite players','tab','players','gold')
- if(mine.requests.length)html+='<h2>Join requests</h2>'
- for(const p of mine.requests)html+=card(p,btn('Accept','approve',p.id,'gold')+btn('Reject','reject',p.id))
+
  if(mine.sent.length)html+='<h2>Pending invitations</h2>'
  for(const p of mine.sent)html+=card(p,btn('Cancel','cancelInvite',p.id))
  }
  html+='<hr>'+btn(mine.captain?'Disband team':'Leave team',mine.captain?'disband':'leave')
  }
+ }
+ if(current==='requests'){
+ if(mine?.requests.length)html+='<h2>Join requests</h2>'
+ for(const p of mine?.requests||[])html+=card(p,btn('Accept','approve',p.id,'gold')+btn('Reject','reject',p.id))
  if(incoming.length)html+='<h2>Team invitations</h2>'
  for(const t of incoming)html+='<article class=row><b class=grow>'+esc(t.name)+'</b>'+(mine?'Leave current team to accept':btn('Accept','accept',t.id,'gold'))+btn('Decline','decline',t.id)+'</article>'
  }
- if(current!=='mine'){
+ if(current==='players'||current==='teams'){
  if(page)html+=btn('Previous','prev')
  if(current==='players'?data.morePlayers:data.moreTeams)html+=btn('Next','next')
  }
@@ -249,6 +258,7 @@ shadow.addEventListener('click',e=>{
  const b=e.target.closest('[data-action]')
  if(!b||busy)return
  const {action:op,target}=b.dataset
+ if(op==='chat')return window.connectChat(target)
  if(op==='tab')return go(target)
  if(op==='refresh')return run(async()=>{await load();await render()})
  if(op==='next'||op==='prev'){page+=op==='next'?1:-1;return render()}
@@ -337,6 +347,7 @@ function settings(note){
  }
  item('Mobile Number','मोबाइल नंबर',info.phone?'••••••'+info.phone.slice(-4):'—',()=>verify(true))
  item('Change Password','पासवर्ड बदलें','',password)
+ item('Chat & Privacy','चैट और प्राइवेसी','',()=>window.connectChat('privacy'))
  item('Privacy & Security','गोपनीयता और सुरक्षा','',privacy)
  group('App preferences','ऐप की पसंद')
  item('Language','भाषा',pref.language||'English',settingsLanguage)
@@ -502,5 +513,12 @@ slides.querySelector('.slide-track').append(teamSlide)
 slides.querySelector('.slide-dots').append(teamDot)
 dots.push(teamDot)
 window.addEventListener('gyro-player',()=>init())
+window.addEventListener('gyro-chat-invite',()=>{
+ if(dialog.open&&host.isConnected&&current==='players')render('Invitation sent')
+})
+window.addEventListener('gyro-chat-preferences',event=>{
+ s.invites=event.detail
+ if(dialog.open&&host.isConnected&&current==='mine')render()
+})
 init()
 })()

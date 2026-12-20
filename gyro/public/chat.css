@@ -1,0 +1,74 @@
+#connect{width:min(440px,94vw);padding:16px;background:#151925;color:#f5f6fc;border:1px solid #373e52;border-radius:21px;max-height:90dvh;font:14px/1.4 system-ui;box-shadow:0 20px 90px #0008}
+#connect::backdrop{background:#050710b8;backdrop-filter:blur(5px)}
+#connect :is(header,nav,form,.person,label){display:flex;align-items:center;gap:8px}
+#connect header{margin-bottom:16px}
+#connect header b{font-size:21px;letter-spacing:-.6px}
+#connect header small{color:#ffda81;font-size:11px;letter-spacing:.6px;font-weight:650}
+#connect button{border:none;border-radius:11px;padding:10px;background:#232939;font:bold 13px system-ui;color:inherit;cursor:pointer}
+#connect button:hover{background:#343b4e}
+#connect .cross,#connect .back{font:24px/18px system-ui;width:38px}
+#connect .back{color:#ffda81;display:grid;place-items:center;padding:0;height:38px;flex:none}
+#connect nav{background:#0e111a;padding:4px;border-radius:13px;gap:2px;margin-bottom:12px}
+#connect nav button{flex:auto;font-size:12px;padding:10px 4px;color:#bdc4d4;background:none}
+#connect .sel,#connect .wide{color:#ffda81;background:#352b18;box-shadow:inset 0 0 0 1px #896522}
+#connect .wide{width:100%;margin-top:14px;padding:13px}
+#connect .grow{flex:1;min-width:0;text-align:left;background:none;padding:0}
+#connect small{color:#a7afc5;display:block;font-size:12px;font-weight:450;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:4px}
+#connect .person{padding:16px 0;border-bottom:1px solid #2d3242;gap:11px}
+#connect .person[hidden]{display:none}
+#connect strong{font-size:15px}
+#connect em{font:800 9px system-ui;color:#ffd363;letter-spacing:1px;margin-left:5px}
+#connect mark{background:#ffda81;color:#151515;padding:3px 7px;border-radius:20px;font:bold 11px system-ui}
+#connect .portrait{border-radius:50%;width:44px;height:44px;background:linear-gradient(135deg,#6848bc,#231f45);display:grid;place-items:center;font-weight:800;position:relative;border:1px solid #ffffff26}
+#connect .pteam{background:linear-gradient(145deg,#925614,#34220c);color:#ffe099;border-radius:14px}
+#connect .p2{background:linear-gradient(140deg,#1b8890,#0c334d)}
+#connect .p3{background:linear-gradient(140deg,#c64055,#521937)}
+#connect i{position:absolute;bottom:-1px;right:0;background:#42db9a;border-radius:50%;width:13px;height:13px;border:2px solid #151925}
+#connect footer,#connect center,#connect .context{font-size:11px;text-align:center;color:#a4aabe;margin-top:14px}
+#connect input:not([type=checkbox]){background:#0d1019;min-width:0;padding:13px;border:1px solid #333b51;border-radius:12px;color:white;font:14px system-ui;width:100%}
+#connect section{max-height:44dvh;overflow:auto}
+#connect #stream{height:min(42dvh,335px);background:#10141f;padding:10px;border-radius:14px;margin:12px 0}
+#connect .bubble{width:fit-content;max-width:85%;overflow-wrap:anywhere;padding:10px 14px;border-radius:14px 14px 14px 3px;background:#252c3e;margin:12px 0}
+#connect .bubble b{display:block;color:#ffd579;font-size:12px;margin-bottom:4px}
+#connect .bubble small{text-align:right;font-size:10px}
+#connect .self,#connect .send{margin-left:auto;background:#ffda81;color:#1e170a;border-radius:14px 14px 3px 14px}
+#connect .self small{color:#614e29}
+#connect .send{display:grid;place-items:center;padding:13px;border-radius:13px}
+#connect aside{position:absolute;right:14px;top:63px;display:grid;gap:3px;background:#232939;padding:6px;border:1px solid #505976;border-radius:14px;box-shadow:0 8px 30px #0009}
+#connect label{justify-content:space-between;padding:14px 0;border-bottom:1px solid #34394b}
+#connect label input{width:19px;accent-color:#ffc958}
+.player-page .player-brand{min-width:0;overflow:hidden}
+@media(max-width:420px){.player-page .player-brand img{max-width:54px}.player-page .topbar .notification-bell{width:36px;height:38px}.player-page .player-brand span{font-size:12px}}
+@media(max-width:359px){#profile-trigger-name{display:none}}
+#connect button.send:hover{background:#ffe094;color:#17130c}
+html:has(#connect[open]){overflow:hidden}
+#connect[open]{position:fixed;inset:0;margin:0;width:100%;height:100vh;height:100dvh;max-width:none;max-height:none;border:none;border-radius:0;box-shadow:none;background:#10131c;box-sizing:border-box;padding:calc(16px + env(safe-area-inset-top)) max(16px,calc((100vw - 780px)/2)) calc(10px + env(safe-area-inset-bottom));display:flex;flex-direction:column;overflow:auto;overscroll-behavior:contain}
+#connect::backdrop{background:#10131c;backdrop-filter:none}
+#connect header{gap:14px;border-bottom:1px solid #2b3040;padding-bottom:15px}
+#connect header .back{background:transparent;width:30px}
+#connect header .back svg{width:24px;height:24px}
+#connect header small{letter-spacing:1px}
+#connect nav button{padding:12px 3px}
+#connect section,#connect #stream{flex:1;min-height:90px;height:auto;max-height:none;overscroll-behavior:contain}
+#connect #stream{background:transparent;padding:6px 0}
+#connect .context{margin-top:0}
+#connect .person{padding:19px 0;gap:14px}
+#connect .portrait{width:48px;height:48px}
+#connect .person small{font-size:13px}
+#connect .person strong{font-size:16px}
+#connect #look{background:#1b202d}
+#connect .wide{min-height:48px}
+#connect aside{right:max(16px,calc((100vw - 780px)/2));top:calc(62px + env(safe-area-inset-top))}
+#connect footer{font-size:10px;margin-top:9px}
+#connect .bubble{font-size:15px}
+#connect form input:not([type=checkbox]){background:#1b202d;font-size:16px}
+#connect #empty:not([hidden]){position:absolute;top:45%;align-self:center;color:#a7afc5}
+
+#connect .chat-loader{height:170px;border-radius:16px}
+#connect .chat-info{position:absolute;bottom:75px;left:50%;transform:translateX(-50%);padding:12px;background:#ffda81;color:#141414;border-radius:12px;max-width:90%;width:max-content}
+#connect :is(.grow,.bubble,.context,aside){overflow-wrap:anywhere}
+#connect .bubble{white-space:pre-wrap}
+#connect .grow strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#connect .context button+button{margin-left:8px}
+#connect button:disabled{opacity:.55}
+#messages[hidden],#messages span[hidden]{display:none}

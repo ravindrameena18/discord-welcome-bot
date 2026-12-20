@@ -264,6 +264,7 @@ async function api(endpoint, options = {}, initialResponse = null) {
 }
 
 const pushMessages = {
+    chat_message: ["GYRO Connect","You have a new message."],
     deposit_approved: ["Deposit approved", "Your deposit was added to your Gyro wallet."],
     deposit_rejected: ["Deposit declined", "Open Gyro to see the reason your deposit was declined."],
     withdrawal_paid: ["Withdrawal sent", "Your withdrawal was marked as paid."],
@@ -290,7 +291,7 @@ function showGyroPush(notification, quietPayment = false) {
     if (dashboard?.popupEnabled === false) return;
     if (!notification) return false;
     const id = String(notification.id || "");
-    const type = notification.type === "tournament_created" && id.startsWith("room_ready:") ? "room_ready" : notification.type;
+    const type = id.startsWith("chat_message:") ? "chat_message" : notification.type === "tournament_created" && id.startsWith("room_ready:") ? "room_ready" : notification.type;
     if (!Object.hasOwn(pushMessages, type)) return false;
     if (!dashboard?.username && type !== "tournament_created") return false;
     if (id && !rememberSoundEvent(seenPushEvents, id, 100)) return true;
@@ -299,14 +300,14 @@ function showGyroPush(notification, quietPayment = false) {
     const tournament = type === "tournament_created" || type === "campaign_announcement" || entryDecision;
     select("gyro-push-title").textContent = String(notification.title || title).slice(0, 100);
     select("gyro-push-body").textContent = String(notification.body || body).slice(0, 180);
-    select("gyro-push-open").href = type === "room_ready" ? "#rooms" : tournament ? "#explore" : "#wallet";
+    select("gyro-push-open").href = type === "chat_message" ? "#messages" : type === "room_ready" ? "#rooms" : tournament ? "#explore" : "#wallet";
     const toast = select("gyro-push-toast");
     toast.hidden = false;
     clearTimeout(pushToastTimer);
     pushToastTimer = setTimeout(() => { toast.hidden = true; }, 9000);
     const sound = type === "tournament_entry_approved" ? "entryApproved"
         : type === "tournament_entry_rejected" ? "entryCancelled"
-            : tournament || type === "room_ready" ? "notification" : "payment";
+            : tournament || type === "room_ready" || type === "chat_message" ? "notification" : "payment";
     if (sound !== "payment" || type === "deposit_approved" || (!quietPayment && type !== "deposit_rejected")) {
         playDashboardSound(sound);
     }
@@ -341,7 +342,7 @@ function renderPlayerNotifications() {
             const button = element("button", undefined, "notification-item" + (item.isRead ? "" : " is-unread"));
             button.type = "button";
             button.dataset.notificationId = item.id;
-            button.dataset.notificationTarget = ["wallet", "rooms"].includes(item.target) ? item.target : "explore";
+            button.dataset.notificationTarget = ["wallet", "rooms", "messages"].includes(item.target) ? item.target : "explore";
             button.setAttribute("role", "listitem");
             const icon = item.type.includes("deposit") || item.type.includes("referral_reward") || item.type.includes("campaign_reward") || item.type.includes("tournament_win") ? "₹"
                 : item.type.includes("withdrawal") ? "↗"
@@ -499,6 +500,7 @@ select("notification-list").addEventListener("click", async event => {
         notificationInbox.open = false;
         select("notification-panel").hidden = true;
         select("notification-bell").setAttribute("aria-expanded", "false");
+        if(target === "messages") return window.connectChat();
         location.hash = "#" + target;
     } catch (error) {
         message("feedback", error.message);
@@ -637,7 +639,11 @@ select("gyro-push-dismiss").addEventListener("click", () => {
     select("gyro-push-toast").hidden = true;
     clearTimeout(pushToastTimer);
 });
-select("gyro-push-open").addEventListener("click", () => {
+select("gyro-push-open").addEventListener("click", event => {
+    if(event.currentTarget.hash==="#messages"){
+        event.preventDefault();
+        window.connectChat();
+    }
     select("gyro-push-toast").hidden = true;
     clearTimeout(pushToastTimer);
 });

@@ -86,6 +86,8 @@ async function action(guild,id,body){
                 check(manage&&key(target)&&!t.members.includes(target)&&!t.invites.includes(target)&&t.invites.length<100);
                 const player=await Profile.findOne({_id:target,guild,looking:true,invites:{$ne:false}}).session(session);
                 check(player?.ign,"Player is unavailable.");
+                const {Preferences}=require("./chat");
+                check(!await Preferences.exists({$or:[{_id:target,blocked:id},{_id:id,blocked:target}]}).session(session),"Player is unavailable.");
                 t.invites.push(target);
             }else{
                 const joining=op==="accept"?id:target;
@@ -111,6 +113,7 @@ function mount(api,guild){
     req.player=await Profile.findOne({guild,owner:req.gyroUser._id}).lean() || await Profile.findOneAndUpdate({guild,owner:req.gyroUser._id},{$setOnInsert:{guild,owner:req.gyroUser._id}},{upsert:true,returnDocument:"after"}).lean();
     next();
  });
+ require("./chat").mount(router,guild,Profile,Team);
  router.get("/profile",async(req,res)=>{
     const {owner,guild:g,__v,createdAt,updatedAt,...profile}=req.player;
     const account=await Account.findById(owner).select("email emailVerifiedAt phone").lean();
