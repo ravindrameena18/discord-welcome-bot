@@ -27,3 +27,5 @@ footer{padding:10px 0 0}
  .skeleton-block { animation: finder-shimmer 1.5s linear infinite; }
 }
 @keyframes finder-shimmer { to { background-position:-60% 0; } }
+
+button:is([data-action="disband"],[data-action="leave"]) + [data-action="refresh"] { margin-inline-start: 10px; }

@@ -34,8 +34,8 @@ async function finder(guild,me,q){
     const offset=Math.max(0,Math.min(100000,parseInt(q.page,10)||0))*24;
     const [players,teams,incoming]=await Promise.all([
         Profile.find(filter).sort({updatedAt:-1,_id:1}).skip(offset).limit(25).lean(),
-        Team.find({guild,"members.3":{$exists:false},members:{$ne:id}}).sort({_id:-1}).skip(offset).limit(25).lean(),
-        me.invites===false?[]:Team.find({guild,invites:id,"members.3":{$exists:false}}).limit(100).lean()
+        Team.find({guild,"members.4":{$exists:false},members:{$ne:id}}).sort({_id:-1}).skip(offset).limit(25).lean(),
+        me.invites===false?[]:Team.find({guild,invites:id,"members.4":{$exists:false}}).limit(100).lean()
     ]);
     const captain=mine?.captain===id;
     const people=mine?await Profile.find({guild,_id:{$in:[...mine.members,...(captain?[...mine.requests,...mine.invites]:[])]}}).lean():[];
@@ -78,7 +78,7 @@ async function action(guild,id,body){
             const field={cancelInvite:"invites",reject:"requests",remove:"members"}[op];
             t[field]=remove(t[field],target);
         }else{
-            check(t.members.length<4,"Team is full.");
+            check(t.members.length<5,"Team is full.");
             if(op==="request"){
                 check(!own&&!t.requests.includes(id)&&t.requests.length<100);
                 t.requests.push(id);
@@ -97,7 +97,7 @@ async function action(guild,id,body){
                 t.requests=remove(t.requests,joining);t.invites=remove(t.invites,joining);
                 await Profile.updateOne({_id:joining},{looking:false},{session});
                 await Team.updateMany({guild,_id:{$ne:t._id},$or:[{requests:joining},{invites:joining}]},{$pull:{requests:joining,invites:joining}},{session});
-                if(t.members.length===4){t.invites=[];t.requests=[]}
+                if(t.members.length===5){t.invites=[];t.requests=[]}
             }
         }
         await t.save({session});

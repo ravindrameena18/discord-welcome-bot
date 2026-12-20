@@ -5,7 +5,7 @@ shadow.innerHTML=`<nav></nav><main></main>`
 // Keep styles attached when the dialog moves between screens.
 let finderStyles
 function prepareFinder(){
- return finderStyles??=fetch('/gyro/finder.css?v=2').then(async response=>{
+ return finderStyles??=fetch('/gyro/finder.css?v=3').then(async response=>{
   if(!response.ok||!response.headers.get('content-type')?.includes('text/css'))throw Error()
   const css=await response.text()
   if(!css.trim())throw Error()
@@ -171,7 +171,7 @@ html+=`<form id="edit"><article>
  if(index!==seq)return
  data=result
  const {mine,teams,players,incoming}=data
- const full=mine?.members.length===4
+ const full=mine?.members.length>=5
  if(!info.profile.ign)html+='<article>Save your gaming details in Account Settings → Edit Profile to join or invite.</article>'
  if(current==='players'){
  html+='<div class=row><h2 class=grow>Find teammates</h2>'+btn(mine?'View team':'+ Create team','tab','mine')+'</div><div class=grid><label>Role<select name=role>'+opts(['All roles',...roles],filter)+'</select></label><label>Language<select name=lang>'+opts(['Any language',...langs],language)+'</select></label></div>'
@@ -182,7 +182,7 @@ html+=`<form id="edit"><article>
  if(!players.length)html+='<p>No available players for these filters.</p>'
  }else if(current==='teams'){
  html+='<h2>Open squads</h2>'
- for(const t of teams)html+='<article class=row><div class=grow><b>'+esc(t.name)+'</b><small>'+t.size+'/4 players</small></div>'+(mine?'Already in a team':t.requested?btn('Cancel request','cancelRequest',t.id):btn('Request to join','request',t.id,'gold'))+'</article>'
+ for(const t of teams)html+='<article class=row><div class=grow><b>'+esc(t.name)+'</b><small>'+t.size+'/5 players</small></div>'+(mine?'Already in a team':t.requested?btn('Cancel request','cancelRequest',t.id):btn('Request to join','request',t.id,'gold'))+'</article>'
  if(!teams.length)html+='<p>No open teams.</p>'
  }else{
  html+='<div class="row team-options"><label class=row><input type=checkbox name=looking '+(s.looking?'checked':'')+'>Looking for Team</label><label class=row><input type=checkbox name=invites '+(s.invites!==false?'checked':'')+'>Team Invitations</label></div>'
@@ -190,7 +190,7 @@ html+=`<form id="edit"><article>
  if(!mine){
  html+='<form id=create><article><h2>Create team</h2><label>Squad name<input required maxlength=24 name=squad></label><button class=gold>Create team'+(pending?' & invite':'')+'</button></article></form>'
  }else{
- html+='<h2>'+esc(mine.name)+' · '+mine.size+'/4</h2>'
+ html+='<h2>'+esc(mine.name)+' · '+mine.size+'/5</h2>'
  mine.members.forEach((p,i)=>html+=card(p,!i?'Captain':mine.captain?btn('Remove','remove',p.id):''))
  if(mine.captain){
  if(!full)html+=btn('+ Invite players','tab','players','gold')
