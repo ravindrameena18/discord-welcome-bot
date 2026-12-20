@@ -372,7 +372,7 @@ test("only landing and player home permit one isolated banner across web and nat
             assert.doesNotMatch(html, /openinapp|uplcm|vignette|popunder|<script[^>]+src="https?:|offers\.js|gyro-sponsor/i);
             assert.equal((html.match(/<iframe/g) || []).length, banner ? 1 : 0);
             if (banner) assert.ok(html.includes(origin + "/?banner=12477534"));
-            if (path === "/gyro/app.html") assert.ok(html.indexOf("<iframe") < html.indexOf('id="cup-feature"'));
+            if (path === "/gyro/app.html") assert.ok(html.indexOf("<iframe") < html.indexOf('id="home-modes-section"'));
             if (path === "/gyro/") assert.match(html, /href="\/gyro\/app\.html">\s*Play in browser\s*<\/a>/s);
         }
     }

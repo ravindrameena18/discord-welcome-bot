@@ -4,8 +4,8 @@
   const state = { view: "overview", period: "today", kind: "all", paymentPeriod: "last90", paymentPage: 1, playersPage: 1, query: "", action: null, adminRole: null, campaignTab: "notify", campaignAudience: "all", campaignRecipients: new Map(), campaignSearchResults: [], campaignSearchQuery: "", campaignSearchTimer: null, campaignSearchSequence: 0, campaignSearchLoading: false };
   const notificationInbox = { items: [], unreadCount: 0, filter: "all", page: 1, hasMore: false, open: false, loading: false, pendingRefresh: null };
   let lastNotificationRefreshAt = 0;
-  const viewTitles = { overview: "Overview", profit: "Match profit", analytics: "India Analytics", players: "Players", cup: "New Year Cup", roster: "Tournament Roster", payments: "Payments", security: "Security & blocks", audit: "Audit log", campaigns: "Campaigns" };
-  const views = { overview: renderOverview, profit: renderProfit, analytics: () => window.showIndia($("#view-root"), api), players: renderPlayers, cup: renderCup, roster: renderRoster, payments: renderPayments, security: renderSecurity, audit: renderAudit, campaigns: renderCampaigns };
+  const viewTitles = { overview: "Overview", profit: "Match profit", analytics: "India Analytics", players: "Players", roster: "Tournament Roster", payments: "Payments", security: "Security & blocks", audit: "Audit log", campaigns: "Campaigns" };
+  const views = { overview: renderOverview, profit: renderProfit, analytics: () => window.showIndia($("#view-root"), api), players: renderPlayers, roster: renderRoster, payments: renderPayments, security: renderSecurity, audit: renderAudit, campaigns: renderCampaigns };
   let playerDialogScrollY = 0;
   const playerDialog = $("#player-dialog");
   playerDialog.addEventListener("close", () => {
@@ -681,59 +681,6 @@
       showMessage(`${result.message} Code: ${result.code.code}`, "success");
       await loadCampaignCodes();
     } finally { submit.disabled = false; }
-  }
-
-  async function renderCup() {
-    const {cup} = await api("/new-year-cup");
-    if (state.view !== "cup") return;
-    const start = cup ? new Date(Date.parse(cup.startsAt)+330*60000).toISOString().slice(0,16) : "2027-01-01T19:00";
-    const closed = cup && (cup.status !== "open" || Date.parse(cup.startsAt)<=Date.now());
-    const number = (key,label,value,min=0,max=10000000) =>
-      `<label class="field">${label}<input type="number" name="${key}" min="${min}" ${max == null ? "" : `max="${max}"`} required value="${value}"></label>`;
-    $("#view-root").innerHTML = pageHead("New Year Cup", "Full Map · Solo · All times are in India Standard Time (IST).") + `
-      <section class="panel campaign-panel">
-      <div class="panel-head"><div><h2 class="panel-title">${cup ? cup.reserved+" / "+cup.capacity+" slots reserved" : "Not published"}</h2>
-      <p class="muted">${cup ? "Tournament ID: "+escapeHtml(cup._id) : "The announcement is visible. Review these sample settings before opening registration."}</p></div>
-      ${cup ? '<button id="cup-roster" class="button primary" type="button">View players</button>' : ""}</div>
-      <form id="cup-settings" class="campaign-form">
-      <label class="field">Map<input name="map" required maxlength="48" value="${escapeHtml(cup?.map || "Bermuda")}"></label>
-      ${number("capacity","Player slots",cup?.capacity ?? 48,2,null)}
-      <label class="field">Start date and time (IST)<input type="datetime-local" name="startsAt" required value="${start}"></label>
-      ${number("entryFee","Entry fee ₹ (0 for free)",cup?.entryFee ?? 30,0,10000)}
-      ${number("pool","Total prize pool ₹",cup?.prizes.pool ?? 10000,1)}
-      ${number("first","1st place ₹",cup?.prizes.first ?? 5000)}
-      ${number("second","2nd place ₹",cup?.prizes.second ?? 3000)}
-      ${number("third","3rd place ₹",cup?.prizes.third ?? 2000)}
-      <label class="field">Tournament rules<textarea name="rules" maxlength="1000" required rows="4">${escapeHtml(cup?.cupRules || "One entry per player. Join the room 10 minutes before the match. No teaming or cheating. Final placement decides prizes.")}</textarea></label>
-      <button class="button primary" type="submit">${closed?"Registration closed":cup?"Save changes":"Publish New Year Cup"}</button>
-      <p role="status" id="cup-result"></p></form></section>`;
-    const form = $("#cup-settings");
-    if (cup) $("#cup-roster").onclick = () => {
-      setView("roster");
-      $("#roster-tournament-id").value = cup._id;
-      $("#roster-search").requestSubmit();
-    };
-    if (closed) for (const control of form.elements) control.disabled = true;
-    if (cup?.reserved) form.elements.entryFee.readOnly = true;
-    form.onsubmit = async event => {
-      event.preventDefault();
-      const body = Object.fromEntries(new FormData(form));
-      for (const key of ["capacity","pool","entryFee","first","second","third"]) body[key] = Number(body[key]);
-      body.version = cup?.updatedAt || null;
-      const submit = form.querySelector("button");
-      if (submit.disabled) return;
-      submit.disabled = true;
-      try {
-        await api("/new-year-cup",{method:"POST",body});
-        if (state.view === "cup") {
-          await renderCup();
-          showMessage("New Year Cup saved to the player home page.");
-        }
-      } catch (err) {
-        form.querySelector("#cup-result").textContent = err.message;
-        submit.disabled = false;
-      }
-    };
   }
 
   function teamRosterCards(tournament, players) {

@@ -827,13 +827,13 @@ dialog.reward-dialog:focus{outline:2px solid #b99352;outline-offset:1px}
 .reward-panel .copy-referral .invite-icon{position:absolute;right:.65rem;top:50%;transform:translateY(-50%)}
 
 /* Keep the primary action in each carousel slide on the same bottom baseline. */
-.slide-track .home-hero-copy,.slide-track .cup-hero>div,.slide-track .deposit-promo-copy{display:flex;flex-direction:column;align-self:stretch;height:100%}
-.slide-track .home-hero-actions,.slide-track .cup-hero .cup-entry,.slide-track .deposit-promo-copy #deposit-offer-open{margin-top:auto}
-.slide-track .cup-hero,.slide-track .deposit-offer-hero{padding-bottom:2rem}
-.slide-track .home-hero-actions .button,.slide-track .cup-hero .cup-entry,.slide-track .deposit-promo-copy #deposit-offer-open{height:46px;min-height:46px;box-sizing:border-box}
-@media(max-width:600px){.slide-track .cup-hero,.slide-track .deposit-offer-hero{padding-bottom:1.8rem}.slide-track .home-hero-actions .button,.slide-track .cup-hero .cup-entry,.slide-track .deposit-promo-copy #deposit-offer-open{height:40px;min-height:40px}}
+.slide-track .home-hero-copy,.slide-track .deposit-promo-copy{display:flex;flex-direction:column;align-self:stretch;height:100%}
+.slide-track .home-hero-actions,.slide-track .deposit-promo-copy #deposit-offer-open{margin-top:auto}
+.slide-track .deposit-offer-hero{padding-bottom:2rem}
+.slide-track .home-hero-actions .button,.slide-track .deposit-promo-copy #deposit-offer-open{height:46px;min-height:46px;box-sizing:border-box}
+@media(max-width:600px){.slide-track .deposit-offer-hero{padding-bottom:1.8rem}.slide-track .home-hero-actions .button,.slide-track .deposit-promo-copy #deposit-offer-open{height:40px;min-height:40px}}
 @media(max-width:600px){
-    .slide-track .home-hero,.slide-track .cup-hero,.slide-track .deposit-offer-hero{padding:.85rem .95rem 1.25rem}
+    .slide-track .home-hero,.slide-track .deposit-offer-hero{padding:.85rem .95rem 1.25rem}
     .slide-track .deposit-offer-hero{min-height:12rem}
     .slide-track .deposit-promo-copy{width:100%;max-width:none;padding-right:0}
     .slide-track .deposit-promo-copy h2{margin-bottom:.55rem;font-size:1.5rem}
@@ -863,93 +863,9 @@ dialog.invite-options[open]{display:grid;grid-template-columns:1fr 1fr;gap:.7rem
     25%, 58.333% { transform: rotate(12deg); }
 }
 
-.cup-top{background:#030913 url("/gyro/cup-v1.webp") center right/auto 100% no-repeat}
-.slide-track .cup-hero{align-items:center;background:#030913}
-.slide-track .cup-hero::before{
-    content:"";position:absolute;inset:0 0 0 auto;height:100%;aspect-ratio:2;z-index:-1;
-    background:linear-gradient(90deg,#030913,transparent 45%),url("/gyro/cup-v1.webp") center/cover no-repeat;
-}
-.gold-number{padding-inline:.06em .16em;margin-inline-start:-.06em;white-space:nowrap}
-.cup-hero b,.cup-hero time,.gold-number,#cup-feature strong,#cup-feature small{display:block}
-.gold-number{font-size:clamp(2.1rem,8vw,4.5rem);font-weight:950;letter-spacing:-.018em;line-height:1.18;font-style:italic;color:#ffdb75;background:linear-gradient(#fff4c5 8%,#ffda70 46%,#ffb52c 90%);background-clip:text;-webkit-text-fill-color:transparent}
-.cup-hero b{font-size:clamp(1rem,4vw,2rem);font-weight:950;font-style:italic}
-.cup-hero time{font-weight:700;letter-spacing:.08em;margin:.2rem 0 .8rem;font-size:.9rem}
-.cup-hero .button,#cup-feature .button,.cup-join:not(.secondary){background:linear-gradient(155deg,#ffe89a,#ffc44b);color:#181107}
-#cup-feature,.cup-pool{background:linear-gradient(145deg,transparent 52%,#94541340 64%,#f5b83a65 64.5%,#4d32181a 65%,transparent 72%),linear-gradient(120deg,#211910,#12141d 52%,#3c2815);border:1px solid #cba351;border-radius:14px}
-#cup-feature{display:flex;align-items:center;justify-content:space-between;text-align:left;padding:1rem;color:white;font:inherit;cursor:pointer}
-#cup-feature:hover{border-color:#ffe5a4}
-#cup-feature strong{font-size:clamp(1.2rem,4vw,1.8rem);line-height:1.25}
-#cup-feature small{color:#eae4d9;margin-top:.2rem}
-.cup-modal::backdrop{background:#040711ac;backdrop-filter:blur(4px)}
-dialog.cup-modal{padding:0;border-color:#ceab65;background:#10131c;width:min(460px,94vw);max-height:94dvh}
-.cup-modal .dialog-header{position:absolute;right:10px;top:10px;z-index:2}
-.cup-modal #dialog-title{position:absolute;clip-path:inset(100%)}
-.cup-modal #close-dialog{font-size:0;border-radius:50%;width:34px;height:34px;min-height:0;padding:0;background:#10121acc}
-.cup-modal #close-dialog:after{content:"×";font-size:22px}
-.cup-top{padding:2.5rem 1.1rem; background-size:100% auto}
-.cup-top h2{font-size:clamp(1.2rem,6vw,1.75rem);letter-spacing:-.04em;margin:0 0 .25rem}
-.cup-inside{padding:0 1rem 1rem;font-size:.9rem}
-.cup-pool{text-align:center;padding:.5rem}
-.cup-pool strong{font-size:2.1rem}
-.cup-line,.cup-clock{display:flex;align-items:center;justify-content:space-between;gap:.4rem;padding:.57rem 0;border-bottom:1px solid #303544;color:#ced3e1}
-.cup-line b{color:white}
-.cup-clock strong,.cup-top strong,.cup-modal summary:after{color:#ffdb83;font-variant-numeric:tabular-nums}
-.cup-modal progress{display:block;width:100%;height:6px;accent-color:#ffcb59;margin-bottom:1rem}
-.cup-modal details{border:1px solid #645030;border-radius:10px;padding:0 .75rem;margin:.5rem 0}
-.cup-modal summary{list-style:none;cursor:pointer;padding:.7rem 0;font-weight:600}
-.cup-modal summary:after{content:"⌄";float:right}
-.cup-modal details[open] summary:after{content:"−"}
-.cup-modal small,.cup-success{display:block;text-align:center;color:#b7bdce;margin:.8rem 0}
-.cup-success{color:#86ebbc}
-.cup-join{width:100%}
-@media(max-width:620px){
-.slide-track .cup-hero{padding-block:1rem 1.6rem}
-.slide-track .cup-hero::before{width:100%;height:auto;top:50%;bottom:auto;transform:translateY(-50%);mask-image:linear-gradient(transparent,#000 10% 90%,transparent)}
-.cup-hero .home-eyebrow,#cup-feature .home-eyebrow{font-size:clamp(.52rem,2.3vw,.68rem);letter-spacing:.12em}
-#cup-feature{padding:.8rem .7rem}
-#cup-feature small{font-size:clamp(.62rem,2.8vw,.78rem)}
-.cup-hero .button,#cup-feature .button{font-size:clamp(.69rem,3vw,.85rem);padding:.5rem .7rem;min-height:38px}
-.cup-hero time{font-size:.76rem}
-}
-
-.cup-rules{white-space:pre-line;overflow-wrap:anywhere}
-.cup-modal .cup-line b{text-align:right;overflow-wrap:anywhere}
-.cup-modal .dialog-header{z-index:3}
-
-.cup-modal .cup-join:disabled { cursor: default; }
-
 .download-page .landing-brand { display:flex; gap:.6rem; }
 .download-page .landing-brand img { width:4rem; height:3.3rem; }
 .download-page .topbar { min-height:4rem; }
-.landing-cup {
-    display:block; margin-top:clamp(1rem,2vw,1.75rem); padding:clamp(1.4rem,3vw,2.75rem);
-    border:1px solid #946a24; border-radius:1.3rem; color:#fff; text-decoration:none;
-    position:relative; isolation:isolate; overflow:hidden; background:#050a14;
-}
-.landing-cup::before {
-    content:""; position:absolute; z-index:-1; top:0; right:0; height:100%; aspect-ratio:2; max-width:100%;
-    background:url("/gyro/cup-v1.webp") right center/auto 100% no-repeat;
-    -webkit-mask-image:linear-gradient(90deg,transparent 20%,#000 65%);
-    mask-image:linear-gradient(90deg,transparent 20%,#000 65%);
-}
-.landing-cup time { color:var(--accent); font-size:.85rem; font-weight:800; letter-spacing:.16em; }
-.landing-cup h2 { margin:.55rem 0 .2rem; font-size:clamp(2rem,4.3vw,4rem); font-weight:950; font-style:italic; letter-spacing:-.045em; line-height:1.1; }
-.landing-cup div { display:grid; justify-items:start; font-weight:700; line-height:1.2; }
-.landing-cup .gold-number { font-size:clamp(2.5rem,5vw,4.6rem); }
-.landing-cup .cup-free { display:inline-block; margin-top:1.2rem; color:var(--accent); font-weight:900; letter-spacing:.13em; font-size:1rem; }
-@media(max-width:760px){
-    .landing-cup { padding:1.2rem .9rem; }
-    .landing-cup::before {
-        background-position:right -2rem center;
-        -webkit-mask-image:linear-gradient(90deg,transparent 25%,#000 69%);
-        mask-image:linear-gradient(90deg,transparent 25%,#000 69%);
-    }
-    .landing-cup time { font-size:.68rem; }
-    .landing-cup h2 { font-size:clamp(1.12rem,5.5vw,2rem); }
-    .landing-cup div { display:block; font-size:.85rem; }
-    .landing-cup .gold-number { display:block; font-size:clamp(2rem,9vw,3rem); }
-    .landing-cup .cup-free { font-size:.8rem; margin-top:.85rem; }
-}
 
 .landing-intro { margin-top:clamp(1.4rem,2.5vw,2rem); }
 .landing-intro h1 { font-size:clamp(2.7rem,5vw,4.5rem); margin:0; }
@@ -1149,7 +1065,7 @@ dialog.cup-modal{padding:0;border-color:#ceab65;background:#10131c;width:min(460
 .player-profile-view .profile-tools:has(#push-enable[hidden]){display:none}
 
 @media(max-width:600px){
-    .slide-track .home-hero,.slide-track .cup-hero,.slide-track .deposit-offer-hero{padding-top:.85rem;padding-bottom:1.25rem}
+    .slide-track .home-hero,.slide-track .deposit-offer-hero{padding-top:.85rem;padding-bottom:1.25rem}
 }
 
 /* Compact desktop player layout. Keep touch layouts at their original scale. */
@@ -1166,7 +1082,6 @@ dialog.cup-modal{padding:0;border-color:#ceab65;background:#10131c;width:min(460
         padding: 1.35rem 1.8rem 1.85rem;
     }
     :where(html.web-scrollbar) .slide-track .home-hero-actions .button,
-    :where(html.web-scrollbar) .slide-track .cup-hero .cup-entry,
     :where(html.web-scrollbar) .slide-track .deposit-promo-copy #deposit-offer-open { height: 42px; min-height: 42px; }
     :where(html.web-scrollbar) .player-page .home-status-card { padding-block: .6rem; }
 }

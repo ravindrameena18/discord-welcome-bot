@@ -20,22 +20,11 @@
     const time = new Intl.DateTimeFormat("en-IN", { dateStyle:"medium", timeStyle:"short", timeZone:"Asia/Kolkata" });
     function show(button) {
         const type = button.dataset.dialog;
-        $("#title").textContent = type === "cup" ? "New Year Cup" : button.textContent;
+        $("#title").textContent = button.textContent;
         content.replaceChildren();
-        const cup = data?.records.find(e => e.name === "New Year Cup" && e.status === "open");
-        if (type === "cup") {
-            for (const [label,value] of [["Event date","1 January 2027"],["Prize pool","₹10,000"],["Entry fee","₹30"],
-                ["Match schedule", cup ? time.format(new Date(cup.startsAt)) + " IST" : "Confirm with staff"]]) {
-                const row = document.createElement("p");
-                const strong = document.createElement("b");
-                strong.textContent = value;
-                row.append(label,strong);
-                content.append(row);
-            }
-        }
-        const rules = data?.rules || "Confirm the rules with tournament staff before entering.";
+        const rules = "Confirm the rules with tournament staff before entering.";
         content.append({
-            rules, cup: "\n" + rules,
+            rules,
             refund: "Rejected entry requests return the held entry fee to your wallet. Contact staff for the cancellation policy before entering.",
             terms: "Confirm event eligibility and terms with tournament staff before joining."
         }[type]);

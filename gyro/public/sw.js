@@ -1,15 +1,15 @@
 const shell = [
-    "/gyro/manifest.webmanifest", "/gyro/install.js?v=3", "/gyro/cup-v1.webp", "/gyro/reward-v1.webp",
+    "/gyro/manifest.webmanifest", "/gyro/install.js?v=3", "/gyro/reward-v1.webp",
     "/gyro/images/gyro-mode-full-map.webp?v=20261215-mode-art-v2", "/gyro/images/gyro-mode-lone-wolf.webp?v=20261215-mode-art-v2",
     "/gyro/images/gyro-mode-2vs2.webp?v=20261215-mode-art-v2", "/gyro/images/gyro-mode-custom.webp?v=20261215-mode-art-v2",
     "/gyro/images/gyro-format-solo.webp?v=20261215-mode-art-v2", "/gyro/images/gyro-format-duo.webp?v=20261215-mode-art-v2",
     "/gyro/images/gyro-format-squad.webp?v=20261215-mode-art-v2",
     "/gyro/images/gyro-room-hero.webp?v=20261215-room-art-v1",
-    "/gyro/", "/gyro/app.html", "/gyro/dialog-back.js?v=1", "/gyro/app.js?v=squad-2", "/gyro/settings.js?v=7", "/gyro/settings.css?v=1", "/gyro/finder.css?v=3",
-    "/gyro/gyro.css?v=web-43", "/gyro/banner.css?v=4", "/gyro/banner.js?v=4", "/gyro/audio/entry_approved.wav", "/gyro/audio/entry_cancelled.wav",
+    "/gyro/", "/gyro/app.html", "/gyro/dialog-back.js?v=1", "/gyro/app.js?v=squad-3", "/gyro/settings.js?v=7", "/gyro/settings.css?v=1", "/gyro/finder.css?v=3",
+    "/gyro/gyro.css?v=web-44", "/gyro/banner.css?v=4", "/gyro/banner.js?v=4", "/gyro/audio/entry_approved.wav", "/gyro/audio/entry_cancelled.wav",
     "/gyro/icon-192.png?v=silver-gr-clear", "/gyro/icon-512.png?v=silver-gr-clear", "/gyro/icon-maskable-512.png?v=silver-gr-clear"
 ];
-const cacheName = "gyro-shell-v68";
+const cacheName = "gyro-shell-v69";
 
 function safeNotification(data) {
     const allowed = new Set(["deposit_approved", "withdrawal_paid", "deposit_rejected", "withdrawal_rejected", "referral_reward_paid", "campaign_announcement", "campaign_reward_paid", "tournament_created", "tournament_entry_approved", "tournament_entry_rejected", "room_ready", "tournament_win"]);

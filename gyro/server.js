@@ -69,7 +69,6 @@ function tournamentView(tournament, userId) {
         : null;
     return {
         id, name, map, gameType, mode, entryType, entryFee, prizes, startsAt, capacity, status: lifecycleStatus, room,
-        ...(tournament.cupRules && lifecycleStatus !== "closed" ? {cupRules:tournament.cupRules} : {}),
         bookingSize: tournament.bookingSize || 1,
         reserved: participants.filter(active).length * (tournament.bookingSize || 1),
         entry: entry ? {
@@ -119,7 +118,7 @@ function mountGyro(app, client) {
         const routes = ["/gyro/" + file];
         if (file === "index.html") routes.push("/gyro/");
         app.get(routes, (req, res, next) => {
-            const version = { "app.js": "squad-2", "gyro.css": "web-43" }[file];
+            const version = { "app.js": "squad-3", "gyro.css": "web-44" }[file];
             if (version && req.query.v === version) res.set("Cache-Control", "public, max-age=86400, immutable");
             res.vary("Accept-Encoding");
             if (req.get("Range") || !req.get("Accept-Encoding") || req.acceptsEncodings("gzip", "identity") !== "gzip") return next();
@@ -136,7 +135,7 @@ function mountGyro(app, client) {
         res.set("Cache-Control", versioned ? "public, max-age=31536000, immutable" : "public, max-age=3600");
         next();
     });
-    app.get(["/gyro/cup-v1.webp", "/gyro/reward-v1.webp"], (req, res, next) => {
+    app.get(["/gyro/reward-v1.webp"], (req, res, next) => {
         res.set("Cache-Control", "public, max-age=31536000, immutable");
         next();
     });
@@ -175,11 +174,14 @@ function mountGyro(app, client) {
         const visibility = [{ startsAt: { $gte: new Date(Date.now() - 7 * 86400000) } }];
         visibility.push({ status: "ongoing" }, { status: "closed", completedAt: null });
         if (user) visibility.push({ participants: { $elemMatch: { userId: user._id, status: { $in: ["pending", "approved"] } } } });
-        const tournamentFields = "bookingSize name cupRules map gameType mode entryType entryFee prizes startsAt capacity status completedAt participants.status";
+        const tournamentFields = "bookingSize name map gameType mode entryType entryFee prizes startsAt capacity status completedAt participants.status";
         const privateFields = " participants.teammates participants.userId participants.gameName participants.gameUid participants.slotNumber participants.reviewedAt participants.joinedAt participants.reviewMessageId roomCredentials";
         const fields = tournamentFields + (user ? privateFields : "");
         const [openTournaments, recentTournaments, wallet, activity, matchHistory, referral, lastEntries] = await Promise.all([
-            Tournament.find({ guildId, status: "open" }).select(fields).sort({ startsAt: -1 }).lean(),
+            Tournament.find({ guildId, status: "open", $or: [
+                { capacity: { $lte: 100 } },
+                ...(user ? [{ "participants.userId": user._id }] : [])
+            ] }).select(fields).sort({ startsAt: -1 }).lean(),
             Tournament.find({ guildId, status: { $ne: "open" }, $or: visibility }).select(fields)
                 .sort({ startsAt: -1 }).limit(100).lean(),
             user ? Wallet.findOne({ guildId, userId: user._id }).select("balance lockedBalance bonusBalance").lean() : null,

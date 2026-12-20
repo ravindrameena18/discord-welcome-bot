@@ -190,7 +190,7 @@ try{
  await page.waitForURL('**/app.html#home')
  await page.setViewportSize({width:390,height:844})
  await page.goto(origin+'/gyro/')
- await page.locator('[data-dialog=cup]').first().click()
+ await page.locator('[data-dialog=rules]').first().click()
  await page.locator('dialog[open]').waitFor()
  await page.goBack()
  await page.locator('dialog[open]').waitFor({state:'hidden'})

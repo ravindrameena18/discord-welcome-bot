@@ -369,8 +369,7 @@ async function handleTournamentJoinSubmit(interaction, tournamentId, announcemen
 
 async function submitTournamentJoin(client, tournament, userId, gameName, gameUid, { fromGyro = false, teammates = [] } = {}) {
     const { guildId, _id: tournamentId } = tournament;
-    if (tournament.cupRules && +tournament.startsAt <= Date.now())
-        return { ok:false, message:"New Year Cup registration is closed." };
+    if (tournament.capacity > 100) return { ok:false, message:"Registration is closed." };
     const size = tournament.bookingSize || 1;
     const roster = validateRoster(size, gameName, gameUid, teammates);
     if (roster.error) return { ok: false, message: roster.error };
@@ -399,7 +398,6 @@ async function submitTournamentJoin(client, tournament, userId, gameName, gameUi
         status: "open",
         entryType: tournament.entryType,
         entryFee: tournament.entryFee,
-        ...(tournament.cupRules ? {startsAt:{$gt:now,$eq:tournament.startsAt}, map:tournament.map} : {}),
         ...reservationGuard(size, userId, roster.ids)
     };
 

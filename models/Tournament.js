@@ -29,8 +29,6 @@ const tournamentSchema = new mongoose.Schema({
     _id: { type: String, required: true },
     guildId: { type: String, required: true, index: true },
     name: { type: String, required: true, trim: true },
-    previousCupId: String,
-    cupRules: {type:String, maxlength:1000},
     map: { type: String, required: true, trim: true },
     gameType: { type: String, trim: true, default: "" },
     mode: { type: String, required: true },
@@ -41,8 +39,7 @@ const tournamentSchema = new mongoose.Schema({
     startsAt: { type: Date, required: true, index: true },
     capacity: { type: Number, required: true, min: 2, validate: {
         validator(value) {
-            return Number.isSafeInteger(value) && (value <= 100 ||
-                (this.guildId && this._id === require("../gyro/newYearCup").cupId(this.guildId, this.previousCupId)));
+            return Number.isSafeInteger(value) && (value <= 100 || (!this.isNew && !this.isModified("capacity")));
         },
         message: "Invalid player capacity for this tournament."
     } },

@@ -37,20 +37,14 @@ async function channelFollowers() {
 async function publicRecords(guildId) {
     const now = new Date();
     const matches = { guildId, $or: [
-        { status: "open", startsAt: { $gt: now } },
+        { status: "open", capacity: { $lte: 100 }, startsAt: { $gt: now } },
         { status: "ongoing" },
         { status: "closed", completedAt: null },
         { status: "closed", completedAt: { $gte: launch, $lte: now }, $expr: { $gte: ["$completedAt", "$startsAt"] } }
     ] };
-    const [events, cup, payouts, upcomingMatches, withdrawals, followers] = await Promise.all([
-        Tournament.find(matches).select("name gameType map mode status completedAt startsAt entryFee cupRules prizes.pool")
+    const [events, payouts, upcomingMatches, withdrawals, followers] = await Promise.all([
+        Tournament.find(matches).select("name gameType map mode status completedAt startsAt entryFee prizes.pool")
             .sort({ startsAt: -1 }).limit(50).lean(),
-        Tournament.aggregate([
-            { $match: { guildId, name: "New Year Cup", status: "open", cupRules: { $type: "string" } } },
-            { $sort: { startsAt: 1 } }, { $limit: 1 },
-            { $project: { registrations: { $size: { $filter: { input: { $ifNull: ["$participants", []] },
-                as: "player", cond: { $eq: ["$player.status", "approved"] } } } } } }
-        ]),
         Ledger.aggregate([
             { $match: { guildId, kind: "tournament_win", status: "paid", proofPosted: true,
                 reviewedAt: { $gte: launch, $lte: now }, createdAt: { $gte: launch } } },
@@ -66,7 +60,7 @@ async function publicRecords(guildId) {
                 recent: [{ $limit: 12 }, { $project: { _id: 0, amount: 1, reviewedAt: 1, tournamentName: 1, name: "$player.gameName" } }]
             } }
         ]),
-        Tournament.countDocuments({ guildId, status: "open", startsAt: { $gt: now } }),
+        Tournament.countDocuments({ guildId, status: "open", capacity: { $lte: 100 }, startsAt: { $gt: now } }),
         Ledger.aggregate([
             { $match: { guildId, kind: "withdrawal", status: "paid", createdAt: { $gte: launch, $lte: now } } },
             { $group: { _id: null, count: { $sum: 1 }, total: { $sum: "$amount" } } }
@@ -76,9 +70,8 @@ async function publicRecords(guildId) {
     const records = events.map(e => ({ name: e.name, map: e.map, mode: e.mode, gameType: e.gameType,
         startsAt: e.startsAt, fee: e.entryFee, pool: e.prizes?.pool,
         status: effectiveTournamentStatus(e) }));
-    return { registrations: cup[0]?.registrations, followers: followers?.count ?? null, followersChecked: followers?.checked, upcomingMatches,
+    return { followers: followers?.count ?? null, followersChecked: followers?.checked, upcomingMatches,
         completedPayouts: withdrawals[0]?.count ?? 0, paidRupees: withdrawals[0]?.total ?? 0, payouts: payouts[0]?.recent || [],
-        rules: events.find(e => e.status === "open" && e.name === "New Year Cup")?.cupRules,
         records };
 }
 
