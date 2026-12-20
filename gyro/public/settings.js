@@ -44,6 +44,21 @@ const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll
 const opts=(items,v)=>items.map(x=>'<option '+(x===v?'selected':'')+'>'+x+'</option>').join('')
 const btn=(label,action,target='',c='')=>'<button type="button" class="'+c+'" data-action="'+action+'" data-target="'+target+'">'+label+'</button>'
 let current,filter='All roles',language='Any language',page=0,seq=0,data={},pending='',busy=false
+// Only display preferences live here. Team language and privacy belong to the account.
+const deviceKey=key=>'gyro-ui-v1:'+info.profile._id+':'+key
+function readDevice(key,allowed,fallback){
+ try{
+  const value=(key==='menu'?localStorage:sessionStorage).getItem(deviceKey(key))
+  if(allowed.includes(value))return value
+ }catch{}
+ return fallback
+}
+function saveDevice(key,value){
+ try{
+  (key==='menu'?localStorage:sessionStorage).setItem(deviceKey(key),value)
+  return true
+ }catch{return false}
+}
 function failed(e){message(dialog.open?'dialog-error':'feedback',e.message||'Please try again.')}
 function init(){
  const id=dashboard?.username?dashboard.provider+':'+dashboard.username:null
@@ -61,10 +76,16 @@ async function load(){
  try{
   const result=await req
   if(stamp!==version)throw Error('Account changed.')
+  const first=!info.profile
   info=result;mates=result.mates
   const p=result.profile
   s={ign:dashboard.lastGameDetails?.gameName||'',uid:dashboard.lastGameDetails?.gameUid||'',second:'None',lang:'Hindi',looking:false,mic:true,...p}
   pref={publicUid:true,publicRank:true,...p,photo:p.photoVersion?'/gyro/api/squad/photo?v='+p.photoVersion:''}
+  pref.language=readDevice('menu',['English','हिन्दी'],p.language||'English')
+  if(first){
+   filter=readDevice('role',roles,'All roles')
+   language=readDevice('lang',langs,'Any language')
+  }
   sync();paint()
  }finally{if(loading===req)loading=null}
 }
@@ -119,7 +140,7 @@ function patch(body){
 }
 async function save(){
  const fields={}
- for(const k of ['language','publicUid','publicRank','notify','sound'])if(pref[k]!=null)fields[k]=pref[k]
+ for(const k of ['publicUid','publicRank'])if(pref[k]!=null)fields[k]=pref[k]
  await patch(fields)
  paint()
 }
@@ -302,6 +323,7 @@ shadow.addEventListener('change',async e=>{
  }else{
  if(node.name==='role')filter=node.value
  else language=node.value
+ saveDevice(node.name,node.value)
  page=0;render()
  }
 })
@@ -411,7 +433,11 @@ function choices(b,items,value,onpick){
 function settingsLanguage(){
  const b=panel(tr('Language','भाषा'))
  b.append(element('small','Settings menu language · सेटिंग्स मेन्यू की भाषा'))
- choices(b,['English','हिन्दी'],pref.language||'English',v=>{pref.language=v;done()})
+ choices(b,['English','हिन्दी'],pref.language||'English',v=>{
+  if(!saveDevice('menu',v))return failed(Error('Device storage unavailable.'))
+  pref.language=v
+  settings(tr('Saved on this device','इस डिवाइस पर सेव हुआ'))
+ })
 }
 function photo(){
  const b=panel('Change Profile Photo'),input=element('input'),img=element('img')

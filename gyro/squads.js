@@ -5,8 +5,7 @@ const { withWalletTransaction } = require("../services/wallet");
 const Block = require("../models/GyroPlayerBlock");
 const roles = ["Rusher","Sniper","Assaulter","Nader","IGL","Support","Flanker","All-rounder"];
 const choices = { role:roles, second:["None",...roles], rank:["Diamond","Heroic","Master","Grandmaster"],
-    lang:["Hindi","English","Marathi","Tamil"], exp:["Under 1 year","1–2 years","3–4 years","5+ years"],
-    language:["English","हिन्दी"] };
+    lang:["Hindi","English","Marathi","Tamil"], exp:["Under 1 year","1–2 years","3–4 years","5+ years"] };
 const schema = new mongoose.Schema({
     guild:String, owner:String, ign:String, uid:String, role:String, second:String, rank:String, lang:String, exp:String,
     mic:Boolean, looking:Boolean, invites:Boolean, publicUid:Boolean, publicRank:Boolean, language:String,

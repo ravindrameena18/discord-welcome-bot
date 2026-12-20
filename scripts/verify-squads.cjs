@@ -199,6 +199,18 @@ try{
   await page.locator('#profile-settings').click()
   if(name==='Language')assert.equal(await page.locator('.pref').filter({hasText:/Notifications|App Sounds/}).count(),0)
   await page.locator('.pref').filter({hasText:name}).first().click()
+  if(name==='Language'){
+   const writes=[]
+   const watch=r=>{if(r.method()==='PATCH'&&r.url().endsWith('/squad/profile'))writes.push(r.url())}
+   page.on('request',watch)
+   await page.getByRole('button',{name:'हिन्दी',exact:true}).click()
+   await page.getByText('इस डिवाइस पर सेव हुआ').waitFor()
+   await page.locator('.pref').filter({hasText:'भाषा'}).first().click()
+   await page.getByRole('button',{name:'English',exact:true}).click()
+   await page.getByText('Saved on this device').waitFor()
+   page.off('request',watch)
+   assert.equal(writes.length,0)
+  }
   if(name==='Privacy & Security')assert.equal(await page.locator('dialog .toggle input:checked').count(),2)
   if(name==='Change Profile Photo'){
    await page.locator('dialog input[type=file]').setInputFiles('gyro/public/gr-mark.png')
