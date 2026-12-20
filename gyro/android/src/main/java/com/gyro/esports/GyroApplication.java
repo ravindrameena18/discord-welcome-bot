@@ -11,6 +11,7 @@ import com.google.firebase.FirebaseApp;
 import com.google.firebase.FirebaseOptions;
 
 public final class GyroApplication extends Application {
+    static final String CHAT_CHANNEL = "gyro_chat";
     static final String PAYMENT_CHANNEL = "gyro_payments";
     static final String TOURNAMENT_CHANNEL = "gyro_tournaments";
     static final String ENTRY_APPROVED_CHANNEL = "gyro_entry_approved";
@@ -33,6 +34,11 @@ public final class GyroApplication extends Application {
             tournaments.setDescription("New tournament announcements from Gyro Esports.");
             tournaments.setSound(soundUri(this, true),
                 new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build());
+            NotificationChannel chat = new NotificationChannel(
+                CHAT_CHANNEL, "Gyro messages", NotificationManager.IMPORTANCE_HIGH
+            );
+            chat.setSound(soundUri(this, true),
+                new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build());
             NotificationChannel entryApproved = new NotificationChannel(
                 ENTRY_APPROVED_CHANNEL, "Tournament entry approved", NotificationManager.IMPORTANCE_HIGH
             );
@@ -45,7 +51,7 @@ public final class GyroApplication extends Application {
             entryCancelled.setDescription("A tournament entry request was declined.");
             entryCancelled.setSound(entryCancelledSoundUri(this),
                 new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build());
-            if (manager != null) manager.createNotificationChannels(java.util.Arrays.asList(payments, tournaments, entryApproved, entryCancelled));
+            if (manager != null) manager.createNotificationChannels(java.util.Arrays.asList(payments, tournaments, chat, entryApproved, entryCancelled));
         }
     }
 

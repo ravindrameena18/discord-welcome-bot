@@ -427,7 +427,8 @@ public final class LauncherActivity extends Activity {
 
     private void navigateFromNotification(Intent intent) {
         String target = intent.getStringExtra("pushTarget");
-        if (!"wallet".equals(target) && !"tournaments".equals(target)) target = "tournaments";
+        if (!"wallet".equals(target) && !"tournaments".equals(target)
+            && (target == null || !target.matches("messages(?:/(?:team:)?[a-f0-9]{24})?"))) target = "tournaments";
         loadPlayerPage(getString(R.string.gyro_url) + "#" + target);
         intent.removeExtra("pushTarget");
     }

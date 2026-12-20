@@ -72,3 +72,12 @@ html:has(#connect[open]){overflow:hidden}
 #connect .context button+button{margin-left:8px}
 #connect button:disabled{opacity:.55}
 #messages[hidden],#messages span[hidden]{display:none}
+
+#connect input:focus {
+  outline: none;
+  border-color: #b99a54;
+  caret-color: #ffdc87;
+}
+@media (forced-colors: active) {
+  #connect input:focus { outline: 1px solid Highlight; }
+}

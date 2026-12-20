@@ -5,16 +5,17 @@ const shell = [
     "/gyro/images/gyro-format-solo.webp?v=20261215-mode-art-v2", "/gyro/images/gyro-format-duo.webp?v=20261215-mode-art-v2",
     "/gyro/images/gyro-format-squad.webp?v=20261215-mode-art-v2",
     "/gyro/images/gyro-room-hero.webp?v=20261215-room-art-v1",
-    "/gyro/", "/gyro/app.html", "/gyro/dialog-back.js?v=1", "/gyro/app.js?v=connect-1", "/gyro/settings.js?v=8", "/gyro/chat.js?v=1", "/gyro/chat.css?v=1", "/gyro/settings.css?v=1", "/gyro/finder.css?v=4",
+    "/gyro/", "/gyro/app.html", "/gyro/dialog-back.js?v=1", "/gyro/app.js?v=connect-2", "/gyro/settings.js?v=8", "/gyro/chat.js?v=2", "/gyro/chat.css?v=2", "/gyro/settings.css?v=1", "/gyro/finder.css?v=4",
     "/gyro/gyro.css?v=web-44", "/gyro/banner.css?v=4", "/gyro/banner.js?v=4", "/gyro/audio/entry_approved.wav", "/gyro/audio/entry_cancelled.wav",
     "/gyro/icon-192.png?v=silver-gr-clear", "/gyro/icon-512.png?v=silver-gr-clear", "/gyro/icon-maskable-512.png?v=silver-gr-clear"
 ];
-const cacheName = "gyro-shell-v70";
+const cacheName = "gyro-shell-v71";
 
 function safeNotification(data) {
     const allowed = new Set(["chat_message", "deposit_approved", "withdrawal_paid", "deposit_rejected", "withdrawal_rejected", "referral_reward_paid", "campaign_announcement", "campaign_reward_paid", "tournament_created", "tournament_entry_approved", "tournament_entry_rejected", "room_ready", "tournament_win"]);
     if (!data || !allowed.has(data.type)) return null;
-    const target = data.type === "chat_message" ? "/gyro/app.html#messages" : data.type === "room_ready" ? "/gyro/app.html#rooms"
+    const chat = /^chat_message:((?:team:)?[a-f0-9]{24}):[a-f0-9]{24}$/.exec(data.id);
+    const target = data.type === "chat_message" ? "/gyro/app.html#messages" + (chat ? "/" + chat[1] : "") : data.type === "room_ready" ? "/gyro/app.html#rooms"
         : data.type === "tournament_created" || data.type === "campaign_announcement" || data.type.startsWith("tournament_entry_")
             ? "/gyro/app.html#tournaments" : "/gyro/app.html#wallet";
     return {
@@ -65,6 +66,7 @@ self.addEventListener("push", event => {
             badge: "/gyro/icon-192.png",
             tag: notification.id,
             renotify: false,
+            silent: false,
             data: { target: notification.target }
         });
     })());
@@ -72,7 +74,8 @@ self.addEventListener("push", event => {
 self.addEventListener("notificationclick", event => {
     event.notification.close();
     const requestedTarget = event.notification.data?.target;
-    const target = ["/gyro/app.html#messages", "/gyro/app.html#wallet", "/gyro/app.html#rooms"].includes(requestedTarget)
+    const target = /^[/]gyro[/]app\.html#messages[/](?:team:)?[a-f0-9]{24}$/.test(requestedTarget) ||
+        ["/gyro/app.html#messages", "/gyro/app.html#wallet", "/gyro/app.html#rooms"].includes(requestedTarget)
         ? requestedTarget : "/gyro/app.html#tournaments";
     event.waitUntil((async () => {
         const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });

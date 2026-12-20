@@ -48,15 +48,15 @@ function mountGyroPushApi(api, guildId) {
         const [unreadCount, rows] = await Promise.all([
             GyroNotification.countDocuments({ ...base, readBy: { $ne: userId } }),
             GyroNotification.find(query)
-                .select("type title body target createdAt readBy")
+                .select("type title body target eventKey createdAt readBy")
                 .sort({ createdAt: -1, _id: -1 })
                 .skip((page - 1) * limit)
                 .limit(limit + 1)
                 .lean()
         ]);
         const hasMore = rows.length > limit;
-        const items = rows.slice(0, limit).map(({ _id, type, title, body, target, createdAt, readBy }) => ({
-            id: String(_id), type, title, body, target, createdAt, isRead: readBy.includes(userId)
+        const items = rows.slice(0, limit).map(({ _id, type, title, body, target, eventKey, createdAt, readBy }) => ({
+            id: String(_id), ...(type === "chat_message" ? { eventKey } : {}), type, title, body, target, createdAt, isRead: readBy.includes(userId)
         }));
         res.json({ items, unreadCount, page, hasMore });
     });

@@ -287,6 +287,10 @@ let pushRegistration;
 const notificationInbox = { items: [], allItems: [], unreadCount: 0, filter: "all", cachedFilter: "all", page: 1, hasMore: false, allHasMore: false, open: false, identity: null, updatedAt: 0, allUpdatedAt: 0, loading: false, pendingRefresh: null };
 let lastNotificationCountAt = 0;
 
+function chatDestination(key) {
+    return /^chat_message:((?:team:)?[a-f0-9]{24}):[a-f0-9]{24}$/.exec(key)?.[1] || "";
+}
+
 function showGyroPush(notification, quietPayment = false) {
     if (dashboard?.popupEnabled === false) return;
     if (!notification) return false;
@@ -300,7 +304,7 @@ function showGyroPush(notification, quietPayment = false) {
     const tournament = type === "tournament_created" || type === "campaign_announcement" || entryDecision;
     select("gyro-push-title").textContent = String(notification.title || title).slice(0, 100);
     select("gyro-push-body").textContent = String(notification.body || body).slice(0, 180);
-    select("gyro-push-open").href = type === "chat_message" ? "#messages" : type === "room_ready" ? "#rooms" : tournament ? "#explore" : "#wallet";
+    select("gyro-push-open").href = type === "chat_message" ? "#messages" + (chatDestination(id) ? "/" + chatDestination(id) : "") : type === "room_ready" ? "#rooms" : tournament ? "#explore" : "#wallet";
     const toast = select("gyro-push-toast");
     toast.hidden = false;
     clearTimeout(pushToastTimer);
@@ -500,7 +504,7 @@ select("notification-list").addEventListener("click", async event => {
         notificationInbox.open = false;
         select("notification-panel").hidden = true;
         select("notification-bell").setAttribute("aria-expanded", "false");
-        if(target === "messages") return window.connectChat();
+        if(target === "messages") return window.connectChat(chatDestination(item.eventKey));
         location.hash = "#" + target;
     } catch (error) {
         message("feedback", error.message);
@@ -640,9 +644,9 @@ select("gyro-push-dismiss").addEventListener("click", () => {
     clearTimeout(pushToastTimer);
 });
 select("gyro-push-open").addEventListener("click", event => {
-    if(event.currentTarget.hash==="#messages"){
+    if(event.currentTarget.hash.startsWith("#messages")){
         event.preventDefault();
-        window.connectChat();
+        window.connectChat(event.currentTarget.hash.slice(10));
     }
     select("gyro-push-toast").hidden = true;
     clearTimeout(pushToastTimer);

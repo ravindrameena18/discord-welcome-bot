@@ -246,13 +246,17 @@ function init(){
  clearTimeout(timer)
  if(!identity)return
  refresh();schedule()
- if(location.hash==='#messages'){
+ openNotification()
+}
+function openNotification(){
+ const match=/^#messages(?:[/]((?:team:)?[a-f0-9]{24}))?$/.exec(location.hash)
+ if(identity && match){
   history.replaceState(history.state,'',location.pathname+location.search+'#home')
-  open()
+  open(match[1])
  }
 }
 window.addEventListener('gyro-player',init)
-window.addEventListener('hashchange',()=>{if(location.hash==='#messages'&&identity)open()})
+window.addEventListener('hashchange',openNotification)
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()})
 init()
 })()

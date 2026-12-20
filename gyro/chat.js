@@ -174,7 +174,7 @@ function mount(router,guild,Profile,Team) {
         if(!ids.length)return;
         const denied=await Preferences.distinct("_id",{_id:{$in:ids},$or:[{alerts:false},{blocked:sender},{muted:target.startsWith("team:")?target:sender}]});
         const peers=await Profile.find({guild,_id:{$in:ids.filter(x=>!denied.includes(x))},notify:{$ne:false}}).lean();
-        await Promise.all(peers.map(p=>notifyUser(p.owner,"chat_message",{guildId:guild,id:new mongoose.Types.ObjectId().toString()})));
+        await Promise.all(peers.map(p=>notifyUser(p.owner,"chat_message",{guildId:guild,id:(target.startsWith("team:") ? target : sender) + ":" + new mongoose.Types.ObjectId().toString()})));
     }
 }
 module.exports={mount,Preferences};

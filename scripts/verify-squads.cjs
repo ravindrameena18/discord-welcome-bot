@@ -71,6 +71,7 @@ try{
   if(!chatAlert)await new Promise(resolve=>setTimeout(resolve,50))
  }
  assert.equal(chatAlert.target,'messages')
+ assert.equal(chatAlert.eventKey.split(':')[1],ids[0])
  assert(!chatAlert.body.includes('hello'))
  assert.equal(request.messages[0].text,'hello')
  assert.equal((await chat(2,ids[1])).messages.length,0)
@@ -237,12 +238,15 @@ try{
  peer.setDefaultTimeout(8000)
  peer.on('pageerror',e=>errors.push(e.message))
  await peer.route('https://**',r=>r.abort())
- await peer.goto(origin+'/gyro/app.html#messages')
- await peer.locator('#connect [data-do="open:'+ids[0]+'"]').click()
+ await peer.goto(origin+'/gyro/app.html#messages/'+chatAlert.eventKey.split(':')[1])
  await peer.waitForSelector('#connect form input')
  assert.equal((await peer.locator('#connect').boundingBox()).width,390)
  await page.locator('#messages').click()
  await page.locator('#look').waitFor()
+ for(const field of [page.locator('#look'),peer.locator('#connect form input')]){
+  await field.dblclick()
+  assert.equal(await field.evaluate(el=>getComputedStyle(el).outlineStyle),'none')
+ }
  assert.equal((await page.locator('#connect').boundingBox()).width,1366)
  await page.locator('#connect [data-do="open:'+ids[1]+'"]').click()
  await page.fill('#connect form input','Private <b>message</b>')
