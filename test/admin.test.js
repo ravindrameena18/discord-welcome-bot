@@ -82,7 +82,7 @@ test("real admin page is sample-free and its data APIs deny anonymous requests",
     }
 });
 
-test("tournament roster only reveals registered players to its server owner", async t => {
+test("tournament roster allows the owner and web admin, but denies other members", async t => {
     const express = require("express");
     const { mountAdminApi } = require("../gyro/adminApi");
     const Tournament = require("../models/Tournament");
@@ -95,6 +95,8 @@ test("tournament roster only reveals registered players to its server owner", as
     const tournamentId = "12345678-1234-4123-8123-123456789abc";
     const ownerToken = "1".repeat(64);
     const webAdminToken = "2".repeat(64);
+    const memberToken = "3".repeat(64);
+    const memberId = "10000000000000003";
     const { createHash } = require("node:crypto");
     const digest = value => createHash("sha256").update(value).digest("hex");
     const oldRole = process.env.GYRO_WEB_ADMIN_ROLE_ID;
@@ -105,10 +107,13 @@ test("tournament roster only reveals registered players to its server owner", as
     });
     t.mock.method(AdminSession, "findOne", ({ _id }) => ({
         lean: async () => ({
-            ownerId: _id === digest(ownerToken) ? ownerId : webAdminId,
+            ownerId: _id === digest(ownerToken) ? ownerId : _id === digest(webAdminToken) ? webAdminId : memberId,
             ownerName: "Fixture"
         })
     }));
+    const revoked = t.mock.method(AdminSession, "deleteOne", async query => {
+        assert.deepEqual(query, { _id: digest(memberToken) });
+    });
     const findTournament = t.mock.method(Tournament, "findOne", query => {
         assert.deepEqual(query, { _id: tournamentId, guildId });
         return { select: fields => {
@@ -145,18 +150,21 @@ test("tournament roster only reveals registered players to its server owner", as
     const route = host + "/admin/tournaments/" + tournamentId.toUpperCase() + "/roster";
     const headers = token => ({ Cookie: "gyro_admin_session=" + token });
     assert.equal((await fetch(route)).status, 401);
-    assert.equal((await fetch(route, { headers: headers(webAdminToken) })).status, 403);
+    assert.equal((await fetch(route, { headers: headers(memberToken) })).status, 403);
+    assert.equal(revoked.mock.callCount(), 1);
     assert.equal(findTournament.mock.callCount(), 0);
-    const result = await fetch(route, { headers: headers(ownerToken) });
-    assert.equal(result.status, 200);
-    assert.equal(result.headers.get("cache-control"), "no-store");
-    const roster = await result.json();
-    assert.equal(roster.tournament.status, "closed");
-    assert.deepEqual(roster.players, [
-        { name: "Fixture Player", phone: "+910000000001", gameName: "New name", gameUid: "222", status: "approved" },
-        { name: null, phone: null, gameName: "Guest", gameUid: "333", status: "pending" }
-    ]);
-    assert.equal(audit.mock.callCount(), 1);
+    for (const token of [ownerToken, webAdminToken]) {
+        const result = await fetch(route, { headers: headers(token) });
+        assert.equal(result.status, 200);
+        assert.equal(result.headers.get("cache-control"), "no-store");
+        const roster = await result.json();
+        assert.equal(roster.tournament.status, "closed");
+        assert.deepEqual(roster.players, [
+            { name: "Fixture Player", phone: "+910000000001", gameName: "New name", gameUid: "222", status: "approved" },
+            { name: null, phone: null, gameName: "Guest", gameUid: "333", status: "pending" }
+        ]);
+    }
+    assert.equal(audit.mock.callCount(), 2);
 });
 
 test("admin client boots before the player search controls are rendered", async () => {
