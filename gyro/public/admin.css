@@ -283,3 +283,22 @@ body.player-dialog-scroll-lock{position:fixed;inset-inline:0;width:100%;overflow
 @media(max-width:760px){
   .profit-loading .line > div:nth-child(n+3) .skeleton-line{margin:20px 0 0}
 }
+
+
+#fix{width:min(450px,95vw);background:#101925;color:#f5f8ff;border:1px solid #36455e;border-radius:20px;padding:22px;max-height:94dvh;overflow:auto;font:14px/1.45 system-ui}
+#fix::backdrop{background:#030711cc}
+#fix h2{margin:5px 0;font-size:23px}#fix p{color:#b8c6d9;margin:4px 0 14px}
+#fix small{color:#ffd065;font-size:11px;letter-spacing:.12em;font-weight:800}
+#fix label{display:block;margin:12px 0;font-weight:600}
+#fix input:not([type=checkbox]){display:block;width:100%;margin-top:6px;border:1px solid #41516a;background:#090f19;color:white;padding:11px;border-radius:10px;font:inherit}
+#fix input:focus{outline:1px solid #ffcb55}
+#fix .line,#fix footer{display:flex;justify-content:space-between;gap:10px;padding:5px 0}
+#fix .box{background:#0a121e;border-radius:12px;padding:10px 14px;margin:10px 0}
+#fix .net{border-top:1px solid #324055;color:#58e4b6;margin-top:5px;padding-top:10px;font-size:16px}
+#fix .cut{color:#ffa4a9}#fix footer button{flex:1;padding:11px 6px}
+#fix .check{display:flex;align-items:center;gap:8px;font-size:13px}
+#fix input[type=checkbox]{accent-color:#ffc956;width:18px;height:18px}
+#fix button:disabled{opacity:.42}
+#fix .note{font-size:12px;margin:10px 0}
+#fix .note.bad{color:#ffadb4}
+#fix strong{overflow-wrap:anywhere}

@@ -3,6 +3,8 @@ const { visitorCounts } = require("./visits");
 const { randomBytes, createHash } = require("node:crypto");
 const Account = require("../models/GyroAccount").Account;
 const Session = require("../models/GyroAccount").Session;
+const {correctDeposit, CorrectionError} = require("../services/depositCorrection");
+const {DEPOSIT_OFFER_BONUSES} = require("../services/depositOffer");
 const Wallet = require("../models/Wallet");
 const WalletTransaction = require("../models/WalletTransaction");
 const Tournament = require("../models/Tournament");
@@ -804,7 +806,7 @@ function mountAdminApi(api, guildId, client) {
             { $gte: ["$reviewedAt", start] }, { $lte: ["$reviewedAt", end] }
         ] };
         const [transactions, total, summaryRows] = await Promise.all([WalletTransaction.find(filter)
-            .select("_id kind userId amount payerName paymentReference upiId proofUrl status createdAt reviewedAt reviewedBy reviewReason")
+            .select("_id kind userId amount payerName paymentReference upiId proofUrl status createdAt reviewedAt reviewedBy reviewReason bonusAmount correction")
             .sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).lean(), WalletTransaction.countDocuments(filter),
             WalletTransaction.aggregate([
                 { $match: { guildId, kind: { $in: ["deposit", "withdrawal"] } } },
@@ -829,7 +831,8 @@ function mountAdminApi(api, guildId, client) {
             deposits: { amount: safeNumber(summary.periodDepositAmount), count: safeNumber(summary.periodDepositCount) },
             withdrawals: { amount: safeNumber(summary.periodWithdrawalAmount), count: safeNumber(summary.periodWithdrawalCount) },
             periodLabel
-        }, payments: transactions.map(transaction => ({
+        }, offers:DEPOSIT_OFFER_BONUSES, payments: transactions.map(transaction => ({
+            bonus:transaction.bonusAmount || 0, correctedFrom:transaction.correction?.originalAmount,
             id: transaction._id,
             kind: transaction.kind,
             playerId: transaction.userId,
@@ -845,6 +848,16 @@ function mountAdminApi(api, guildId, client) {
             reviewedBy: transaction.reviewedBy,
             reviewReason: transaction.reviewReason || null
         })) });
+    });
+
+    router.post("/payments/:id/correct", ownerOnly, writeLimit, async (req,res) => {
+        try {
+            const result = await correctDeposit(req.gyroAdmin, req.params.id, req.body);
+            res.json(result);
+        } catch (error) {
+            if (error instanceof CorrectionError) return res.status(409).json({error:error.message});
+            throw error;
+        }
     });
 
     router.post("/payments/:id/review", ownerOnly, writeLimit, async (req, res) => {

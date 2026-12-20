@@ -27,6 +27,9 @@ const walletTransactionSchema = new mongoose.Schema({
     tournamentName: String,
     tournamentId: { type: String, default: null },
     reviewMessageId: { type: String, default: null },
+    correction: { type: new mongoose.Schema({
+        originalAmount:Number, originalBonus:Number, by:String, at:Date, reason:String
+    }, { _id:false }), default:undefined },
     reviewedBy: { type: String, default: null },
     reviewedAt: { type: Date, default: null },
     reviewReason: { type: String, default: null, maxlength: 300 }

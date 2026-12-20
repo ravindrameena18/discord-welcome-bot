@@ -875,11 +875,72 @@
     }
   }
 
+  function showCorrection(p,offers){
+   if(state.adminRole!=='owner'||document.getElementById('fix'))return
+   const dlg=document.createElement('dialog')
+   dlg.id='fix'
+   dlg.setAttribute('aria-labelledby','fix-title')
+   dlg.onclose=()=>dlg.remove()
+   document.body.append(dlg)
+   const line=(key,value,cl='')=>'<div class="line '+cl+'"><span>'+key+'</span><b>'+value+'</b></div>'
+   const id=p.id
+   const title='<small>OWNER ONLY</small><h2 id="fix-title">Correct deposit</h2><p>'+escapeHtml(p.playerName)+' · '+escapeHtml(id)+' · UTR '+escapeHtml(p.reference)+'</p>'
+   dlg.innerHTML=title+'<div class="box">'+line('Approved deposit','₹'+p.amount)+line('Offer bonus credited','₹'+p.bonus)+'</div><label>Actual amount received (₹)<input id="actual" inputmode="numeric" placeholder="Enter bank amount"></label><div id="calc" aria-live="polite"></div><label>Reason<input id="reason" maxlength="120" placeholder="Why is this amount changing?"></label><label class="check"><input type="checkbox" id="verified">I checked this UTR in the bank statement.</label><footer><button class="button" id="cancel">Cancel</button><button class="button primary" id="apply" disabled></button></footer>'
+   const get=k=>dlg.querySelector('#'+k)
+   const verified=get('verified'),apply=get('apply')
+   const render=()=>{
+    const raw=get('actual').value.trim(),n=Number(raw)
+    const valid=/^[1-9][0-9]*$/.test(raw)&&n<p.amount
+    const newBonus=Math.min(p.bonus,offers[n]||0)
+    const cut=p.amount-n,extra=p.bonus-newBonus,ok=valid
+    get('calc').innerHTML=valid?'<div class="box">'+line('Excess deposit','−₹'+cut,'cut')+line('Bonus reversal',extra?'−₹'+extra:'₹0','cut')+line('Credit kept for this deposit','₹'+(n+newBonus),'net')+'</div>'+'<p class="note">Wallet only. No bank transfer. Winnings and referral rewards stay unchanged. Spent credit is checked on submit.</p>':'<p class="note bad">Enter a positive whole amount below ₹'+p.amount+'.</p>'
+    apply.textContent=ok?'Deduct ₹'+(cut+extra):'Unavailable'
+    apply.disabled=!ok||!verified.checked||get('reason').value.trim().length<5
+    return {n,newBonus,cut,extra}
+   }
+   dlg.oninput=e=>{if(e.target!==verified)verified.checked=false;render()}
+   get('cancel').onclick=()=>dlg.close()
+   const error=elementForError()
+   function elementForError(){
+    const node=document.createElement('p')
+    node.className='note bad'
+    node.setAttribute('role','alert')
+    dlg.querySelector('footer').before(node)
+    return node
+   }
+   dlg.oncancel=null
+   apply.onclick=async()=>{
+    const {n,cut,extra}=render()
+    if(apply.disabled)return
+    const reason=get('reason').value.trim()
+    dlg.oninput=null
+    dlg.oncancel=e=>e.preventDefault()
+    dlg.querySelectorAll('input,button').forEach(node=>node.disabled=true)
+    apply.textContent='Checking…'
+    try{
+     const result=await api('/payments/'+encodeURIComponent(id)+'/correct',{method:'POST',body:{
+      amount:n,expectedAmount:p.amount,expectedBonus:p.bonus,deduction:cut+extra,confirmed:true,reason
+     }})
+     dlg.innerHTML=title+'<h3>Deposit corrected</h3><div class="box">'+line('Wallet deduction','−₹'+result.deduction,'cut')+line('Corrected deposit','₹'+result.amount)+line('Remaining bonus','₹'+result.bonusAmount)+'</div><button class="button primary">Done</button>'
+     dlg.querySelector('button').onclick=()=>dlg.close()
+    }catch(err){
+     error.textContent=err.message+' Check payment history before retrying.'
+     get('cancel').disabled=false
+     get('cancel').textContent='Close'
+     apply.hidden=true
+    }finally{
+     dlg.oncancel=null
+     if(document.querySelector('#payments-table'))safeLoad(renderPayments)
+    }
+   }
+   render()
+   dlg.showModal()
+  }
   async function renderPayments() {
     const root = $("#view-root");
     const readOnly = state.adminRole === "web_admin";
     const kindOptions = `<select id="payment-kind" class="select" aria-label="Payment type"><option value="all" ${state.kind === "all" ? "selected" : ""}>All requests</option><option value="deposit" ${state.kind === "deposit" ? "selected" : ""}>Deposits</option><option value="withdrawal" ${state.kind === "withdrawal" ? "selected" : ""}>Withdrawals</option></select>`;
-    root.innerHTML = pageHead(readOnly ? "Payments · read only" : "Payment review", readOnly ? "View deposits, withdrawals, UTRs and UPI IDs. Only the server owner can approve, reject, or mark requests paid." : "Review UTRs and withdrawal UPI IDs. Payouts are sent manually outside Gyro.", `${kindOptions}${periodSelect(state.paymentPeriod, "payment-period")}`) + `<div id="payment-summary" class="kpis admin-skeleton" role="status" aria-label="Loading payment summary" aria-busy="true">${Array.from({ length: 4 }, () => metricSkeleton()).join("")}</div><section class="panel"><div class="panel-head"><div><div class="panel-title">Payment requests</div><div class="panel-sub">${readOnly ? "Read-only access · payment decisions are reserved for the server owner." : "Only pending requests can be reviewed. Every decision needs a reason and confirmation."}</div></div><div id="payment-count" class="muted"></div></div><div id="payments-table" class="table-scroll">${tableSkeleton(8, 5)}</div><div id="payments-pagination" class="panel-head"></div></section>
+    root.innerHTML = pageHead(readOnly ? "Payments · read only" : "Payment review", readOnly ? "View deposits, withdrawals, UTRs and UPI IDs. Only the server owner can approve, reject, or mark requests paid." : "Review UTRs and withdrawal UPI IDs. Payouts are sent manually outside Gyro.", `${kindOptions}${periodSelect(state.paymentPeriod, "payment-period")}`) + `<div id="payment-summary" class="kpis admin-skeleton" role="status" aria-label="Loading payment summary" aria-busy="true">${Array.from({ length: 4 }, () => metricSkeleton()).join("")}</div><section class="panel"><div class="panel-head"><div><div class="panel-title">Payment requests</div><div class="panel-sub">${readOnly ? "Read-only access · payment decisions are reserved for the server owner." : "Approved deposits can be corrected once. Every decision needs a reason and confirmation."}</div></div><div id="payment-count" class="muted"></div></div><div id="payments-table" class="table-scroll">${tableSkeleton(8, 5)}</div><div id="payments-pagination" class="panel-head"></div></section>
       <div class="small-note"><strong>Withdrawal safety:</strong> “Mark paid” only records that you have already sent the money yourself. This dashboard never sends a bank or UPI transfer.</div>`;
     const query = new URLSearchParams({ kind: state.kind, ...periodParams("payment-period", state.paymentPeriod), page: String(state.paymentPage) });
     const target = $("#payment-summary");
@@ -897,17 +958,27 @@
       ${paymentTotalKpi("Withdrawals paid", currency(summary.withdrawals.amount), summary.withdrawals.count, "paid", state.paymentPeriod === "custom" ? "Custom" : summary.periodLabel, "settlement-kpi--withdrawal")}`;
     $("#payment-count").textContent = `${data.total.toLocaleString("en-IN")} requests`;
     $("#payments-table").innerHTML = rows.length ? `<table><thead><tr><th>Request</th><th>Type</th><th>Player</th><th>Amount</th><th>UTR / UPI ID</th><th>Submitted</th><th>Status</th><th>Action</th></tr></thead><tbody>${rows.map(payment => {
-      let actions = "—";
+      let actions = "";
+      if (!readOnly && payment.kind === "deposit" && payment.status === "approved") {
+        if (payment.correctedFrom) actions = "Corrected from " + currency(payment.correctedFrom);
+        else if (payment.reference && payment.reviewedAt && payment.amount > 1)
+          actions = '<button class="button primary small" data-fix="'+escapeHtml(payment.id)+'">Correct amount</button>';
+      }
       if (payment.status === "pending") {
         const lockedAction = readOnly ? ` disabled aria-disabled="true" title="Only the server owner can review payments"` : "";
         actions = payment.kind === "deposit"
           ? `<button class="button small success" data-payment-id="${escapeHtml(payment.id)}" data-kind="deposit" data-decision="approve"${lockedAction}>Approve</button> <button class="button small danger" data-payment-id="${escapeHtml(payment.id)}" data-kind="deposit" data-decision="reject"${lockedAction}>Reject</button>`
           : `<button class="button small success" data-payment-id="${escapeHtml(payment.id)}" data-kind="withdrawal" data-decision="paid"${lockedAction}>Mark paid</button> <button class="button small danger" data-payment-id="${escapeHtml(payment.id)}" data-kind="withdrawal" data-decision="reject"${lockedAction}>Reject</button>`;
       }
-      const proof = payment.proofUrl ? `<a class="button small" href="${escapeHtml(payment.proofUrl)}" target="_blank" rel="noopener noreferrer">View proof</a>` : "—";
+      const proof = payment.proofUrl ? `<a class="button small" href="${escapeHtml(payment.proofUrl)}" target="_blank" rel="noopener noreferrer">View proof</a>` : "";
       const ownerOnlyNote = readOnly && payment.status === "pending" ? `<span class="owner-only-note">Owner only</span>` : "";
       return `<tr><td class="mono">${escapeHtml(payment.id)}</td><td>${escapeHtml(payment.kind)}</td><td>${escapeHtml(payment.playerName)}<span class="secondary">${escapeHtml(payment.playerId)}</span></td><td><b>${escapeHtml(currency(payment.amount))}</b></td><td class="mono">${escapeHtml(payment.reference || "Not provided")}<span class="secondary">${escapeHtml(payment.referenceLabel)}</span></td><td>${escapeHtml(date(payment.submittedAt))}</td><td>${statusPill(payment.status)}${payment.reviewReason ? `<span class="secondary">${escapeHtml(payment.reviewReason)}</span>` : ""}</td><td><div class="controls">${proof}${actions}${ownerOnlyNote}</div></td></tr>`;
     }).join("")}</tbody></table>` : `<div class="empty">No payment requests found for these filters.</div>`;
+    $("#payments-table").onclick = event => {
+      const button=event.target.closest("[data-fix]");
+      const payment=button && rows.find(row=>row.id===button.dataset.fix);
+      if(payment)showCorrection(payment,data.offers);
+    };
     const pages = Math.max(1, Math.ceil(data.total / data.limit));
     $("#payments-pagination").innerHTML = `<span class="muted">Showing ${data.total ? (data.page - 1) * data.limit + 1 : 0}–${Math.min(data.page * data.limit, data.total)} of ${data.total}</span><span class="controls"><button class="button small" data-payment-page="${data.page - 1}" ${data.page <= 1 ? "disabled" : ""}>Previous</button><span class="muted">${data.page} / ${pages}</span><button class="button small" data-payment-page="${data.page + 1}" ${data.page >= pages ? "disabled" : ""}>Next</button></span>`;
   }
