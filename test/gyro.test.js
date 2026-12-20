@@ -54,7 +54,7 @@ test("Gyro pages load and wallet and room routes require authorization", async t
     assert.match(page.headers.get("content-security-policy"), /frame-ancestors 'none'/);
     const android = await fetch(host + "/gyro/app.html", { headers: { "User-Agent": "GyroAndroid" } });
     const policy = android.headers.get("content-security-policy");
-    assert.match(policy, /frame-src 'none'/);
+    assert.ok(policy.includes("frame-src https://gyro-esports-offers.onrender.com;"));
     assert.doesNotMatch(policy, /unsafe-eval|unsafe-inline/);
     assert.match(android.headers.get("vary"), /User-Agent/i);
     const rooms = await fetch(host + "/gyro/api/room-alerts");
@@ -281,6 +281,7 @@ test("dashboard projection omits private guest fields and only returns current r
     t.mock.method(referralProfile, "findOneAndUpdate", () => query(null));
     t.mock.method(referralProfile, "findById", () => query(null));
     t.mock.method(WalletTransaction, "exists", async () => false);
+    t.mock.method(Tournament, "aggregate", async () => []);
     t.mock.method(Tournament, "find", () => query([{ _id: "fixture", participants, roomCredentials: room }]));
     t.mock.method(Wallet, "findOne", () => query({ balance: 0 }));
     t.mock.method(WalletTransaction, "find", () => query([]));
@@ -356,7 +357,7 @@ test("deposit screenshot type must match its actual image signature", () => {
     assert.equal(isSupportedProof(Buffer.from("not an image"), "image/png"), false);
 });
 
-test("public pages and native player cannot load external ad frames or old sponsor pages", async t => {
+test("only landing and player home permit one isolated banner across web and native shells", async t => {
     const app = express();
     mountGyro(app, { isReady: () => false });
     const host = await serve(t, app);
@@ -364,17 +365,24 @@ test("public pages and native player cannot load external ad frames or old spons
         for (const agent of ["Mozilla/5.0", "GyroAndroid", "GyroWindows"]) {
             const response = await fetch(host + path, { headers: { "User-Agent": agent } });
             assert.equal(response.status, 200);
-            assert.match(response.headers.get("content-security-policy"), /frame-src 'none'/);
+            const banner = ["/gyro/", "/gyro/index.html", "/gyro/app.html"].includes(path);
+            const origin = "https://gyro-esports-offers.onrender.com";
+            assert.ok(response.headers.get("content-security-policy").includes("frame-src " + (banner ? origin : "'none'") + ";"));
             const html = await response.text();
-            assert.doesNotMatch(html, /openinapp|monetag|uplcm|gyro-esports-offers|<iframe|<script[^>]+src="https?:|offers\.js|gyro-sponsor/i);
-            if (path === "/gyro/") assert.match(html, /href="\/gyro\/app\.html">\s*<svg\b[^>]*aria-hidden="true"[^>]*>.*?<\/svg>\s*Open in browser\s*<\/a>/s);
+            assert.doesNotMatch(html, /openinapp|uplcm|vignette|popunder|<script[^>]+src="https?:|offers\.js|gyro-sponsor/i);
+            assert.equal((html.match(/<iframe/g) || []).length, banner ? 1 : 0);
+            if (banner) assert.ok(html.includes(origin + "/?banner=12477534"));
+            if (path === "/gyro/app.html") assert.ok(html.indexOf("<iframe") < html.indexOf('id="cup-feature"'));
+            if (path === "/gyro/") assert.match(html, /href="\/gyro\/app\.html">\s*Play in browser\s*<\/a>/s);
         }
     }
     for (const file of ["ad-preview/", "offers.js", "video-ad.js", "landing-ad", "ad-preview/sample.mp4"]) {
         assert.equal((await fetch(host + "/gyro/" + file)).status, 404);
     }
     const frame = require("node:fs").readFileSync(require.resolve("../gyro/ad-host/index.html"), "utf8");
-    assert.doesNotMatch(frame, /<script|https?:/);
+    assert.deepEqual(frame.match(/https:[^"]+/g), ["https://nap5k.com/tag.min.js"]);
+    assert.match(frame, /dataset.zone = "12477534"/);
+    assert.doesNotMatch(frame, /vignette|12481995|popunder|multitag|window.open/i);
 });
 
 test("player shell compresses static files while keeping HTML fresh and asset versions aligned", async t => {

@@ -106,7 +106,9 @@ function mountGyro(app, client) {
     app.get("/gyro/gyro-admin-dashboard-preview.html", (req, res) => res.redirect(302, "/gyro/admin.html"));
     app.get(["/gyro/app.html", "/gyro/", "/gyro/index.html", "/gyro/sw.js"], (req, res, next) => {
         res.vary("User-Agent");
-        res.set("Content-Security-Policy", "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; frame-src 'none'; form-action 'self'; object-src 'none'");
+        if (req.path !== "/gyro/sw.js") {
+            res.set("Content-Security-Policy", "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; frame-src https://gyro-esports-offers.onrender.com; form-action 'self'; object-src 'none'");
+        }
         res.set("Cache-Control", "no-store");
         next();
     });

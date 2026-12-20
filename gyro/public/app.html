@@ -21,6 +21,7 @@
     <link rel="preload" as="image" href="/gyro/images/gyro-format-solo.webp?v=20261215-mode-art-v2" fetchpriority="low">
     <link rel="preload" as="image" href="/gyro/images/gyro-format-duo.webp?v=20261215-mode-art-v2" fetchpriority="low">
     <link rel="preload" as="image" href="/gyro/images/gyro-format-squad.webp?v=20261215-mode-art-v2" fetchpriority="low">
+<link rel="stylesheet" href="/gyro/banner.css?v=1">
 </head>
 <body class="player-page is-booting">
     <div class="startup-skeleton" id="startup-skeleton" role="status" aria-label="Loading Gyro" aria-busy="true">
@@ -153,7 +154,12 @@
                     <h2 id="home-status-heading" class="sr-only">Tournament status</h2>
                     <div class="home-status-cards" id="home-status-cards"></div>
                 </section>
-                <button id="cup-feature" hidden><span><span class="home-eyebrow">★ FEATURED TOURNAMENT</span><strong>New Year Cup</strong><small></small></span><b class="button cup-entry">Join Now →</b></button>
+                <aside class="gyro-banner" aria-label="Advertisement">
+    <small>ADVERTISEMENT</small>
+    <iframe title="Advertisement" src="https://gyro-esports-offers.onrender.com/?banner=12477534" referrerpolicy="origin"
+        allow="camera 'none'; microphone 'none'; geolocation 'none'; payment 'none'; clipboard-read 'none'; clipboard-write 'none'; autoplay 'none'; fullscreen 'none'"></iframe>
+</aside>
+<button id="cup-feature" hidden><span><span class="home-eyebrow">★ FEATURED TOURNAMENT</span><strong>New Year Cup</strong><small></small></span><b class="button cup-entry">Join Now →</b></button>
 <section class="home-modes-section" id="home-modes-section" aria-labelledby="home-modes-heading">
                     <div class="home-section-heading"><div><span class="home-eyebrow">PICK YOUR PLAYSTYLE</span><h2 id="home-modes-heading" tabindex="-1">Explore game modes</h2></div>
                     <button id="reward-pill"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 8h20v4H2zM4 12v9h16v-9M12 8v13M12 8C-3 8 8-5 12 8c15 0 4-13 0 0Z"/></svg><span id="pill-label">Refer →</span></button></div>
