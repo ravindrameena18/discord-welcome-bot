@@ -254,10 +254,37 @@ try{
  }
  assert.equal((await page.locator('#connect').boundingBox()).width,1366)
  await page.locator('#connect [data-do="open:'+ids[1]+'"]').click()
- await page.fill('#connect form input','Private <b>message</b>')
+ const composer=page.locator('#connect form input')
+ let releaseSend
+ const sendGate=new Promise(resolve=>{releaseSend=resolve})
+ const delaySend=async route=>{
+  if(route.request().method()==='POST'&&route.request().postDataJSON().op==='send')await sendGate
+  await route.continue()
+ }
+ await page.route('**/gyro/api/squad/chat',delaySend)
+ try{
+  await composer.fill('Instant test')
+  await composer.press('Enter')
+  assert.equal(await composer.inputValue(),'')
+  assert.match(await page.locator('#stream').innerText(),/Instant test.*[\s\S]*Sending/)
+  await composer.fill('Private <b>message</b>')
+ }finally{releaseSend()}
+ await page.unroute('**/gyro/api/squad/chat',delaySend)
+ await peer.locator('#stream').getByText('Instant test').waitFor()
+ assert.equal(await composer.inputValue(),'Private <b>message</b>')
  await page.click('#connect .send')
  await peer.locator('#stream').getByText('Private <b>message</b>').waitFor()
  assert.equal(await peer.locator('#stream b').count(),0)
+ await page.locator('#stream').getByText('Sending…',{exact:false}).first().waitFor({state:'hidden'})
+ assert.equal(await page.locator('#stream .bubble').filter({hasText:'Instant test'}).count(),1)
+ const failSend=route=>route.request().method()==='POST'&&route.request().postDataJSON().op==='send'
+  ?route.fulfill({status:503,json:{error:'Offline test'}}):route.continue()
+ await page.route('**/gyro/api/squad/chat',failSend)
+ await composer.fill('Recover draft')
+ await composer.press('Enter')
+ await page.getByText('Edit message',{exact:true}).click()
+ assert.equal(await composer.inputValue(),'Recover draft')
+ await page.unroute('**/gyro/api/squad/chat',failSend)
  await peer.goto(origin+'/gyro/app.html?test=team#profile-view')
  await peer.locator('#profile-team-finder').click()
  await peer.locator('dialog nav button[data-target=mine]').click()

@@ -10,7 +10,7 @@ const roomSchema = new mongoose.Schema({
 });
 roomSchema.index({guild:1,players:1,lastAt:-1});
 const Room = mongoose.model("GyroChatRoom",roomSchema);
-const messageSchema = new mongoose.Schema({room:String, sender:String, name:String, text:String, at:Date});
+const messageSchema = new mongoose.Schema({room:String, sender:String, name:String, text:String, at:Date, clientId:String});
 messageSchema.index({room:1,_id:-1});
 const Message = mongoose.model("GyroChatMessage",messageSchema);
 const Preferences = mongoose.model("GyroChatPreferences",new mongoose.Schema({
@@ -113,7 +113,7 @@ function mount(router,guild,Profile,Team) {
             if(valid(req.query.before))query._id={$lt:req.query.before};
             const rows=await Message.find(query).sort({_id:-1}).limit(51).lean();
             more=rows.length>50;
-            messages=rows.slice(0,50).reverse().map(m=>({id:m._id,name:m.name,self:m.sender===id,text:m.text,at:m.at}));
+            messages=rows.slice(0,50).reverse().map(m=>({id:m._id,name:m.name,self:m.sender===id,clientId:m.sender===id?m.clientId:undefined,text:m.text,at:m.at}));
         }
         res.set("Cache-Control","no-store").json({chats,messages,more,profileReady:!!req.player.ign,
             prefs:{requests:me.requests!==false,alerts:me.alerts!==false,online:me.online!==false,invites:req.player.invites!==false},
@@ -133,6 +133,7 @@ function mount(router,guild,Profile,Team) {
         } else if(op==="send"){
             check(req.player.ign,"Save your gaming name in Edit Profile first.");
             check(typeof text==="string"&&text.trim()&&text.length<=500,"Enter 1–500 characters.");
+            const clientId=/^[a-f0-9]{32}$/.test(String(req.body.clientId))?String(req.body.clientId):undefined;
             const recipients=await transaction(async session=>{
                 const {key,room,team,others}=await context(req,session);
                 check(team||!room||room.state==="accepted","Wait for the player to accept your request.");
@@ -142,7 +143,7 @@ function mount(router,guild,Profile,Team) {
                     $setOnInsert:team?{guild,team:String(team._id),state:"team"}:{guild,players:[id,target],state:"pending",requester:id},
                     $set:{last:text.trim(),lastAt:at},$inc:counts
                 },{upsert:true,session,setDefaultsOnInsert:false});
-                await Message.create([{room:key,sender:id,name:req.player.ign,text:text.trim(),at}],{session});
+                await Message.create([{room:key,sender:id,name:req.player.ign,text:text.trim(),at,clientId}],{session});
                 return others;
             });
             res.json({ok:true});

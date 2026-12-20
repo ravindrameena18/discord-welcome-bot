@@ -46,8 +46,16 @@ function inbox(){
  }).join('')
  return header('Messages','GYRO CONNECT')+'<nav>'+Object.keys({All:1,Friends:1,Squad:1,Requests:1}).map(t=>btn('tab:'+t,t+(t==='Requests'&&pending?' · '+pending:''),tab===t?'sel':'')).join('')+'</nav><input id="look" placeholder="Search by name or role" value="'+esc(search)+'"><section>'+rows+'</section><p id="empty">No conversations here yet.</p>'+btn('find','＋  Find players','wide')
 }
+// Keep local bubbles until the server history contains the same client ID.
+const outbox=new Map()
+function reconcile(messages){
+ for(const m of messages)if(m.self&&m.clientId)outbox.delete(m.clientId)
+}
+function outgoing(){
+ return [...outbox.values()].filter(m=>m.room===target)
+}
 function bubbles(){
- return (data.more?btn('older','Earlier messages'):'')+data.messages.map(m=>'<div class="bubble '+(m.self?'self':'')+'">'+(current().state==='team'&&!m.self?'<b>'+esc(m.name)+'</b>':'')+esc(m.text)+'<small>'+esc(new Date(m.at).toLocaleDateString('en-IN',{day:'numeric',month:'short'})+' · '+clock.format(new Date(m.at)))+'</small></div>').join('')
+ return (data.more?btn('older','Earlier messages'):'')+data.messages.concat(outgoing()).map(m=>'<div class="bubble '+(m.self?'self':'')+'">'+(current().state==='team'&&!m.self?'<b>'+esc(m.name)+'</b>':'')+esc(m.text)+'<small>'+esc(new Date(m.at).toLocaleDateString('en-IN',{day:'numeric',month:'short'})+' · '+clock.format(new Date(m.at)))+(m.status?' · '+esc(m.status):'')+'</small>'+(m.failed?btn('editFailed:'+m.clientId,'Edit message'):'')+'</div>').join('')
 }
 function thread(c){
  const group=c.state==='team',team=data.team
@@ -93,6 +101,7 @@ async function refresh(force=false){
   }
   const result=await api(channel+query())
   if(seq!==version)return
+  reconcile(result.messages)
   const old=current(),next=result.chats.find(c=>c.id===target)
   if(!force && win.open && target && old?.state===next?.state && next && JSON.stringify(data.team)===JSON.stringify(result.team)){
    const stream=win.querySelector('#stream')
@@ -121,7 +130,7 @@ async function refresh(force=false){
   badge()
  }catch(err){
   if(seq!==version||!win.open)return
-  if(target&&err.message!=='Failed to fetch'){target='';menu=false;privacy=false;data=null}
+  if(force&&target&&err.message!=='Failed to fetch'){target='';menu=false;privacy=false;data=null}
   if(force||!data)win.innerHTML=header('Messages','GYRO CONNECT')+'<p>'+esc(err.message)+'</p>'+btn('retry','Retry','wide')
  }finally{if(seq===version)loading=false}
 }
@@ -183,6 +192,16 @@ win.onclick=async e=>{
  if(busy)return
  if(op==='retry')return open()
  if(!data)return
+ if(op==='editFailed'){
+  const item=outbox.get(key),input=win.querySelector('form input')
+  if(!item?.failed||item.room!==target||!input)return
+  if(input.value)return feedback('Finish your current draft first.')
+  input.value=item.text
+  outbox.delete(key)
+  paintStream()
+  input.focus()
+  return
+ }
  if(op==='options'){
   if(!data)return
   if(privacy)return back()
@@ -222,12 +241,39 @@ win.onclick=async e=>{
   if(op==='report')setTimeout(()=>{if(win.open)feedback('Report saved for review.')},500)
  })
 }
+function paintStream(bottom=false){
+ const stream=win.querySelector('#stream')
+ if(!stream||!current())return
+ const nearEnd=stream.scrollHeight-stream.scrollTop-stream.clientHeight<60
+ stream.innerHTML=bubbles()
+ if(bottom||nearEnd)stream.scrollTop=stream.scrollHeight
+}
+async function send(item){
+ const {clientId,room,text}=item
+ try{
+  await post({op:'send',target:room,text,clientId})
+  item.status='Sent'
+ }catch(err){
+  item.failed=true
+  item.status='Send unconfirmed'
+  if(outbox.has(clientId)&&room===target&&win.open)feedback(err.message)
+ }
+ if(!outbox.has(clientId)||room!==target||!win.open)return
+ paintStream()
+ if(!item.failed&&current()?.state==='new')refresh(true)
+}
 win.onsubmit=e=>{
  e.preventDefault()
  const input=e.target.querySelector('input'),text=input.value.trim()
- if(!text||busy)return
- input.disabled=true
- act(async()=>{try{await post({op:'send',target,text});input.value=''}finally{input.disabled=false}}).then(()=>win.querySelector('form input')?.focus())
+ if(!text||busy||!current())return
+ if(current().state==='new'&&outgoing().some(m=>!m.failed))return feedback('Wait for your message request to be accepted.')
+ const clientId=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('')
+ const item={clientId,room:target,text,self:true,at:Date.now(),status:'Sending…'}
+ outbox.set(clientId,item)
+ input.value=''
+ input.focus()
+ paintStream(true)
+ void send(item)
 }
 function schedule(){
  clearTimeout(timer)
@@ -235,11 +281,12 @@ function schedule(){
   const account=identity
   await refresh()
   if(account===identity)schedule()
- },win.open?3000:20000)
+ },win.open?(target?1200:3000):20000)
 }
 function init(){
  const next=dashboard?.username?dashboard.provider+':'+dashboard.username:null
  if(next===identity)return
+ outbox.clear()
  identity=next;version++;loading=false;data=null
  if(win.open)win.close()
  icon.hidden=!identity;icon.lastChild.hidden=true
