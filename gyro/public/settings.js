@@ -55,7 +55,18 @@ async function load(){
  }finally{if(loading===req)loading=null}
 }
 async function openSettings(){
- try{await load();settings()}catch(e){failed(e)}
+ if(info.profile)return settings()
+ const box=panel()
+ box.setAttribute('role','status')
+ box.textContent=tr('Loading account settings…','सेटिंग्स लोड हो रही हैं…')
+ try{
+  await load()
+  if(dialog.open&&box.isConnected)settings()
+ }catch(e){
+  if(!dialog.open||!box.isConnected)return
+  box.replaceChildren(button(tr('Try again','फिर कोशिश करें'),openSettings,'pref'))
+  failed(e)
+ }
 }
 async function openFinder(){
  if(!dashboard?.username)return authDialog()

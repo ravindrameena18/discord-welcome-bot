@@ -80,9 +80,22 @@ try{
  page.on('console',e=>{if(e.type()==='error')console.log(e.text().slice(0,180))})
  page.on('response',r=>{if(r.status()>=400)console.log(r.status(),r.url())})
  page.setDefaultTimeout(5000)
+ let releaseProfile,reads=0
+ const gate=new Promise(resolve=>{releaseProfile=resolve})
+ await page.route('**/gyro/api/squad/profile',async route=>{
+  if(route.request().method()==='GET'){reads++;await gate}
+  await route.continue()
+ })
  await page.goto(origin+'/gyro/app.html#profile-view')
+ try{
+  await page.locator('#profile-settings').click()
+  await page.locator('dialog[open] .prefs[role=status]').waitFor()
+ }finally{releaseProfile()}
+ await page.locator('.pref').first().waitFor()
+ await page.locator('#close-dialog').click()
  await page.locator('#profile-settings').click()
  await page.locator('.pref').first().click()
+ assert.equal(reads,1,'Reopening settings should reuse the signed-in profile')
  await page.locator('#edit input[name=ign]').fill('New IGN')
  await page.locator('#edit button.gold').click()
  await page.getByText('Profile saved',{exact:true}).waitFor()
