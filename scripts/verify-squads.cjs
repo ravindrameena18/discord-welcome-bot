@@ -89,6 +89,9 @@ try{
   if(route.request().method()==='GET'){reads++;await gate}
   await route.continue()
  })
+ let releaseStyles
+ const styleGate=new Promise(resolve=>{releaseStyles=resolve})
+ await page.route('**/gyro/finder.css*',async route=>{await styleGate;await route.continue()})
  await page.goto(origin+'/gyro/app.html#profile-view')
  try{
   await page.locator('#profile-settings').click()
@@ -98,8 +101,20 @@ try{
  await page.locator('#close-dialog').click()
  await page.locator('#profile-settings').click()
  await page.locator('.pref').first().click()
+ try{
+  const loader=page.locator('dialog[open] [role=status] .skeleton-block').first()
+  await loader.waitFor()
+  assert.equal(await page.locator('#edit').count(),0)
+  await page.locator('.settings-back').click()
+  await page.locator('.pref').filter({hasText:'Team Finder'}).click()
+  await loader.waitFor()
+  assert.equal(await page.locator('dialog nav button').count(),0)
+  await page.locator('.settings-back').click()
+  await page.locator('.pref').first().click()
+ }finally{releaseStyles()}
  assert.equal(reads,1,'Reopening settings should reuse the signed-in profile')
  await page.locator('#edit input[name=ign]').fill('New IGN')
+ assert.equal(await page.locator('#edit .grid').first().evaluate(el=>getComputedStyle(el).display),'grid')
  await page.locator('#edit button.gold').click()
  await page.getByText('Profile saved',{exact:true}).waitFor()
  assert.equal((await call(0,'/profile')).profile.ign,'New IGN')
@@ -112,6 +127,7 @@ try{
  await page.getByText('Team Finder',{exact:true}).filter({visible:true}).last().click()
  const shimmer=page.locator('dialog main [role=status] .skeleton-block').first()
  await shimmer.waitFor()
+ assert.notEqual(await shimmer.evaluate(el=>getComputedStyle(el).backgroundImage),'none')
  await page.locator('dialog nav button').last().click()
  await shimmer.waitFor()
  }finally{releaseFinder()}

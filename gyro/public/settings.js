@@ -1,7 +1,21 @@
 (()=>{
 const host=document.createElement('div')
 const shadow=host.attachShadow({mode:'open'})
-shadow.innerHTML=`<link rel="stylesheet" href="/gyro/finder.css?v=2"><nav></nav><main></main>`
+shadow.innerHTML=`<nav></nav><main></main>`
+// Keep styles attached when the dialog moves between screens.
+let finderStyles
+function prepareFinder(){
+ return finderStyles??=fetch('/gyro/finder.css?v=2').then(async response=>{
+  if(!response.ok||!response.headers.get('content-type')?.includes('text/css'))throw Error()
+  const css=await response.text()
+  if(!css.trim())throw Error()
+  const sheet=new CSSStyleSheet()
+  await sheet.replace(css)
+  shadow.adoptedStyleSheets=[sheet]
+  return true
+ }).catch(()=>{finderStyles=null;return false})
+}
+prepareFinder()
 const menu=shadow.querySelector('nav'),view=shadow.querySelector('main')
 let mates=[],info={},pref={},s={},identity,loading,version=0
 window.addEventListener('gyro-team-entry',async event=>{
@@ -112,7 +126,14 @@ async function save(){
 function go(t,standalone=false){
  menu.hidden=standalone;current=t;page=0
  if(t!=='mine')pending=''
- showDialog(standalone?'Edit Profile':'Team Finder',host,'squad-popup settings-child')
+ const placeholder=element('div')
+ skeleton(placeholder)
+ showDialog(standalone?'Edit Profile':'Team Finder',placeholder,'squad-popup settings-child')
+ prepareFinder().then(ready=>{
+  if(!dialog.open||!placeholder.isConnected)return
+  if(ready)placeholder.replaceWith(host)
+  else placeholder.replaceChildren(element('p','Could not load layout.'),button('Retry',()=>go(t,standalone)))
+ })
  render()
 }
 function card(p,actions=''){
