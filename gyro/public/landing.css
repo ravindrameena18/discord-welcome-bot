@@ -16,14 +16,26 @@ header{position:sticky;top:0;background:#10131bee;backdrop-filter:blur(12px);z-i
 .brand img{width:50px;height:31px;object-fit:cover}
 nav{gap:24px;font-size:14px}
 .menu{display:none}
-.hero{display:grid;justify-items:center;text-align:center;padding:56px 0 32px}
+.hero{
+  margin:28px 0;
+  padding:clamp(32px,4vw,56px);
+  border:1px solid #73572d;
+  border-radius:22px;
+  background:linear-gradient(90deg,#090b10 5%,#090b10ed 31%,#090b1000 67%),
+    #090b10 url("/gyro/images/gyro-home-banner.jpg") right top / auto 112% no-repeat;
+}
+.hero .eyebrow{display:flex;align-items:center;gap:10px}
+.hero .eyebrow::before{content:"";width:28px;height:3px;background:var(--gold)}
+.hero .lead{max-width: min(420px,50%);color:#dddfe6}
+.hero .btn:not(.gold){background:#10131bd9}
+.hero .fine{color:var(--muted)}
 h1,h2,h3,p{margin:0}
 p{color:var(--muted);margin-top:8px}
 .eyebrow,.tag,.num,h1 span{color:var(--gold)}
 .eyebrow{font-size:13px;letter-spacing:.15em;font-weight:800;margin:0 0 12px}
 h1{font-size:clamp(43px,5.4vw,76px);line-height:1.04;font-weight:900;letter-spacing:-.055em}
 .lead{margin:18px 0 22px;max-width:470px}
-.actions{justify-content:center;gap:10px}
+.actions{justify-content:flex-start;gap:10px}
 .btn{display:inline-flex;align-items:center;justify-content:center;text-align:center;padding:12px 19px;font-weight:750;color:#f9d789;border:1px solid #b59045;border-radius:10px}
 .btn:hover,.float:hover{filter:brightness(1.1)}
 .gold,.gold:hover{background:linear-gradient(115deg,#f8dd95,#eab34f);color:#17130c;border:0}
@@ -75,7 +87,23 @@ dialog h2{font-size:26px;margin-right:35px}
 nav{display:none;position:absolute;top:66px;left:0;right:0;background:#151924;padding:16px;box-shadow:0 8px 24px #0004}
 .menu[aria-expanded=true]+nav{display:grid;gap:16px}
 .hero,.grid,.result,.platforms{grid-template-columns:minmax(0,1fr)}
-.hero{gap:22px;padding:28px 0 18px}
+.hero{margin:18px 0;padding:28px;background-size:100% 100%,auto 100%}
+.hero .eyebrow{font-size:11px}
+.hero .actions{display:flex;justify-content:flex-start}
+@media(max-width:680px){
+  .hero{
+    padding:clamp(136px,42vw,245px) 14px 18px;
+    text-align:center;
+    background:linear-gradient(180deg,transparent 0%,#090b10 50vw),
+      #090b10 url("/gyro/images/gyro-home-banner.jpg") center top / 100% auto no-repeat;
+  }
+  .hero .eyebrow{justify-content:center;font-size:10px;letter-spacing:.12em}
+  .hero .eyebrow::before{display:none}
+  .hero .lead{max-width:380px;margin:12px auto 18px;font-size:14px}
+  .hero .actions{display:grid;grid-template-columns:1.18fr 1fr;margin:auto;max-width:390px}
+  .hero .actions .btn{font-size:clamp(11px,3.35vw,14px);padding:10px 3px}
+  .hero .fine{font-size:11px}
+}
 h1{font-size:43px}
 .lead{margin:12px 0 16px}
 .actions{justify-content:center;display:grid;grid-template-columns:1fr 1fr}
