@@ -112,3 +112,32 @@ h2{font-size:25px}
 html{scrollbar-width:none}
 html::-webkit-scrollbar{display:none}
 #followers{font-variant-numeric:tabular-nums}
+
+#downloads .platform p { margin-bottom:10px }
+#downloads .platform .btn {
+    margin-top:auto;
+    display:grid;
+    grid-template-columns:26px 1fr 33px;
+    align-items:center;
+    gap:12px;
+    width:100%;
+    min-height:56px;
+    padding:12px 18px;
+    background:linear-gradient(105deg,#ffe399,#ffc34b);
+    color:#1e1609;
+    border:1px solid #ffda80;
+    box-shadow:0 4px 14px #0003,inset 0 1px #fff5;
+    font-size:16px;
+    font-weight:800;
+    text-align:left;
+}
+#downloads .download-arrow {box-sizing:content-box;padding-left:11px;border-left:1px solid #40270040}
+#downloads .btn:focus-visible {outline:3px solid white;outline-offset:4px}
+#downloads .btn:active {filter:brightness(.94)}
+@media(max-width:460px) {
+    #downloads .platform .btn {font-size:14px;padding:10px 12px;gap:8px;min-height:50px}
+}
+@media(prefers-reduced-motion:no-preference) {
+    #downloads .download-arrow {transition:transform .18s ease}
+    #downloads .btn:hover .download-arrow {transform:translateY(2px)}
+}
