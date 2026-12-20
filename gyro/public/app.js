@@ -287,6 +287,7 @@ const notificationInbox = { items: [], allItems: [], unreadCount: 0, filter: "al
 let lastNotificationCountAt = 0;
 
 function showGyroPush(notification, quietPayment = false) {
+    if (dashboard?.popupEnabled === false) return;
     if (!notification) return false;
     const id = String(notification.id || "");
     const type = notification.type === "tournament_created" && id.startsWith("room_ready:") ? "room_ready" : notification.type;
@@ -956,8 +957,8 @@ function joinDialog(match) {
         if (size > 1) fields.push(element("strong", i ? "Player " + (i + 1) : "Player 1 · Captain"));
         const suffix = i || "";
         fields.push(
-            field("In-game name", "gameName" + suffix, { maxLength: 64, value: i ? "" : dashboard.lastGameDetails?.gameName ?? "" }),
-            field("Gaming UID", "gameUid" + suffix, { maxLength: 32, value: i ? "" : dashboard.lastGameDetails?.gameUid ?? "",
+            field("In-game name", "gameName" + suffix, { maxLength: 64, value: i ? "" : (dashboard.gamingProfile || dashboard.lastGameDetails)?.gameName ?? "" }),
+            field("Gaming UID", "gameUid" + suffix, { maxLength: 32, value: i ? "" : (dashboard.gamingProfile || dashboard.lastGameDetails)?.gameUid ?? "",
                 ...(size > 1 ? { inputMode: "numeric", pattern: "[1-9][0-9]{0,31}" } : {}) })
         );
     }
@@ -980,6 +981,7 @@ function joinDialog(match) {
     }));
     if (match.cupRules) content.append(button("Back to details",cupDetails,"secondary"));
     showDialog("Join " + match.name, content);
+    if (size > 1) window.dispatchEvent(new CustomEvent("gyro-team-entry", { detail: content.querySelector("form") }));
 }
 
 const inviteParam = new URLSearchParams(location.search).get("ref");
@@ -1697,6 +1699,7 @@ function renderDashboard(next) {
         row.kind === "referral_reward" && !dashboard.activity.some(old => old.id === row.id));
     if (accountChanged || newReward || !next.username) rewardRequest = null;
     dashboard = next;
+    window.dispatchEvent(new CustomEvent("gyro-player",{detail:accountChanged}));
     preparePaymentImage(next);
     if (next.username && (accountChanged || newReward)) {
         void loadRewards().catch(() => {}); // A failed preload retries on tap.
@@ -1876,17 +1879,10 @@ select("add-funds").addEventListener("click", depositDialog);
 select("withdraw").addEventListener("click", withdrawalDialog);
 select("account").addEventListener("click", () => authDialog());
 select("profile-view-sign-in").addEventListener("click", () => authDialog());
-select("profile-referral").addEventListener("click", referralDialog);
+
 select("profile-invite-banner").addEventListener("click", referralDialog);
 select("profile-redeem").addEventListener("click", () => select("redeem-campaign-code").click());
 
-select("profile-settings").addEventListener("click", () => {
-    if (!select("edit-profile-name").hidden) return select("edit-profile-name").click();
-    const content = element("div", undefined, "stack");
-    content.append(element("p", "Your display name is managed by your linked Discord account."));
-    content.append(element("p", select("profile-identity").textContent, "muted"));
-    showDialog("Account settings", content);
-});
 select("wallet-redeem").addEventListener("click", () => select("redeem-campaign-code").click());
 select("wallet-referral").addEventListener("click", referralDialog);
 function walletRecord(item) {

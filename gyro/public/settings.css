@@ -1,0 +1,48 @@
+#action-dialog.squad-popup{width:min(530px,96vw);padding:16px}
+
+.player-profile-shortcuts .player-profile-card{min-height:0;padding-block:.6rem;align-content:center;gap:.2rem}
+@media(max-width:560px){.player-profile-shortcuts .player-profile-card{padding-inline:.4rem;align-content:start}.player-profile-shortcuts .player-profile-card small{letter-spacing:-.015em}}
+.player-profile-shortcuts .player-profile-card strong{padding-right:0}
+.player-profile-shortcuts .player-profile-card-arrow{top:.65rem;transform:none;line-height:1}
+#profile-view .profile-actions{display:none!important}
+.account-settings .prefs{display:grid;gap:8px}
+.account-settings .group{border:1px solid #383e51;background:#151823;border-radius:15px;overflow:hidden}
+.account-settings .pref{display:flex;align-items:center;text-align:left;gap:10px;width:100%;min-height:49px;padding:11px 13px;border:0;background:none;color:#f4f6ff;font:600 14px system-ui;cursor:pointer}
+.account-settings .pref+.pref{border-top:1px solid #2a3040}
+.account-settings .pref:hover,.account-settings .pref:focus-visible{background:#262a38}
+.account-settings .pref span{flex:1}
+.account-settings .pref small{max-width:46%;text-align:right;color:#b8bfd2;overflow-wrap:anywhere}
+.account-settings .pref i{color:#ffda83;font:20px system-ui}
+.account-settings .danger{color:#ff8585}
+.account-settings h4{font:bold 11px system-ui;letter-spacing:1.4px;color:#ffda83;text-transform:uppercase;margin:13px 2px 1px}
+
+.policy-copy{font-size:14px;line-height:1.6;color:#d2d6e2}
+.policy-copy :is(p,h2){margin:0}
+.policy-copy h2{font-size:17px;margin-top:10px;color:#ffda83}
+.policy-copy a{color:#ffda83;text-decoration:underline}
+.settings-back{display:none}
+#action-dialog.settings-child .dialog-header{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:5px;position:sticky;top:-1.15rem;background:var(--panel);z-index:4;margin:-1.15rem 0 6px;padding:12px 0}
+#action-dialog.squad-popup.settings-child .dialog-header{top:-16px;margin-top:-16px}
+.settings-child .settings-back{display:grid;place-items:center;width:44px;height:44px;background:transparent;border:0;border-radius:50%;cursor:pointer;color:#ffda83;margin-left:-8px}
+.settings-child .settings-back:before{content:'';width:12px;height:12px;border-left:3px solid currentColor;border-bottom:3px solid currentColor;transform:translateX(3px) rotate(45deg);border-radius:2px}
+.settings-child .settings-back:hover{background:#ffffff0c}
+.settings-child #dialog-title{text-align:center;font-size:clamp(16px,4.5vw,20px);margin:0;line-height:1.2}
+.settings-child #close-dialog{padding-inline:10px}
+
+.account-settings .toggle{display:flex;align-items:center;justify-content:space-between;padding:14px;background:#131620;border-radius:12px}
+.account-settings .toggle input{width:22px;height:22px;accent-color:#ffda83}
+.account-settings details{padding:13px;background:#121621;border-radius:12px}
+.account-settings summary{cursor:pointer;color:#ffda83}
+.account-settings .ok{color:#62e6b4}
+#profile-view-avatar.custom-photo{background:var(--pic) center/cover;color:transparent}
+
+
+#slides .team-hero{background:linear-gradient(90deg,#0b0e19 28%,#0b0e19ef 39%,#0b0e1980 57%,transparent 74%),url('/gyro/images/gyro-format-squad.webp') right 27%/70% auto no-repeat,#0b0e19}
+#slides .team-hero h2{font-style:italic}
+#slides .team-hero h2 span{color:#ffd36a}
+#slides .team-hero p{max-width:48%;color:#e2e4ef;line-height:1.35}
+@media(max-width:600px){
+ #slides .team-hero h2{font-size:clamp(16px,4.7vw,24px);text-shadow:0 1px 5px #000}
+ #slides .team-hero p{max-width:54%;font-size:13px;margin-bottom:10px}
+ #slides .team-hero{background-size:100% 100%,cover;background-position:center,right 24%;background-image:linear-gradient(90deg,#0b0e19 15%,#0b0e19ef 39%,#0b0e19aa 54%,transparent 84%),url(/gyro/images/gyro-format-squad.webp)}
+}

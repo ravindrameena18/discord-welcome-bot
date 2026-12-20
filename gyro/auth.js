@@ -229,6 +229,68 @@ function mountAuth(api, guildId) {
         return res.json({ verificationToken });
     });
     let activePasswordChecks = 0;
+    const sensitiveLimit = limitRequests(6, 10 * 60 * 1000);
+    async function confirmCurrent(req,res,next) {
+        const password = req.body?.password;
+        if (req.gyroUser.provider !== "mobile" || typeof password !== "string" || password.length > 128)
+            return res.status(400).json({error:"Use your GYRO account password."});
+        if (activePasswordChecks >= 4) return res.status(429).json({error:"Try again shortly."});
+        const account = await Account.findById(req.gyroUser._id).lean();
+        if (!account) return res.sendStatus(401);
+        activePasswordChecks++;
+        try {
+            const candidate = await hashPassword(password,account.salt,64);
+            if (!timingSafeEqual(candidate, Buffer.from(account.passwordHash,"hex")))
+                return res.status(400).json({error:"Incorrect current password."});
+            req.currentAccount=account;
+            await next();
+        } finally {activePasswordChecks--}
+    }
+    api.post("/account/password",requireAccount,sensitiveLimit,confirmCurrent,async(req,res)=>{
+        const value=req.body.next;
+        if (typeof value!=="string"||value.length<10||value.length>128||value===req.body.password)
+            return res.status(400).json({error:"Choose a different password of 10–128 characters."});
+        const salt=randomBytes(16).toString("hex");
+        const passwordHash=(await hashPassword(value,salt,64)).toString("hex");
+        const userId=req.gyroUser._id;
+        const changed=await withWalletTransaction(async session=>{
+            const updated=await Account.updateOne({_id:userId,passwordHash:req.currentAccount.passwordHash},{salt,passwordHash},{session});
+            if(!updated.modifiedCount)return false;
+            const other={$ne:req.gyroSession._id};
+            await Session.deleteMany({userId,_id:other},{session});
+            await GyroPushSubscription.deleteMany({userId,sessionId:other},{session});
+            return true;
+        });
+        if(!changed)return res.status(409).json({error:"Sign in again."});
+        res.json({ok:true});
+    });
+    api.post("/account/email",requireAccount,sensitiveLimit,limitEmailOtpByIp,limitEmailOtpByAddress,confirmCurrent,async(req,res)=>{
+        const email=normalizedEmail(req.body.email);
+        const account=req.currentAccount;
+        if (!validEmail(email)||account.emailVerifiedAt||(account.email&&account.email!==email)||await Account.exists({email,_id:{$ne:account._id}}))
+            return res.status(400).json({error:"Email unavailable for verification."});
+        const code=randomInt(0,1000000).toString().padStart(6,"0");
+        const scope="settings:"+req.gyroSession._id;
+        const codeHash=emailVerificationDigest(scope+email,code);
+        if(!codeHash||!isGyroEmailConfigured())return res.status(503).json({error:"Email delivery unavailable."});
+        const expiresAt=new Date(Date.now()+600000);
+        await EmailVerification.findOneAndUpdate({email:scope},{$set:{codeHash,attempts:0,codeExpiresAt:expiresAt,expiresAt}},{upsert:true});
+        try {await sendGyroEmailVerificationCode(email,code)}
+        catch {await EmailVerification.deleteOne({email:scope,codeHash});return res.status(503).json({error:"Could not send verification email."})}
+        res.json({ok:true});
+    });
+    api.post("/account/email/confirm",requireAccount,sensitiveLimit,async(req,res)=>{
+        const email=normalizedEmail(req.body?.email);
+        const scope="settings:"+req.gyroSession._id;
+        const codeHash=typeof req.body?.code==="string"&&emailVerificationDigest(scope+email,req.body.code);
+        if(!codeHash||!validEmail(email)||!await EmailVerification.findOneAndDelete({email:scope,codeHash,expiresAt:{$gt:new Date()}}))
+            return res.status(400).json({error:"Code incorrect or expired."});
+        const changed=await Account.updateOne({_id:req.gyroUser._id,emailVerifiedAt:null,$or:[{email:null},{email}]},{email,emailVerifiedAt:new Date()});
+        if(!changed.modifiedCount)return res.status(409).json({error:"Check your account details."});
+        res.json({ok:true});
+    });
+
+
     const limitPasswordWork = async (req, res) => {
         if (activePasswordChecks >= 4) {
             res.set("Retry-After", "5");

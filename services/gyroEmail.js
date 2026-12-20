@@ -62,7 +62,7 @@ async function sendGyroEmailVerificationCode(email, code) {
         to: { address: email },
         subject: "Your Gyro Esports verification code",
         text: `Your Gyro Esports verification code is ${code}. It expires in 10 minutes. If you did not request this code, you can ignore this email.`,
-        html: `<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;padding:24px;color:#171923"><h1 style="font-size:22px">Verify your email</h1><p>Enter this code in Gyro Esports to finish creating your account:</p><p style="font-size:32px;font-weight:700;letter-spacing:8px;margin:24px 0">${code}</p><p>This code expires in 10 minutes. If you did not request it, you can ignore this email.</p></div>`
+        html: `<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;padding:24px;color:#171923"><h1 style="font-size:22px">Verify your email</h1><p>Enter this code in Gyro Esports to verify your email address:</p><p style="font-size:32px;font-weight:700;letter-spacing:8px;margin:24px 0">${code}</p><p>This code expires in 10 minutes. If you did not request it, you can ignore this email.</p></div>`
     });
 
     const accessToken = await getAccessToken(settings);

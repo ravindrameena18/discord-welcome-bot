@@ -872,6 +872,20 @@
     if (state.query) query.set("q", state.query);
     $("#player-table").innerHTML = tableSkeleton(6, 5);
     const data = await api("/players?" + query.toString());
+    $("#removal-requests")?.remove();
+    if (data.removalRequests?.length) {
+      const notices=document.createElement("details");
+      notices.className="panel";notices.id="removal-requests";
+      const summary=document.createElement("summary");
+      summary.textContent="Account deletion requests · "+data.removalRequests.length+" · Recheck funds and entries before review";
+      notices.append(summary);
+      for(const request of data.removalRequests){
+        const line=document.createElement("p");
+        line.textContent=request.owner+" · "+date(request.deletionRequested);
+        notices.append(line);
+      }
+      $("#player-table").closest(".panel").before(notices);
+    }
     $("#player-count").textContent = `${data.total.toLocaleString("en-IN")} records`;
     state.playersPage = data.page;
     const table = data.players.length ? `<table class="players-table"><thead><tr><th>Player</th><th>Joined</th><th>Email / mobile</th><th>Latest IP</th><th>Wallet</th><th>Account actions</th><th>Profile</th></tr></thead><tbody>${data.players.map(player => `

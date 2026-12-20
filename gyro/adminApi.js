@@ -703,7 +703,10 @@ function mountAdminApi(api, guildId, client) {
             email: maskEmail(player.email),
             phone: maskPhone(player.phone)
         }));
-        res.json({ page, limit: playerPageSize, total, players: playersWithBlockState });
+        const removalRequests = req.gyroAdmin.role === "owner"
+            ? await require("./squads").Profile.find({guild:guildId,deletionRequested:{$ne:null}}).select("owner deletionRequested -_id").sort({deletionRequested:1}).lean()
+            : [];
+        res.json({ page, limit: playerPageSize, total, players: playersWithBlockState, removalRequests });
     });
 
     router.get("/players/:userId", authenticated, readLimit, async (req, res) => {
