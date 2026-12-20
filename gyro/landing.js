@@ -5,23 +5,33 @@ const { effectiveTournamentStatus } = require("../services/tournamentLifecycle")
 // Older payment records include test activity. Only publish post-launch results.
 const launch = new Date("2026-12-17T00:00:00+05:30");
 
-let followers = null, refreshAt = 0;
+const channel = "0029VbEcLliKgsNlcFasHs2r";
+let snapshot, refreshAt = 0;
 async function channelFollowers() {
-    if (Date.now() < refreshAt) return followers;
+    if (Date.now() < refreshAt) return snapshot;
     refreshAt = Date.now() + 60000;
+    const cache = Tournament.db.collection("gyrochannelcounts");
+    if (!snapshot) {
+        try {
+            const saved = await cache.findOne({ _id: channel });
+            if (saved) snapshot = { count: saved.count, checked: saved.checked };
+        } catch { /* WhatsApp can still provide a fresh count. */ }
+    }
     try {
-        const response = await fetch("https://www.whatsapp.com/channel/0029VbEcLliKgsNlcFasHs2r", {
-            headers: { "Accept-Language": "en-US" }, signal: AbortSignal.timeout(3000)
+        const response = await fetch("https://www.whatsapp.com/channel/" + channel, {
+            headers: { "Accept-Language": "en-US" }, signal: AbortSignal.timeout(5000)
         });
-        if (response.ok) {
-            const match = (await response.text()).match(/property="og:description" content="Channel [^"]*? ([0-9][0-9,.]*[KM]?) followers?\b/i);
-            if (match) {
-                followers = match[1];
-                refreshAt = Date.now() + 900000;
-            }
-        }
-    } catch { /* Keep the last verified count when the channel is unavailable. */ }
-    return followers;
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        const html = await response.text();
+        const description = html.match(/<meta\b[^>]*property=["']og:description["'][^>]*>/i)?.[0] || "";
+        const match = description.match(/Channel\s+(?:&#x2022;|&#8226;|•)\s*([0-9][0-9,.]*[KM]?)\s+followers?\b/i)
+            || html.match(/Join\s+([0-9][0-9,.]*[KM]?)\s+followers? for the latest updates/i);
+        if (!match) throw new Error("Missing channel count");
+        snapshot = { count: match[1], checked: new Date() };
+        refreshAt = Date.now() + 900000;
+        await cache.updateOne({ _id: channel }, { $set: snapshot }, { upsert: true });
+    } catch (error) { console.warn("Channel count refresh:", error.message); }
+    return snapshot;
 }
 
 async function publicRecords(guildId) {
@@ -66,7 +76,7 @@ async function publicRecords(guildId) {
     const records = events.map(e => ({ name: e.name, map: e.map, mode: e.mode, gameType: e.gameType,
         startsAt: e.startsAt, fee: e.entryFee, pool: e.prizes?.pool,
         status: effectiveTournamentStatus(e) }));
-    return { registrations: cup[0]?.registrations, followers, upcomingMatches,
+    return { registrations: cup[0]?.registrations, followers: followers?.count ?? null, followersChecked: followers?.checked, upcomingMatches,
         completedPayouts: withdrawals[0]?.count ?? 0, paidRupees: withdrawals[0]?.total ?? 0, payouts: payouts[0]?.recent || [],
         rules: events.find(e => e.status === "open" && e.name === "New Year Cup")?.cupRules,
         records };

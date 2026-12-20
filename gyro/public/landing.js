@@ -61,6 +61,7 @@
                 {opacity:1, transform:"translateY(0)"}
             ], {duration:360, easing:"ease-out"});
             function frame(now) {
+                if (el.dataset.count !== String(value)) return;
                 const progress = Math.max(0, Math.min(1, (now - start) / 1750));
                 const eased = (1 - Math.cos(Math.PI * progress)) / 2;
                 const next = progress === 1 ? value : format.format(Math.floor(target * eased));
@@ -86,14 +87,26 @@
         return r.json();
     }).then(result => {
         data = result;
-        animateFollowers(data.followers);
+        function updateFollowers(result) {
+            if (result.followers == null) return;
+            const el = $("#followers");
+            if (!el.dataset.count) animateFollowers(result.followers);
+            else if (el.dataset.count !== String(result.followers)) el.textContent = result.followers;
+            el.dataset.count = result.followers;
+            if (result.followersChecked) el.title = "Last verified " + new Date(result.followersChecked).toLocaleString();
+        }
+        updateFollowers(data);
         $("#matches").textContent = data.upcomingMatches ?? "—";
         updatePaid(data);
         setInterval(async () => {
             if (document.hidden) return;
             try {
                 const response = await records();
-                if (response.ok) updatePaid(await response.json());
+                if (response.ok) {
+                    const latest = await response.json();
+                    updatePaid(latest);
+                    updateFollowers(latest);
+                }
             } catch { /* Keep last confirmed amount. */ }
         }, 65000);
 
