@@ -17,18 +17,26 @@ header{position:sticky;top:0;background:#10131bee;backdrop-filter:blur(12px);z-i
 nav{gap:24px;font-size:14px}
 .menu{display:none}
 .hero{
-  margin:28px 0;
-  padding:clamp(32px,4vw,56px);
-  border:1px solid #73572d;
-  border-radius:22px;
-  background:linear-gradient(90deg,#090b10 5%,#090b10ed 31%,#090b1000 67%),
-    #090b10 url("/gyro/images/gyro-home-banner.jpg") right top / auto 112% no-repeat;
+  position:relative;
+  isolation:isolate;
+  padding:clamp(48px,5vw,76px) 0;
+}
+.hero::before{
+  content:"";
+  position:absolute;
+  z-index:-1;
+  inset:0;
+  right:clamp(-100px,calc((1080px - 100vw)/2 + 10px),0px);
+  background:
+    linear-gradient(to top,#10131b,transparent 32%),
+    linear-gradient(90deg,#10131b 18%,transparent 64%,transparent 85%,#10131b),
+    url("/gyro/images/gyro-home-banner.jpg") right top / auto 110% no-repeat;
 }
 .hero .eyebrow{display:flex;align-items:center;gap:10px}
 .hero .eyebrow::before{content:"";width:28px;height:3px;background:var(--gold)}
 .hero .lead{max-width: min(420px,50%);color:#dddfe6}
 .hero .btn:not(.gold){background:#10131bd9}
-.hero .fine{color:var(--muted)}
+
 h1,h2,h3,p{margin:0}
 p{color:var(--muted);margin-top:8px}
 .eyebrow,.tag,.num,h1 span{color:var(--gold)}
@@ -86,23 +94,26 @@ dialog h2{font-size:26px;margin-right:35px}
 .menu{display:block;padding:8px 12px}
 nav{display:none;position:absolute;top:66px;left:0;right:0;background:#151924;padding:16px;box-shadow:0 8px 24px #0004}
 .menu[aria-expanded=true]+nav{display:grid;gap:16px}
-.hero,.grid,.result,.platforms{grid-template-columns:minmax(0,1fr)}
-.hero{margin:18px 0;padding:28px;background-size:100% 100%,auto 100%}
+.grid,.result,.platforms{grid-template-columns:minmax(0,1fr)}
+.hero{padding:42px 0}
 .hero .eyebrow{font-size:11px}
 .hero .actions{display:flex;justify-content:flex-start}
 @media(max-width:680px){
-  .hero{
-    padding:clamp(136px,42vw,245px) 14px 18px;
-    text-align:center;
-    background:linear-gradient(180deg,transparent 0%,#090b10 50vw),
-      #090b10 url("/gyro/images/gyro-home-banner.jpg") center top / 100% auto no-repeat;
+  .hero{padding:clamp(45px,14vw,82px) 0 26px}
+  .hero::before{
+    inset:0 -16px;
+    background:
+      linear-gradient(to bottom,transparent 24vw,#10131b 61vw),
+      linear-gradient(90deg,#10131b 2%,#10131bbd 34%,transparent 70%),
+      url("/gyro/images/gyro-home-banner.jpg") right top / 120% auto no-repeat;
   }
-  .hero .eyebrow{justify-content:center;font-size:10px;letter-spacing:.12em}
-  .hero .eyebrow::before{display:none}
-  .hero .lead{max-width:380px;margin:12px auto 18px;font-size:14px}
-  .hero .actions{display:grid;grid-template-columns:1.18fr 1fr;margin:auto;max-width:390px}
+  .hero .eyebrow{font-size:10px;letter-spacing:.11em;gap:6px}
+  .hero .eyebrow::before{width:16px;height:2px}
+  .hero h1{font-size:clamp(36px,10.6vw,65px);line-height:1.02}
+  .hero h1 span{display:block;max-width:3.6em}
+  .hero .lead{max-width:380px;margin:16px 0 18px;font-size:14px}
+  .hero .actions{display:grid;grid-template-columns:1.18fr 1fr;max-width:390px}
   .hero .actions .btn{font-size:clamp(11px,3.35vw,14px);padding:10px 3px}
-  .hero .fine{font-size:11px}
 }
 h1{font-size:43px}
 .lead{margin:12px 0 16px}
