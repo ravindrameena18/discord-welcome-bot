@@ -137,8 +137,9 @@ try{
  await page.locator('#profile-team-finder').click()
  await page.getByText('Find teammates',{exact:true}).waitFor()
  await page.locator('#close-dialog').click()
- for(const name of ['Change Profile Photo','Mobile Number','Email Verification','Change Password','App Sounds','Language','Notifications','Privacy & Security','Help & FAQ','Privacy Policy','Delete Account','Sign Out']){
+ for(const name of ['Change Profile Photo','Mobile Number','Email Verification','Change Password','Language','Privacy & Security','Help & FAQ','Privacy Policy','Delete Account','Sign Out']){
   await page.locator('#profile-settings').click()
+  if(name==='Language')assert.equal(await page.locator('.pref').filter({hasText:/Notifications|App Sounds/}).count(),0)
   await page.locator('.pref').filter({hasText:name}).first().click()
   if(name==='Privacy & Security')assert.equal(await page.locator('dialog .toggle input:checked').count(),2)
   if(name==='Change Profile Photo'){
