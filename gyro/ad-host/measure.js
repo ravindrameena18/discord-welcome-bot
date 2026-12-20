@@ -13,10 +13,10 @@ if (parent !== window) {
                     y < innerHeight && y + rect.height > 0;
                 if (node.shadowRoot) scan(node.shadowRoot, offset);
                 if (node.tagName === "IFRAME" && visible && node.contentDocument?.body) {
-                    scan(node.contentDocument.body, y);
+                    scan(node.contentDocument.documentElement, y);
                     continue;
                 }
-                if (visible && rect.width >= 120 && rect.height >= 40 &&
+                if (node !== node.ownerDocument.body && visible && rect.width >= 120 && rect.height >= 40 &&
                     (node.matches("img,canvas,iframe") || (rect.height <= 113 &&
                      (node.textContent.trim() || style.backgroundImage !== "none")))) {
                     top = Math.min(top, y);
@@ -25,7 +25,20 @@ if (parent !== window) {
                 if (node.childElementCount) scan(node, offset);
             }
         }
-        scan(document.body);
+        // Providers can mount a sibling of body, or paint inside a closed shadow root.
+        scan(document.documentElement);
+        if (!bottom) {
+            for (let y = 2; y < innerHeight; y += 4) {
+                const hit = document.elementFromPoint(innerWidth / 2, y);
+                if (!hit || hit === document.body || hit === document.documentElement) continue;
+                const rect = hit.getBoundingClientRect();
+                if (rect.width >= 120 && rect.height >= 40 && rect.height <= 113 &&
+                    Number(getComputedStyle(hit).opacity) > 0) {
+                    top = Math.min(top, rect.top);
+                    bottom = Math.max(bottom, rect.bottom);
+                }
+            }
+        }
         top = bottom ? Math.max(0, Math.floor(top) - 3) : 0;
         bottom = bottom ? Math.min(innerHeight, Math.ceil(bottom) + 3) : 0;
         const key = top + ":" + bottom;
