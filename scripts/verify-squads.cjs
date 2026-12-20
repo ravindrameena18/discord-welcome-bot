@@ -45,7 +45,10 @@ try{
  assert.equal((await call(2,'/profile')).verified,true)
  await call(2,'/account/email/confirm',{email,code:otp},'POST',400)
  const players=(await call(0)).players
- assert.equal(players.length,5);assert(!players[0].uid&&!players[0].owner&&!players[0].phone)
+ assert.equal(players.length,5);assert(players.every(p=>p.uid&&p.rank==='Heroic'&&!p.owner&&!p.phone&&!p.email))
+ await call(1,'/profile',{publicUid:false,publicRank:false},'PATCH')
+ const hidden=(await call(0)).players.find(p=>p.ign==='Player 1')
+ assert(hidden&&!hidden.uid&&!hidden.rank)
  await call(0,'',{op:'create',name:'Test'})
  const team=(await call(0)).mine.id
  await call(1,'',{op:'disband',team},'POST',400)
@@ -89,7 +92,7 @@ try{
  await page.goto(origin+'/gyro/app.html#profile-view')
  try{
   await page.locator('#profile-settings').click()
-  await page.locator('dialog[open] .prefs[role=status]').waitFor()
+  await page.locator('dialog[open] .prefs [role=status]').waitFor()
  }finally{releaseProfile()}
  await page.locator('.pref').first().waitFor()
  await page.locator('#close-dialog').click()
@@ -101,8 +104,18 @@ try{
  await page.getByText('Profile saved',{exact:true}).waitFor()
  assert.equal((await call(0,'/profile')).profile.ign,'New IGN')
  await page.locator('.settings-back').click()
+ let releaseFinder
+ const finderGate=new Promise(resolve=>{releaseFinder=resolve})
+ const finderRoute=async route=>{await finderGate;await route.continue()}
+ await page.route('**/gyro/api/squad?*',finderRoute)
+ try{
  await page.getByText('Team Finder',{exact:true}).filter({visible:true}).last().click()
+ const shimmer=page.locator('dialog main [role=status] .skeleton-block').first()
+ await shimmer.waitFor()
  await page.locator('dialog nav button').last().click()
+ await shimmer.waitFor()
+ }finally{releaseFinder()}
+ await page.unroute('**/gyro/api/squad?*',finderRoute)
  await page.getByText('Test · 4/4').waitFor()
  await page.locator('#close-dialog').click()
  await page.locator('#profile-team-finder').click()
@@ -111,6 +124,7 @@ try{
  for(const name of ['Change Profile Photo','Mobile Number','Email Verification','Change Password','App Sounds','Language','Notifications','Privacy & Security','Help & FAQ','Privacy Policy','Delete Account','Sign Out']){
   await page.locator('#profile-settings').click()
   await page.locator('.pref').filter({hasText:name}).first().click()
+  if(name==='Privacy & Security')assert.equal(await page.locator('dialog .toggle input:checked').count(),2)
   if(name==='Change Profile Photo'){
    await page.locator('dialog input[type=file]').setInputFiles('gyro/public/gr-mark.png')
    await page.getByText('Save photo',{exact:true}).click()

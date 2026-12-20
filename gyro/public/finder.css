@@ -22,3 +22,8 @@ main{padding:0}h2{margin:4px 0 12px}.row h2{margin:0}.row+.grid{margin-top:14px}
 footer{padding:10px 0 0}
 #edit .grid{row-gap:0}#edit label{color:#e4e6f0;font-weight:600}#edit input,#edit select{font-weight:400;font-size:14px}#edit summary{color:#ffda83;cursor:pointer;font-weight:600}#edit details[open] summary{margin-bottom:12px}#edit article{padding:14px}
 .team-options{justify-content:space-between;margin:0 0 12px;gap:6px}.team-options label{gap:4px;margin:0;font-size:12px;cursor:pointer}
+.skeleton-block { background:linear-gradient(105deg,#414452 25%,#606779 45%,#414452 65%) 100% 0 / 250% 100%; }
+@media (prefers-reduced-motion:no-preference) {
+ .skeleton-block { animation: finder-shimmer 1.5s linear infinite; }
+}
+@keyframes finder-shimmer { to { background-position:-60% 0; } }

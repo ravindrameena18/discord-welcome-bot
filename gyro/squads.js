@@ -23,7 +23,7 @@ const check=(ok,message="Invalid selection.")=>{if(!ok)throw Object.assign(new E
 const key=v=>typeof v==="string"&&/^[a-f0-9]{24}$/.test(v);
 function card(p,inside=false){
     return {id:String(p._id),ign:p.ign,role:p.role,lang:p.lang,mic:p.mic,
-        uid:inside||p.publicUid?p.uid:undefined,rank:inside||p.publicRank?p.rank:undefined};
+        uid:inside||p.publicUid!==false?p.uid:undefined,rank:inside||p.publicRank!==false?p.rank:undefined};
 }
 async function finder(guild,me,q){
     const id=String(me._id);
@@ -116,7 +116,7 @@ function mount(api,guild){
     const account=await Account.findById(owner).select("email emailVerifiedAt phone").lean();
     const t=await Team.findOne({guild,members:String(profile._id)}).lean();
     const mates=t?.captain===String(profile._id)?await Profile.find({guild,_id:{$in:t.members.slice(1)}}).select("ign uid").lean():[];
-    res.json({profile,verified:!!account?.emailVerifiedAt,phone:account?.phone?.slice(-4),email:account?.email,
+    res.json({profile:{publicUid:true,publicRank:true,...profile},verified:!!account?.emailVerifiedAt,phone:account?.phone?.slice(-4),email:account?.email,
         mates:t?.members.slice(1).map(id=>mates.find(m=>String(m._id)===id)).filter(Boolean).map(m=>card(m,true))||[]});
  });
  router.get("/photo",async(req,res)=>{

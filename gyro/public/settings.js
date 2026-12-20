@@ -1,7 +1,7 @@
 (()=>{
 const host=document.createElement('div')
 const shadow=host.attachShadow({mode:'open'})
-shadow.innerHTML=`<link rel="stylesheet" href="/gyro/finder.css?v=1"><nav></nav><main></main>`
+shadow.innerHTML=`<link rel="stylesheet" href="/gyro/finder.css?v=2"><nav></nav><main></main>`
 const menu=shadow.querySelector('nav'),view=shadow.querySelector('main')
 let mates=[],info={},pref={},s={},identity,loading,version=0
 window.addEventListener('gyro-team-entry',async event=>{
@@ -50,15 +50,36 @@ async function load(){
   info=result;mates=result.mates
   const p=result.profile
   s={ign:dashboard.lastGameDetails?.gameName||'',uid:dashboard.lastGameDetails?.gameUid||'',second:'None',lang:'Hindi',looking:false,mic:true,...p}
-  pref={publicUid:false,publicRank:false,...p,photo:p.photoVersion?'/gyro/api/squad/photo?v='+p.photoVersion:''}
+  pref={publicUid:true,publicRank:true,...p,photo:p.photoVersion?'/gyro/api/squad/photo?v='+p.photoVersion:''}
   sync();paint()
  }finally{if(loading===req)loading=null}
+}
+function skeleton(box){
+ const rows=element('div')
+ rows.setAttribute('role','status')
+ rows.setAttribute('aria-label',tr('Loading','लोड हो रहा है'))
+ for(const width of [65,100,86,100]){
+  const line=element('span',undefined,'skeleton-block')
+  line.style.cssText='display:block;height:32px;margin:12px 0;border-radius:10px;width:'+width+'%'
+  rows.append(line)
+ }
+ box.replaceChildren(rows)
+}
+async function working(action){
+ const bar=element('span',undefined,'skeleton-block')
+ bar.style.cssText='height:4px;border-radius:4px;margin-top:4px'
+ bar.setAttribute('role','progressbar')
+ bar.setAttribute('aria-label',tr('Updating','अपडेट हो रहा है'))
+ select('dialog-title').append(bar)
+ try{return await action()}finally{bar.remove()}
+}
+function settingsForm(fields,label,submit){
+ return form(fields,label,data=>working(()=>submit(data)))
 }
 async function openSettings(){
  if(info.profile)return settings()
  const box=panel()
- box.setAttribute('role','status')
- box.textContent=tr('Loading account settings…','सेटिंग्स लोड हो रही हैं…')
+ skeleton(box)
  try{
   await load()
   if(dialog.open&&box.isConnected)settings()
@@ -70,7 +91,7 @@ async function openSettings(){
 }
 async function openFinder(){
  if(!dashboard?.username)return authDialog()
- try{await load();go('players')}catch(e){failed(e)}
+ go('players')
 }
 let queue=Promise.resolve()
 function patch(body){
@@ -121,8 +142,10 @@ html+=`<form id="edit"><article>
  view.innerHTML=html
  return
  }
- view.textContent='Loading…'
+ skeleton(view)
  try{
+ if(!info.profile)await load()
+ if(index!==seq)return
  const result=await api('/squad?'+new URLSearchParams({role:filter,lang:language,page}))
  if(index!==seq)return
  data=result
@@ -174,7 +197,7 @@ async function mutate(body){
 async function run(fn){
  if(busy)return
  busy=true
- try{await fn()}catch(e){failed(e)}finally{busy=false}
+ try{await working(fn)}catch(e){failed(e)}finally{busy=false}
 }
 view.onsubmit=e=>{
  e.preventDefault()
@@ -221,7 +244,7 @@ shadow.addEventListener('change',async e=>{
  if(node.form)return
  if(node.type==='checkbox'){
  node.disabled=true
- try{await patch({[node.name]:node.checked});await load();await render()}
+ try{await working(async()=>{await patch({[node.name]:node.checked});await load();await render()})}
  catch(error){node.checked=!node.checked;node.disabled=false;failed(error)}
  }else{
  if(node.name==='role')filter=node.value
@@ -266,7 +289,7 @@ function panel(name){
  showDialog(name||title(),box,name?'account-settings settings-child':'account-settings')
  return box
 }
-async function done(){try{await save();settings(tr('Saved','सेव हुआ'))}catch(e){failed(e)}}
+async function done(){try{await working(save);settings(tr('Saved','सेव हुआ'))}catch(e){failed(e)}}
 function settings(note){
  const box=panel()
  box.append(element('small',note||'',note?'ok':''))
@@ -307,7 +330,7 @@ function settings(note){
 function check(box,label,obj,key,locked=false){
  const wrap=element('label',label,'toggle'),c=element('input')
  c.type='checkbox';c.checked=obj[key]!==false;c.disabled=locked
- c.onchange=()=>{obj[key]=c.checked;save().catch(failed)}
+ c.onchange=()=>{obj[key]=c.checked;working(save).catch(failed)}
  wrap.append(c);box.append(wrap)
 }
 function toggle(en,h,obj,key,locked){
@@ -341,7 +364,7 @@ function photo(){
  img.style.cssText='width:96px;height:96px;object-fit:cover;border-radius:50%;margin:auto'
  img.src=pref.photo||'/gyro/gr-mark.png'
  let file,preview
- const submit=button('Save photo',()=>upload(file))
+ const submit=button('Save photo',()=>working(()=>upload(file)))
  submit.disabled=true
  input.onchange=async()=>{
   submit.disabled=true
@@ -368,7 +391,7 @@ function photo(){
    await load();settings('Photo updated')
   }catch(e){failed(e)}
  }
- b.append(img,input,submit,button('Remove photo',()=>upload(),'secondary'))
+ b.append(img,input,submit,button('Remove photo',()=>working(()=>upload()),'secondary'))
 }
 function verify(phone){
  const b=panel(phone?'Mobile Number':'Email Verification')
@@ -376,9 +399,9 @@ function verify(phone){
  if(phone){b.append(element('p',dashboard.profile.loginIdentifier));return}
  if(info.verified){b.append(element('p',info.email+' · Verified'));return}
  const email=field('Email address','email',{type:'email',value:info.email||'',readOnly:!!info.email})
- b.append(form([email,field('Current password','password',{type:'password',autocomplete:'current-password'})],'Send code',async f=>{
+ b.append(settingsForm([email,field('Current password','password',{type:'password',autocomplete:'current-password'})],'Send code',async f=>{
   await api('/account/email',{method:'POST',body:Object.fromEntries(f)})
-  b.replaceChildren(element('p','Enter the code sent to '+f.get('email')),form([field('Email code','code',{inputMode:'numeric',pattern:'[0-9]{6}'})],'Verify',async data=>{
+  b.replaceChildren(element('p','Enter the code sent to '+f.get('email')),settingsForm([field('Email code','code',{inputMode:'numeric',pattern:'[0-9]{6}'})],'Verify',async data=>{
    await api('/account/email/confirm',{method:'POST',body:{email:f.get('email'),code:data.get('code')}})
    await load();settings('Email verified')
   }))
@@ -388,7 +411,7 @@ function password(){
  const b=panel('Change Password')
  if(dashboard.provider==='discord'){b.append(element('p','Change your password in Discord.'));return}
  const opt={type:'password',minLength:10,maxLength:128,autocomplete:'new-password'}
- b.append(form([field('Current password','password',{type:'password',autocomplete:'current-password'}),field('New password · 10–128 characters','next',opt),field('Confirm password','confirm',opt)],'Change password',async f=>{
+ b.append(settingsForm([field('Current password','password',{type:'password',autocomplete:'current-password'}),field('New password · 10–128 characters','next',opt),field('Confirm password','confirm',opt)],'Change password',async f=>{
   if(f.get('next')!==f.get('confirm'))throw Error('Passwords do not match.')
   await api('/account/password',{method:'POST',body:{password:f.get('password'),next:f.get('next')}})
   settings('Password changed. Other sessions signed out.')
@@ -397,7 +420,7 @@ function password(){
 async function showPrivacyPolicy(){
  const box=panel(tr('Privacy Policy','गोपनीयता नीति'))
  box.classList.add('policy-copy')
- box.textContent='Loading privacy policy…'
+ skeleton(box)
  try{
   const response=await fetch('/gyro/privacy.html')
   if(!response.ok)throw Error()
@@ -424,8 +447,8 @@ function exitAccount(remove){
  if(remove){
  b.append(element('p',s.deletionRequested?'Your deletion request is awaiting staff review.':'Clear your wallet and pending payments and entries before requesting review. This request does not delete your account immediately.'))
  const send=async()=>{await patch({removal:!s.deletionRequested});await load();settings(s.deletionRequested?'Request submitted for review':'Request cancelled')}
- if(s.deletionRequested)b.append(button('Cancel request',()=>send().catch(failed)))
- else b.append(form([field('Type DELETE to request review','word',{pattern:'DELETE'})],'Request deletion',send))
+ if(s.deletionRequested)b.append(button('Cancel request',()=>working(send).catch(failed)))
+ else b.append(settingsForm([field('Type DELETE to request review','word',{pattern:'DELETE'})],'Request deletion',send))
  }else b.append(button('Sign out of GYRO',()=>{dialog.close();select('sign-out').click()}))
  b.append(button('Back',()=>settings(),'secondary'))
 }
