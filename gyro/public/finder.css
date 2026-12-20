@@ -28,7 +28,14 @@ footer{padding:10px 0 0}
 }
 @keyframes finder-shimmer { to { background-position:-60% 0; } }
 
-button:is([data-action="disband"],[data-action="leave"]) + [data-action="refresh"] { margin-inline-start: 10px; }
+.team-actions,.team-confirm div{display:grid;grid-template-columns:1fr 1.15fr .85fr;gap:10px}
+.team-actions button,.team-confirm button{min-height:44px;padding:8px 3px;font-size:12px}
+.team-actions:has(+ .team-confirm){display:none}
+.team-confirm{padding:14px;background:#121621;border:1px solid #393f53;border-radius:14px}
+.team-confirm p{margin:5px 0 14px;font-size:13px}
+.team-confirm div{grid-template-columns:1fr 1fr}
+.team-confirm .danger{background:#48232e;color:#ffb7be;border-color:#904351}
+@media(max-width:350px){.team-actions{gap:6px}.team-actions button{font-size:11px}}
 
 nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px}
 nav button,article button{font-size:12px;padding:6px}

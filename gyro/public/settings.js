@@ -5,7 +5,7 @@ shadow.innerHTML=`<nav></nav><main></main>`
 // Keep styles attached when the dialog moves between screens.
 let finderStyles
 function prepareFinder(){
- return finderStyles??=fetch('/gyro/finder.css?v=4').then(async response=>{
+ return finderStyles??=fetch('/gyro/finder.css?v=5').then(async response=>{
   if(!response.ok||!response.headers.get('content-type')?.includes('text/css'))throw Error()
   const css=await response.text()
   if(!css.trim())throw Error()
@@ -193,7 +193,6 @@ html+=`<form id="edit"><article>
  html+='<form id=create><article><h2>Create team</h2><label>Squad name<input required maxlength=24 name=squad></label><button class=gold>Create team'+(pending?' & invite':'')+'</button></article></form>'
  }else{
  html+='<h2>'+esc(mine.name)+' · '+mine.size+'/5</h2>'
- html+=btn('Team chat','chat','team:'+mine.id,'gold')
  mine.members.forEach((p,i)=>{
   const chat=p.id===info.profile._id?'':btn('Message','chat',p.id)
   html+=card(p,chat+(!i?'Captain':mine.captain?btn('Remove','remove',p.id):''))
@@ -204,7 +203,8 @@ html+=`<form id="edit"><article>
  if(mine.sent.length)html+='<h2>Pending invitations</h2>'
  for(const p of mine.sent)html+=card(p,btn('Cancel','cancelInvite',p.id))
  }
- html+='<hr>'+btn(mine.captain?'Disband team':'Leave team',mine.captain?'disband':'leave')
+ html+='<hr><div class="team-actions">'+btn('Team chat','chat','team:'+mine.id,'gold')
+ html+=btn(mine.captain?'Disband team':'Leave team',mine.captain?'disband':'leave')+btn('Refresh','refresh')+'</div>'
  }
  }
  if(current==='requests'){
@@ -217,7 +217,7 @@ html+=`<form id="edit"><article>
  if(page)html+=btn('Previous','prev')
  if(current==='players'?data.morePlayers:data.moreTeams)html+=btn('Next','next')
  }
- view.innerHTML=html+btn('Refresh','refresh')
+ view.innerHTML=html+(current==='mine'&&mine?'':btn('Refresh','refresh'))
  }catch(e){if(index===seq){view.textContent=e.message;view.insertAdjacentHTML('beforeend',btn('Retry','refresh'))}}
 }
 async function mutate(body){
@@ -257,13 +257,35 @@ view.onsubmit=e=>{
 shadow.addEventListener('click',e=>{
  const b=e.target.closest('[data-action]')
  if(!b||busy)return
- const {action:op,target}=b.dataset
+ let {action:op,target}=b.dataset
  if(op==='chat')return window.connectChat(target)
  if(op==='tab')return go(target)
  if(op==='refresh')return run(async()=>{await load();await render()})
  if(op==='next'||op==='prev'){page+=op==='next'?1:-1;return render()}
  if(op==='invite'&&!data.mine){pending=target;return go('mine')}
- if(['disband','leave','remove'].includes(op)&&!confirm({disband:'Disband this team for everyone?',leave:'Leave your team?',remove:'Remove this teammate?'}[op]))return
+ if(op==='stay'){
+  b.closest('.team-confirm').remove()
+  view.querySelector('[data-action="'+target+'"]').focus()
+  return
+ }
+ if(op==='leave'||op==='disband'){
+  const leave=op==='leave'
+  const title=leave?'Leave team':'Disband team'
+  const note=leave?'You’ll lose access to this team’s chat.':'All members will lose access to this team and its chat.'
+  view.querySelector('.team-confirm')?.remove()
+  view.insertAdjacentHTML('beforeend','<section class="team-confirm" role="group" aria-labelledby="confirm-title">'+
+   '<strong id="confirm-title">'+title+'?</strong><p>'+note+'</p><div>'+
+   btn('Cancel','stay',op)+btn(title,'confirm-'+op,data.mine.id,'danger')+'</div></section>')
+  view.querySelector('[data-action="stay"]').focus()
+  view.querySelector('.team-confirm').scrollIntoView({block:'nearest'})
+  return
+ }
+ if(op==='confirm-leave'||op==='confirm-disband'){
+  if(!data.mine||data.mine.id!==target)return
+  op=op.slice(8)
+  target=''
+ }
+ if(op==='remove'&&!confirm('Remove this teammate?'))return
  run(async()=>{
  const team=['request','cancelRequest','accept','decline'].includes(op)?target:data.mine?.id
  await mutate({op,target,team})
