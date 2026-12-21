@@ -258,14 +258,34 @@ try{
  await peer.goto(origin+'/gyro/app.html#messages/'+chatAlert.eventKey.split(':')[1])
  await peer.waitForSelector('#connect form input')
  assert.equal((await peer.locator('#connect').boundingBox()).width,390)
- await page.locator('#messages').click()
+ async function checkLoading(selector,kind){
+  let release
+  const gate=new Promise(resolve=>{release=resolve})
+  const route=async r=>{await gate;await r.continue()}
+  await page.route('**/gyro/api/squad/chat*',route)
+  try{
+   await page.setViewportSize({width:390,height:760})
+   await page.locator(selector).click()
+   await page.locator('#connect .'+kind+'-loading').waitFor()
+   assert.equal(await page.locator('#connect .ghost-avatar').count(),kind==='inbox'?5:0)
+   assert.equal(await page.locator('#connect .ghost-message').count(),kind==='thread'?6:0)
+   if(kind==='inbox')assert.equal(await page.locator('#connect header .grow').innerText(),'Messenger')
+   if(process.env.CHAT_PREVIEW)await page.screenshot({path:'local-demo/'+kind+'-loading.png'})
+  }finally{
+   release()
+   await page.unroute('**/gyro/api/squad/chat*',route)
+   await page.setViewportSize({width:1366,height:768})
+  }
+ }
+ await checkLoading('#messages','inbox')
  await page.locator('#look').waitFor()
+ assert.equal(await page.locator('#connect header .grow').innerText(),'Messenger')
  for(const field of [page.locator('#look'),peer.locator('#connect form input')]){
   await field.dblclick()
   assert.equal(await field.evaluate(el=>getComputedStyle(el).outlineStyle),'none')
  }
  assert.equal((await page.locator('#connect').boundingBox()).width,1366)
- await page.locator('#connect [data-do="open:'+ids[1]+'"]').click()
+ await checkLoading('#connect [data-do="open:'+ids[1]+'"]','thread')
  const composer=page.locator('#connect form input')
  let releaseSend
  const sendGate=new Promise(resolve=>{releaseSend=resolve})

@@ -14,7 +14,7 @@ win.setAttribute('aria-label','GYRO Connect')
 document.body.append(win)
 const esc=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const btn=(id,label,c='')=>'<button type="button" data-do="'+id+'" class="'+c+'">'+label+'</button>'
-const header=(title,sub)=>'<header><button type="button" data-do="back" class="back" aria-label="Back"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M13 4 7 10l6 6"/></svg></button><div class="grow"><b>'+esc(title)+'</b><small>'+esc(sub)+'</small></div>'+btn('options','•••')+'</header>'
+const header=(title,sub)=>'<header><button type="button" data-do="back" class="back" aria-label="Back"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M13 4 7 10l6 6"/></svg></button><div class="grow"><b>'+esc(title)+'</b>'+(sub?'<small>'+esc(sub)+'</small>':'')+'</div>'+btn('options','•••')+'</header>'
 const labels={requests:'Allow message requests',invites:'Allow team invitations',alerts:'Message notifications',online:'Show online status'}
 const clock=new Intl.DateTimeFormat('en-IN',{hour:'numeric',minute:'2-digit'})
 const channel='/squad/chat'
@@ -33,6 +33,27 @@ function feedback(text){
  win.append(notice)
  setTimeout(()=>notice.remove(),3500)
 }
+function showChatLoading(){
+ const block=cls=>'<span class="skeleton-block '+cls+'"></span>'
+ const c=current()
+ if(target){
+  const group=target.startsWith('team:')
+  const subtitle=group?'Team chat':c?[c.role,c.online?'Online':''].filter(Boolean).join(' · '):''
+  const shapes=['short','out medium','out short','long','out long','medium']
+  win.innerHTML=header(c?.name||(group?'Team chat':'Chat'),subtitle)+
+   '<section class="thread-loading" role="status" aria-label="Loading messages">'+
+   shapes.map(shape=>block('ghost-message '+shape)).join('')+'</section>'+
+   '<div class="composer-loading" aria-hidden="true">'+block('ghost-input')+block('ghost-send')+'</div>'
+ }else{
+  const row='<div class="person">'+block('ghost-avatar')+'<div class="grow">'+block('ghost-name')+block('ghost-preview')+'</div></div>'
+  win.innerHTML=header('Messenger')+
+   '<nav inert>'+['All','Friends','Squad','Requests'].map(t=>btn('tab:'+t,t,tab===t?'sel':'')).join('')+'</nav>'+
+   '<input class="ghost-search" disabled placeholder="Search by name or role">'+
+   '<section class="inbox-loading" role="status" aria-label="Loading conversations">'+row.repeat(5)+'</section>'+
+   btn('find','＋  Find players','wide')
+ }
+ win.querySelector('[data-do="options"]').disabled=true
+}
 function inbox(){
  const pending=data.chats.filter(c=>c.state==='request').length
  const classes={Friends:['friend'],Requests:['request','sent'],Squad:['team'],All:['friend','team','sent','request']}
@@ -44,7 +65,7 @@ function inbox(){
     btn('open:'+c.id,'<strong>'+esc(c.name)+' <em>'+tag+'</em></strong><small>'+esc(c.last||'Start a conversation')+'</small>','grow')+
     (c.unread?'<mark>'+c.unread+'</mark>':'<small>'+(c.muted?'Muted':'›')+'</small>')+'</div>'
  }).join('')
- return header('Messages','GYRO CONNECT')+'<nav>'+Object.keys({All:1,Friends:1,Squad:1,Requests:1}).map(t=>btn('tab:'+t,t+(t==='Requests'&&pending?' · '+pending:''),tab===t?'sel':'')).join('')+'</nav><input id="look" placeholder="Search by name or role" value="'+esc(search)+'"><section>'+rows+'</section><p id="empty">No conversations here yet.</p>'+btn('find','＋  Find players','wide')
+ return header('Messenger')+'<nav>'+Object.keys({All:1,Friends:1,Squad:1,Requests:1}).map(t=>btn('tab:'+t,t+(t==='Requests'&&pending?' · '+pending:''),tab===t?'sel':'')).join('')+'</nav><input id="look" placeholder="Search by name or role" value="'+esc(search)+'"><section>'+rows+'</section><p id="empty">No conversations here yet.</p>'+btn('find','＋  Find players','wide')
 }
 // Keep local bubbles until the server history contains the same client ID.
 const outbox=new Map()
@@ -131,7 +152,7 @@ async function refresh(force=false){
  }catch(err){
   if(seq!==version||!win.open)return
   if(force&&target&&err.message!=='Failed to fetch'){target='';menu=false;privacy=false;data=null}
-  if(force||!data)win.innerHTML=header('Messages','GYRO CONNECT')+'<p>'+esc(err.message)+'</p>'+btn('retry','Retry','wide')
+  if(force||!data)win.innerHTML=header('Messenger')+'<p>'+esc(err.message)+'</p>'+btn('retry','Retry','wide')
  }finally{if(seq===version)loading=false}
 }
 function open(id=''){
@@ -144,7 +165,7 @@ function open(id=''){
  menu=false;tab='All';search=''
  if(!win.open)win.showModal()
  schedule()
- win.innerHTML=header('Messages','GYRO CONNECT')+'<div class="skeleton-block chat-loader"></div>'
+ showChatLoading()
  refresh(true)
 }
 window.connectChat=open
@@ -157,6 +178,7 @@ function back(){
 }
 function openInbox(){
  if(data)draw()
+ else showChatLoading()
  refresh(true)
 }
 win.addEventListener('cancel',e=>{
@@ -212,7 +234,7 @@ win.onclick=async e=>{
  }
  menu=false
  if(op==='tab'){tab=key;search='';return draw()}
- if(op==='open'){target=key;win.innerHTML=header('Messages','GYRO CONNECT')+'<div class="skeleton-block chat-loader"></div>';return refresh(true)}
+ if(op==='open'){target=key;showChatLoading();return refresh(true)}
  if(op==='find'){win.close();return select('profile-team-finder').click()}
  if(op==='privacy'){privacy=true;return draw()}
  if(op==='older'){

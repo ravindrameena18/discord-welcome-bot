@@ -64,7 +64,22 @@ html:has(#connect[open]){overflow:hidden}
 #connect form input:not([type=checkbox]){background:#1b202d;font-size:16px}
 #connect #empty:not([hidden]){position:absolute;top:45%;align-self:center;color:#a7afc5}
 
-#connect .chat-loader{height:170px;border-radius:16px}
+#connect .skeleton-block{background:#282e3e;border-radius:10px;flex-shrink:0}
+#connect .ghost-search:disabled{background:#1b202d;opacity:1}
+#connect .ghost-avatar{width:48px;height:48px;border-radius:50%}
+#connect .ghost-name{width:min(40%,145px);height:14px;margin-bottom:9px}
+#connect .ghost-preview{width:min(72%,260px);height:10px;background:#202634}
+#connect .person:nth-child(even) .ghost-preview{width:min(53%,195px)}
+#connect .person:nth-child(3n) .ghost-name{width:min(30%,110px)}
+#connect .thread-loading{padding-top:18px}
+#connect .ghost-message{height:54px;margin:12px 0;border-radius:14px 14px 14px 3px}
+#connect .ghost-message.out{margin-left:auto;border-radius:14px 14px 3px 14px;background:#433923}
+#connect .ghost-message.short{width:min(32%,135px)}
+#connect .ghost-message.medium{width:min(49%,210px)}
+#connect .ghost-message.long{width:min(66%,295px);height:70px}
+#connect .composer-loading{display:flex;gap:8px;padding-top:10px}
+#connect .ghost-input{flex:1;height:46px;background:#1b202d}
+#connect .ghost-send{width:46px;height:46px;background:#594928}
 #connect .chat-info{position:absolute;bottom:75px;left:50%;transform:translateX(-50%);padding:12px;background:#ffda81;color:#141414;border-radius:12px;max-width:90%;width:max-content}
 #connect :is(.grow,.bubble,.context,aside){overflow-wrap:anywhere}
 #connect .bubble{white-space:pre-wrap}
