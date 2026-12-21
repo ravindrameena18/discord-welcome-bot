@@ -294,9 +294,9 @@ html+=`<form id="edit"><article>
  }
  if(current==='players'||current==='teams'){
  html+='<div class=row>'
- if(page)html+=btn('Previous','prev')
- if(current==='players'?data.morePlayers:data.moreTeams)html+=btn('Next','next')
- html+=btn('Refresh','refresh')+'</div>'
+ if(current==='teams'&&page)html+=btn('Previous','prev')
+ if(current==='teams'&&data.moreTeams)html+=btn('Next','next')
+ html+=(current==='players'?btn('↻  Refresh','refresh','','gold grow'):btn('Refresh','refresh'))+'</div>'
  }else if(current!=='mine'||!mine)html+=btn('Refresh','refresh')
  view.innerHTML=html
  }catch(e){if(index===seq){view.textContent=e.message;view.insertAdjacentHTML('beforeend',btn('Retry','refresh'))}}
@@ -345,7 +345,7 @@ shadow.addEventListener('click',e=>{
  if(op==='refresh'&&current==='players'){
   const wrap=page>0&&!data.morePlayers
   page=data.morePlayers?page+1:0
-  return render(wrap?'All pages viewed. Starting again.':'',true)
+  return render(wrap?'You’ve seen all matching players. Starting again.':'',true)
  }
  if(op==='refresh')return run(async()=>{await load();await render()})
  if(op==='next'||op==='prev'){page+=op==='next'?1:-1;return render()}
