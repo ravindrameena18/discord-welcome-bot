@@ -96,3 +96,17 @@ html:has(#connect[open]){overflow:hidden}
 @media (forced-colors: active) {
   #connect input:focus { outline: 1px solid Highlight; }
 }
+
+#block-player {
+  width:min(360px,calc(100% - 32px));box-sizing:border-box;padding:24px;
+  border:1px solid #373e52;border-radius:20px;background:#191d29;color:#f5f6fa;
+  text-align:center;box-shadow:0 16px 60px #0006;
+}
+#block-player::backdrop{background:#05070dcc}
+#block-player svg{color:#ffda81}
+#block-player h2{font-size:21px;margin:10px 0 8px;overflow-wrap:anywhere}
+#block-player p{margin:0 0 22px;color:#bdc4d5;font-size:14px;line-height:1.55}
+#block-player div{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#block-player button{background:#242a3a;color:white;border:1px solid #40475c;border-radius:11px;min-height:46px;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+#block-player button:last-child{background:#512632;border-color:#a65362;color:#ffb6bd}
+#block-player button:focus-visible{outline:2px solid #ffda81;outline-offset:2px}

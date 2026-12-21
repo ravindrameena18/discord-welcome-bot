@@ -206,6 +206,33 @@ win.onchange=e=>{
   else await post({op:'preference',target:key,value})
  })
 }
+function confirmBlock(){
+ const player=current(),account=identity
+ if(!player||player.state==='team')return false
+ win.querySelector('aside')?.remove()
+ const prompt=document.createElement('dialog')
+ prompt.id='block-player'
+ prompt.setAttribute('aria-labelledby','block-heading')
+ prompt.setAttribute('aria-describedby','block-detail')
+ prompt.innerHTML='<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M6 6l12 12"/></svg>'+
+  '<h2 id="block-heading">Block '+esc(player.name)+'?</h2>'+
+  '<p id="block-detail">This player won’t be able to send you private messages. You can unblock them in Chat &amp; Privacy.</p>'+
+  '<div><button type="button" autofocus>Cancel</button><button type="button">Block player</button></div>'
+ document.body.append(prompt)
+ const [cancel,confirmButton]=prompt.querySelectorAll('button')
+ cancel.onclick=()=>prompt.close()
+ confirmButton.onclick=()=>prompt.close('block')
+ const dismiss=()=>prompt.close()
+ win.addEventListener('close',dismiss,{once:true})
+ return new Promise(resolve=>{
+  prompt.onclose=()=>{
+   win.removeEventListener('close',dismiss)
+   prompt.remove()
+   resolve(prompt.returnValue==='block'&&win.open&&account===identity&&player.id===target)
+  }
+  prompt.showModal()
+ })
+}
 win.onclick=async e=>{
  const b=e.target.closest('[data-do]')
  if(!b)return
@@ -249,7 +276,7 @@ win.onclick=async e=>{
   return
  }
  if(op==='report'&&!confirm('Report the most recent message from another player for staff review?'))return
- if(op==='block'&&!confirm('Block private messages from this player?'))return
+ if(op==='block'&&!await confirmBlock())return
  const recipient=target
  act(async()=>{
   if(op==='invite'){

@@ -149,7 +149,10 @@ function go(t,standalone=false){
  if(t!=='mine')pending=''
  const placeholder=element('div')
  skeleton(placeholder)
- showDialog(standalone?'Edit Profile':'Team Finder',placeholder,'squad-popup settings-child')
+ const direct=!standalone&&(!dialog.open||dialog.classList.contains('finder-direct'))
+ settingsBack.setAttribute('aria-label',direct?'Back':'Back to Account Settings')
+ showDialog(standalone?'Edit Profile':'Team Finder',placeholder,
+  'squad-popup settings-child'+(standalone?'':' finder-screen')+(direct?' finder-direct':''))
  prepareFinder().then(ready=>{
   if(!dialog.open||!placeholder.isConnected)return
   if(ready)placeholder.replaceWith(host)
@@ -337,7 +340,7 @@ const tr=(en,h)=>hi()?h:en
 const settingsBack=element('button',undefined,'settings-back')
 settingsBack.type='button'
 settingsBack.setAttribute('aria-label','Back to Account Settings')
-settingsBack.onclick=()=>settings()
+settingsBack.onclick=()=>dialog.classList.contains('finder-direct')?dialog.close():settings()
 select('dialog-title').before(settingsBack)
 const settingsButton=select('profile-settings')
 settingsButton.addEventListener('click',event=>{
@@ -360,6 +363,7 @@ paint()
 
 const title=()=>tr('Account Settings','अकाउंट सेटिंग्स')
 function panel(name){
+ settingsBack.setAttribute('aria-label','Back to Account Settings')
  const box=element('div',undefined,'prefs')
  showDialog(name||title(),box,name?'account-settings settings-child':'account-settings')
  return box
