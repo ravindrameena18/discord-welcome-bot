@@ -437,22 +437,20 @@ async function refreshPlayerNotifications({ page = 1, append = false, countOnly 
     }
 }
 
+const inboxPanel = select("notification-panel");
+inboxPanel.addEventListener("close", () => {
+    if (!inboxPanel.open) closePlayerNotifications();
+});
 select("notification-bell").addEventListener("click", () => {
-    notificationInbox.open = !notificationInbox.open;
-    select("notification-panel").hidden = !notificationInbox.open;
-    select("notification-bell").setAttribute("aria-expanded", String(notificationInbox.open));
-    if (notificationInbox.open) {
-        if (notificationInbox.updatedAt && notificationInbox.cachedFilter === notificationInbox.filter) renderPlayerNotifications();
-        if (!notificationInbox.updatedAt || notificationInbox.cachedFilter !== notificationInbox.filter || Date.now() - notificationInbox.updatedAt >= 30000) {
-            void refreshPlayerNotifications();
-        }
+    inboxPanel.showModal();
+    notificationInbox.open = true;
+    select("notification-bell").setAttribute("aria-expanded", "true");
+    if (notificationInbox.updatedAt && notificationInbox.cachedFilter === notificationInbox.filter) renderPlayerNotifications();
+    if (!notificationInbox.updatedAt || notificationInbox.cachedFilter !== notificationInbox.filter || Date.now() - notificationInbox.updatedAt >= 30000) {
+        void refreshPlayerNotifications();
     }
 });
-select("notification-close").addEventListener("click", () => {
-    notificationInbox.open = false;
-    select("notification-panel").hidden = true;
-    select("notification-bell").setAttribute("aria-expanded", "false");
-});
+select("notification-close").addEventListener("click", closePlayerNotifications);
 document.querySelectorAll("[data-notification-filter]").forEach(button => button.addEventListener("click", () => {
     notificationInbox.filter = button.dataset.notificationFilter;
     notificationInbox.page = 1;
@@ -501,34 +499,18 @@ select("notification-list").addEventListener("click", async event => {
         renderPlayerNotifications();
         updatePlayerNotificationBadge();
         const target = button.dataset.notificationTarget;
-        notificationInbox.open = false;
-        select("notification-panel").hidden = true;
-        select("notification-bell").setAttribute("aria-expanded", "false");
+        closePlayerNotifications();
         if(target === "messages") return window.connectChat(chatDestination(item.eventKey));
         location.hash = "#" + target;
     } catch (error) {
         message("feedback", error.message);
     }
 });
-document.addEventListener("keydown", event => {
-    if (event.key !== "Escape" || !notificationInbox.open) return;
-    notificationInbox.open = false;
-    select("notification-panel").hidden = true;
-    select("notification-bell").setAttribute("aria-expanded", "false");
-});
 function closePlayerNotifications() {
-    if (!notificationInbox.open) return;
     notificationInbox.open = false;
-    select("notification-panel").hidden = true;
+    if (inboxPanel.open) inboxPanel.close();
     select("notification-bell").setAttribute("aria-expanded", "false");
 }
-document.addEventListener("pointerdown", event => {
-    if (!(event.target instanceof Element)) return;
-    if (!select("notification-panel").contains(event.target) && !select("notification-bell").contains(event.target)) closePlayerNotifications();
-}, true);
-document.addEventListener("scroll", event => {
-    if (!select("notification-panel").contains(event.target)) closePlayerNotifications();
-}, { capture: true, passive: true });
 
 function requestNativePushToken(promptPermission) {
     return new Promise((resolve, reject) => {
@@ -1729,7 +1711,7 @@ function renderDashboard(next) {
         notificationInbox.pendingRefresh = null;
         select("notification-list").replaceChildren();
         lastNotificationCountAt = 0;
-        select("notification-panel").hidden = true;
+        closePlayerNotifications();
         select("notification-bell").setAttribute("aria-expanded", "false");
     }
     select("notification-bell").hidden = !next.username;
@@ -2000,7 +1982,7 @@ select("room-history").addEventListener("click", () => {
         tabs.append(tab);
     }
     renderHistory();
-    showDialog("Room history", element("div", undefined, "room-history-content"));
+    showDialog("Room history", element("div", undefined, "room-history-content"), "history-screen");
     select("dialog-body").replaceChildren(tabs, content);
 });
 

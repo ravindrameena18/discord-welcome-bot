@@ -23,8 +23,8 @@
 .settings-back{display:none}
 #action-dialog.settings-child .dialog-header{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:5px;position:sticky;top:-1.15rem;background:var(--panel);z-index:4;margin:-1.15rem 0 6px;padding:12px 0}
 #action-dialog.squad-popup.settings-child .dialog-header{top:-16px;margin-top:-16px}
-.settings-child .settings-back{display:grid;place-items:center;width:44px;height:44px;background:transparent;border:0;border-radius:50%;cursor:pointer;color:#ffda83;margin-left:-8px}
-.settings-child .settings-back:before{content:'';width:12px;height:12px;border-left:3px solid currentColor;border-bottom:3px solid currentColor;transform:translateX(3px) rotate(45deg);border-radius:2px}
+#action-dialog:is(.account-settings:not(.settings-child),.reward-dialog,.history-screen) #close-dialog, .settings-child .settings-back{display:grid;place-items:center;width:44px;height:44px;background:transparent;border:0;border-radius:50%;cursor:pointer;color:#ffda83;margin-left:-8px}
+#action-dialog:is(.account-settings:not(.settings-child),.reward-dialog,.history-screen) #close-dialog:before, #notification-close:before, .settings-child .settings-back:before{content:'';width:12px;height:12px;border-left:3px solid currentColor;border-bottom:3px solid currentColor;transform:translateX(3px) rotate(45deg);border-radius:2px}
 .settings-child .settings-back:hover{background:#ffffff0c}
 .settings-child #dialog-title{text-align:center;font-size:clamp(16px,4.5vw,20px);margin:0;line-height:1.2}
 .settings-child #close-dialog{padding-inline:10px}
@@ -47,7 +47,8 @@
  #slides .team-hero{background-size:100% 100%,cover;background-position:center,right 24%;background-image:linear-gradient(90deg,#0b0e19 15%,#0b0e19ef 39%,#0b0e19aa 54%,transparent 84%),url(/gyro/images/gyro-format-squad.webp)}
 }
 
-#action-dialog.finder-screen[open] {
+#action-dialog:is(.finder-screen,.account-settings,.reward-dialog,.history-screen)[open],
+#notification-panel[open] {
   position:fixed;
   inset:0;
   margin:0;
@@ -65,7 +66,11 @@
   overflow:auto;
   overscroll-behavior:contain;
 }
-#action-dialog.finder-screen[open] .dialog-header {
+#action-dialog:is(.finder-screen,.account-settings,.reward-dialog,.history-screen)[open] .dialog-header {
+  display:grid;
+  position:sticky;
+  align-items:center;
+  z-index:4;
   top:0;
   margin:0 0 16px;
   padding:calc(16px + env(safe-area-inset-top)) 0 15px;
@@ -74,6 +79,18 @@
   grid-template-columns:30px minmax(0,1fr);
   gap:14px;
 }
-#action-dialog.finder-screen #dialog-title {text-align:left;font-size:21px;letter-spacing:-.6px}
+#action-dialog:is(.finder-screen,.account-settings,.reward-dialog,.history-screen) #dialog-title {text-align:left;font-size:21px;letter-spacing:-.6px}
 #action-dialog.finder-screen #close-dialog {display:none}
 #action-dialog.finder-screen .settings-back:focus:not(:focus-visible) {outline:none}
+
+#action-dialog:is(.account-settings:not(.settings-child),.reward-dialog,.history-screen) #close-dialog {order:-1;font-size:0;padding:0;line-height:0;grid-template-rows:1fr 0}
+#action-dialog.account-settings.settings-child #close-dialog {display:none}
+#action-dialog:is(.account-settings,.reward-dialog,.history-screen) #dialog-title {margin:0}
+#action-dialog.history-screen .match-history-list {max-height:none;overflow:visible;padding-right:0}
+
+#notification-panel:not([open]) {display:none}
+#notification-panel[open] {padding-top:env(safe-area-inset-top);padding-inline:max(4px,calc((100vw - 810px)/2),env(safe-area-inset-left),env(safe-area-inset-right))}
+#notification-panel .notification-panel-head {justify-content:flex-start;align-items:center;gap:8px}
+#notification-close {display:grid;place-items:center;grid-template-rows:1fr 0;order:-1;width:44px;height:44px;margin-left:-8px;padding:0;font-size:0;border:0;background:transparent;color:#ffda83}
+#notification-panel .notification-list {flex:1;min-height:0}
+html:has(#notification-panel[open]) {overflow:hidden}

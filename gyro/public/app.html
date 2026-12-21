@@ -13,8 +13,8 @@
     <link rel="preload" as="image" href="/gyro/reward-v1.webp" type="image/webp" fetchpriority="high">
     <link rel="stylesheet" href="/gyro/gyro.css?v=web-45">
     <script defer src="/gyro/dialog-back.js?v=1"></script>
-    <script src="/gyro/app.js?v=connect-2" defer></script>
-    <link rel="stylesheet" href="/gyro/settings.css?v=2">
+    <script src="/gyro/app.js?v=connect-3" defer></script>
+    <link rel="stylesheet" href="/gyro/settings.css?v=3">
     <script src="/gyro/settings.js?v=11" defer></script>
     <link rel="stylesheet" href="/gyro/chat.css?v=4">
     <script src="/gyro/chat.js?v=5" defer></script>
@@ -65,7 +65,7 @@
             <button type="button" class="button" id="account">Sign in</button>
         </div>
     </header>
-    <section class="notification-panel" id="notification-panel" aria-label="Notifications" aria-live="polite" hidden>
+    <dialog class="notification-panel" id="notification-panel" aria-label="Notifications" aria-live="polite">
         <header class="notification-panel-head">
             <div><h2>Notifications</h2><span id="notification-summary" class="notification-summary">Your Gyro updates</span></div>
             <button type="button" class="notification-close" id="notification-close" aria-label="Close notifications">×</button>
@@ -83,7 +83,7 @@
             <div class="notification-skeleton" aria-hidden="true"><span class="notification-skeleton-mark"></span><span class="notification-skeleton-copy"><i></i><i></i><i></i></span></div>
         </div>
         <button type="button" class="notification-more" id="notification-more" hidden>Load older notifications</button>
-    </section>
+    </dialog>
     <div class="wrap player-shell">
         <nav class="app-nav" aria-label="App sections">
             <a href="#home" aria-label="Home">
