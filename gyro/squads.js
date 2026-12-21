@@ -54,9 +54,14 @@ async function directory(guild,me,q,blocked,offset){
         {$unwind:{path:"$gaming",preserveNullAndEmptyArrays:true}},
         {$project:{owner:"$_id",display:{$ifNull:["$display","$handle","$gaming.ign","Gyro player"]},
             handle:1,profileId:{$toString:"$gaming._id"},ign:"$gaming.ign",role:"$gaming.role",lang:"$gaming.lang",gaming:1}},
-        {$match:match},{$sort:{display:1,_id:1}},{$skip:offset},{$limit:25}
+        {$match:match},
+        // Rank before pagination and before masking private UID/rank fields.
+        {$set:{complete:{$and:["ign","uid","role","rank"].map(field=>(
+            {$ne:[{$ifNull:["$gaming."+field,""]},""]}
+        ))}}},
+        {$sort:{complete:-1,display:1,_id:1}},{$skip:offset},{$limit:25}
     ]);
-    return rows.map(({display,handle,gaming})=>({display,handle,...(gaming?.ign?card(gaming):{})}));
+    return rows.map(({display,handle,gaming,complete})=>({display,handle,...(complete?card(gaming):{})}));
 }
 async function finder(guild,me,q){
     const id=String(me._id);

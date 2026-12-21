@@ -433,11 +433,23 @@ try{
  await intro.click('#nav-team-finder')
  const names=()=>intro.locator('.player-result b').allTextContents()
  await intro.waitForSelector('.player-result')
+ const assertOrder=async()=>{
+  const incomplete=await intro.locator('.player-result').evaluateAll(rows=>rows.map(row=>!!row.querySelector('.incomplete')))
+  assert(incomplete.includes(true)&&incomplete.includes(false))
+  assert.deepEqual(incomplete,[...incomplete].sort())
+ }
+ await assertOrder()
  const original=await names()
  await intro.click('[data-action=refresh]')
  await intro.waitForSelector('.player-result')
  assert.notEqual((await names())[0],original[0])
+ await assertOrder()
  await Account.insertMany(Array.from({length:30},(_,i)=>({_id:'gyro_extra'+i,username:'extra'+i,displayName:'Extra '+i,salt,passwordHash})))
+ for(const term of ['', 'a']){
+  const ranked=await directory(term)
+  assert(ranked[0].ign)
+  assert(ranked.findIndex(p=>!p.ign)>ranked.findLastIndex(p=>p.ign))
+ }
  await intro.fill('#player-search','Extra')
  await intro.locator('.player-result b').filter({hasText:'Extra'}).first().waitFor()
  assert.equal(await intro.locator('[data-action=next],[data-action=prev]').count(),0)

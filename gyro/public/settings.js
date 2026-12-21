@@ -242,6 +242,8 @@ html+=`<form id="edit"><article>
    const first=data[current]?.[0]
    const start=list.findIndex(p=>first&&(p.id||p.handle||p.display)===(first.id||first.handle||first.display))
    if(start>=0&&list.length>1)list.push(...list.splice(0,(start+(list.length>5&&list.length%5?5:1))%list.length))
+   // Preserve the server's profile priority after rotating a single page.
+   if(current==='players')list.sort((a,b)=>Number(!!b.ign)-Number(!!a.ign))
    html+='<small role="status">All matching '+current+' are shown below.</small>'
   }
   dialog.scrollTop=0
