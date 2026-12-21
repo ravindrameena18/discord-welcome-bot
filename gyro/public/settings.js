@@ -202,7 +202,7 @@ function go(t,standalone=false){
 function card(p,actions=''){
  return '<article class="row"><div class="grow"><b>'+esc(p.ign)+'</b> · <strong>'+esc(p.role)+'</strong><small>'+[p.uid?'UID '+p.uid:'',p.rank,p.lang,p.mic?'Mic on':'No mic'].filter(Boolean).map(esc).join(' · ')+'</small></div>'+actions+'</article>'
 }
-async function render(msg=''){
+async function render(msg='',rotate=false){
  const index=++seq
  menu.innerHTML=menu.hidden?'':Object.entries({players:'Players',teams:'Teams',mine:'My team',requests:'Requests'}).map(([k,v])=>btn(v,'tab',k,current===k?'on':'')).join('')
  let html='<output aria-live="polite">'+esc(msg)+'</output>'
@@ -231,6 +231,20 @@ html+=`<form id="edit"><article>
  if(index!==seq)return
  const result=await api('/squad?'+new URLSearchParams({role:filter,lang:language,page,view:current,search:search.value}))
  if(index!==seq)return
+ if(rotate){
+  if(page && !result.players.length){
+   page=0
+   return render('Back to the first players.',true)
+  }
+  if(!page&&!result.morePlayers&&result.players.length){
+   const first=data.players?.[0]
+   const list=result.players
+   const start=list.findIndex(p=>first&&(p.id||p.handle||p.display)===(first.id||first.handle||first.display))
+   if(start>=0&&list.length>1)list.push(...list.splice(0,(start+(list.length>5&&list.length%5?5:1))%list.length))
+   html+='<small role="status">All matching players are shown below.</small>'
+  }
+  dialog.scrollTop=0
+ }
  data=result
  const {mine,teams,players,incoming}=data
  const full=mine?.members.length>=5
@@ -328,6 +342,11 @@ shadow.addEventListener('click',e=>{
  if(op==='edit-now')return go('profile',true)
  if(op==='chat')return window.connectChat(target)
  if(op==='tab')return go(target)
+ if(op==='refresh'&&current==='players'){
+  const wrap=page>0&&!data.morePlayers
+  page=data.morePlayers?page+1:0
+  return render(wrap?'All pages viewed. Starting again.':'',true)
+ }
  if(op==='refresh')return run(async()=>{await load();await render()})
  if(op==='next'||op==='prev'){page+=op==='next'?1:-1;return render()}
  if(op==='invite'&&!data.mine){pending=target;return go('mine')}
