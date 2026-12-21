@@ -28,13 +28,13 @@ async function finder(guild,me,q){
     const id=String(me._id);
     const mine=await Team.findOne({guild,members:id}).lean();
     const blocked=await Block.distinct("userId",{guildId:guild});
-    const filter={guild,looking:true,_id:{$nin:mine?.members||[id]},owner:{$nin:blocked},ign:{$exists:true},invites:{$ne:false}};
+    const filter={guild,_id:{$nin:mine?.members||[id]},owner:{$nin:blocked},ign:{$exists:true}};
     for(const k of ["role","lang"])if(choices[k].includes(q[k]))filter[k]=q[k];
     const offset=Math.max(0,Math.min(100000,parseInt(q.page,10)||0))*24;
     const [players,teams,incoming]=await Promise.all([
         Profile.find(filter).sort({updatedAt:-1,_id:1}).skip(offset).limit(25).lean(),
         Team.find({guild,"members.4":{$exists:false},members:{$ne:id}}).sort({_id:-1}).skip(offset).limit(25).lean(),
-        me.invites===false?[]:Team.find({guild,invites:id,"members.4":{$exists:false}}).limit(100).lean()
+        Team.find({guild,invites:id,"members.4":{$exists:false}}).limit(100).lean()
     ]);
     const captain=mine?.captain===id;
     const people=mine?await Profile.find({guild,_id:{$in:[...mine.members,...(captain?[...mine.requests,...mine.invites]:[])]}}).lean():[];
@@ -56,7 +56,7 @@ async function action(guild,id,body){
             const name=typeof body.name==="string"?body.name.trim():"";
             check(!own&&name.length&&name.length<=24,"Choose a team name up to 24 characters.");
             await Team.create([{guild,name,captain:id,members:[id]}],{session});
-            await Profile.updateOne({_id:id},{looking:false},{session});
+            await Profile.updateOne({_id:id},{looking:true,invites:true},{session});
             await Team.updateMany({guild,$or:[{requests:id},{invites:id}]},{$pull:{requests:id,invites:id}},{session});
             return;
         }
@@ -83,20 +83,20 @@ async function action(guild,id,body){
                 t.requests.push(id);
             }else if(op==="invite"){
                 check(manage&&key(target)&&!t.members.includes(target)&&!t.invites.includes(target)&&t.invites.length<100);
-                const player=await Profile.findOne({_id:target,guild,looking:true,invites:{$ne:false}}).session(session);
+                const player=await Profile.findOne({_id:target,guild}).session(session);
                 check(player?.ign,"Player is unavailable.");
                 const {Preferences}=require("./chat");
                 check(!await Preferences.exists({$or:[{_id:target,blocked:id},{_id:id,blocked:target}]}).session(session),"Player is unavailable.");
                 t.invites.push(target);
             }else{
                 const joining=op==="accept"?id:target;
-                check(op==="accept"?(!own&&me.invites!==false&&t.invites.includes(id)):(op==="approve"&&manage&&key(target)&&t.requests.includes(target)));
+                check(op==="accept"?(!own&&t.invites.includes(id)):(op==="approve"&&manage&&key(target)&&t.requests.includes(target)));
                 check(!await Team.exists({guild,members:joining}).session(session),"Player is already in a team.");
                 const player=await Profile.findOne({_id:joining,guild}).session(session);
                 check(player?.uid&&!await Profile.exists({guild,_id:{$in:t.members},uid:player.uid}).session(session),"Duplicate or missing UID.");
                 t.members.push(joining);
                 t.requests=remove(t.requests,joining);t.invites=remove(t.invites,joining);
-                await Profile.updateOne({_id:joining},{looking:false},{session});
+                await Profile.updateOne({_id:joining},{looking:true,invites:true},{session});
                 await Team.updateMany({guild,_id:{$ne:t._id},$or:[{requests:joining},{invites:joining}]},{$pull:{requests:joining,invites:joining}},{session});
                 if(t.members.length===5){t.invites=[];t.requests=[]}
             }
@@ -118,7 +118,7 @@ function mount(api,guild){
     const account=await Account.findById(owner).select("email emailVerifiedAt phone").lean();
     const t=await Team.findOne({guild,members:String(profile._id)}).lean();
     const mates=t?.captain===String(profile._id)?await Profile.find({guild,_id:{$in:t.members.slice(1)}}).select("ign uid").lean():[];
-    res.json({profile:{publicUid:true,publicRank:true,...profile},verified:!!account?.emailVerifiedAt,phone:account?.phone?.slice(-4),email:account?.email,
+    res.json({profile:{publicUid:true,publicRank:true,...profile,looking:true,invites:true},verified:!!account?.emailVerifiedAt,phone:account?.phone?.slice(-4),email:account?.email,
         mates:t?.members.slice(1).map(id=>mates.find(m=>String(m._id)===id)).filter(Boolean).map(m=>card(m,true))||[]});
  });
  router.get("/photo",async(req,res)=>{
@@ -134,7 +134,7 @@ function mount(api,guild){
  router.patch("/profile",limitRequests(30,60000),async(req,res)=>{
     const data=req.body||{},set={};
     for(const k of ["looking","invites","publicUid","publicRank","notify","sound","mic"]){
-        if(k in data){check(typeof data[k]==="boolean");set[k]=data[k]}
+        if(k in data){check(typeof data[k]==="boolean");set[k]=k==="looking"||k==="invites"||data[k]}
     }
     for(const [k,items] of Object.entries(choices)){
         if(k in data){check(items.includes(data[k]));set[k]=data[k]}
@@ -148,7 +148,6 @@ function mount(api,guild){
         const mine=await Team.findOne({guild,members:String(req.player._id)}).lean();
         if(mine)check(!await Profile.exists({guild,_id:{$in:mine.members},uid:set.uid}),"Another teammate already uses that UID.");
     }
-    if(set.looking)check(set.ign||req.player.ign,"Save your gaming profile first.");
     if(data.removal===true){
         const userId=req.gyroUser._id;
         const [wallet,pending,entry]=await Promise.all([

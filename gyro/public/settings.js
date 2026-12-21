@@ -79,7 +79,7 @@ async function load(){
   const first=!info.profile
   info=result;mates=result.mates
   const p=result.profile
-  s={ign:dashboard.lastGameDetails?.gameName||'',uid:dashboard.lastGameDetails?.gameUid||'',second:'None',lang:'Hindi',looking:false,mic:true,...p}
+  s={ign:dashboard.lastGameDetails?.gameName||'',uid:dashboard.lastGameDetails?.gameUid||'',second:'None',lang:'Hindi',mic:true,...p}
   pref={publicUid:true,publicRank:true,...p,photo:p.photoVersion?'/gyro/api/squad/photo?v='+p.photoVersion:''}
   pref.language=readDevice('menu',['English','हिन्दी'],p.language||'English')
   if(first){
@@ -179,10 +179,9 @@ html+=`<form id="edit"><article>
 <label>Rank<select name="rank">${opts(ranks,s.rank)}</select></label>
 <label>Experience<select name="exp">${opts(['Under 1 year','1–2 years','3–4 years','5+ years'],pref.exp||'1–2 years')}</select></label>
 </div>
-<details><summary>Team preferences</summary><p>Your squad can see your UID. Enable Looking for Team to appear in player searches.</p>
+<details><summary>Team preferences</summary><p>Your squad can see your UID. Your saved gaming profile appears in player searches.</p>
 <label>Language<select name="lang">${opts(langs,s.lang)}</select></label>
 <label class=row><input type=checkbox name=mic ${s.mic?'checked':''}>Mic available</label>
-<label class=row><input type=checkbox name=looking ${s.looking?'checked':''}>Looking for team</label>
 </details></article><button class=gold>Save profile</button></form>`
  view.innerHTML=html
  return
@@ -211,8 +210,7 @@ html+=`<form id="edit"><article>
  for(const t of teams)html+='<article class=row><div class=grow><b>'+esc(t.name)+'</b><small>'+t.size+'/5 players</small></div>'+(mine?'Already in a team':t.requested?btn('Cancel request','cancelRequest',t.id):btn('Request to join','request',t.id,'gold'))+'</article>'
  if(!teams.length)html+='<p>No open teams.</p>'
  }else{
- html+='<div class="row team-options"><label class=row><input type=checkbox name=looking '+(s.looking?'checked':'')+'>Looking for Team</label><label class=row><input type=checkbox name=invites '+(s.invites!==false?'checked':'')+'>Team Invitations</label></div>'
- html+='<p>'+(s.looking&&s.invites!==false?'Your profile appears in player searches.':'Enable Looking for Team and Team Invitations to appear in searches.')+' Squad members can see each other’s gaming UIDs.</p>'
+ html+='<p>Saved gaming profiles appear in player searches. Squad members can see each other’s gaming UIDs.</p>'
  if(!mine){
  html+='<form id=create><article><h2>Create team</h2><label>Squad name<input required maxlength=24 name=squad></label><button class=gold>Create team'+(pending?' & invite':'')+'</button></article></form>'
  }else{
@@ -260,7 +258,7 @@ view.onsubmit=e=>{
  if(e.target.id==='edit'){
  const {displayName,...gaming}=f
  if(!displayName.trim()||!gaming.ign.trim()||gaming.role===gaming.second)throw Error('Enter both names and choose different roles.')
- await patch({...gaming,mic:!!f.mic,looking:!!f.looking})
+ await patch({...gaming,mic:!!f.mic})
  if(displayName.trim()!==dashboard.profile.displayName&&dashboard.provider!=='discord'){
  await api('/profile',{method:'PATCH',body:{displayName:displayName.trim()}})
  await refreshDashboard()
@@ -427,7 +425,7 @@ function privacy(){
  check(b,'Show gaming UID in Team Finder',pref,'publicUid')
  check(b,'Show rank in Team Finder',pref,'publicRank')
  b.append(element('small','Teammates see your UID and rank. Phone and email are never listed.'),element('h4','Your public preview'),element('p','', 'public-card'))
- const update=()=>b.querySelector('.public-card').textContent=[s.ign,s.role,pref.publicUid!==false?s.uid:'',pref.publicRank!==false?s.rank:'',s.looking?'Looking for team':'Hidden from search'].filter(Boolean).join(' · ')
+ const update=()=>b.querySelector('.public-card').textContent=[s.ign,s.role,pref.publicUid!==false?s.uid:'',pref.publicRank!==false?s.rank:'',s.ign?'Visible in Team Finder':'Save gaming details to appear in search'].filter(Boolean).join(' · ')
  b.onchange=update;update()
  b.append(button('Done',done))
 }
@@ -567,10 +565,6 @@ dots.push(teamDot)
 window.addEventListener('gyro-player',()=>init())
 window.addEventListener('gyro-chat-invite',()=>{
  if(dialog.open&&host.isConnected&&current==='players')render('Invitation sent')
-})
-window.addEventListener('gyro-chat-preferences',event=>{
- s.invites=event.detail
- if(dialog.open&&host.isConnected&&current==='mine')render()
 })
 init()
 })()

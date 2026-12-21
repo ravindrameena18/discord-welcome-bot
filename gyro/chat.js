@@ -52,7 +52,7 @@ function mount(router,guild,Profile,Team) {
         check(room?.state!=="declined");
         if(!room){
             check(other?.requests!==false,"Player is not accepting requests.");
-            check((peer.looking && peer.invites!==false) || await Team.exists({guild,members:{$all:[id,target]}}).session(session));
+            check(peer.ign || await Team.exists({guild,members:{$all:[id,target]}}).session(session));
             check(!await Block.exists({guildId:guild,userId:peer.owner}).session(session));
         }
         return {id,key,room,others:[target],prefs};
@@ -78,7 +78,7 @@ function mount(router,guild,Profile,Team) {
         for(const room of rooms) for(const pid of room.players)ids.add(pid);
         if(valid(extra)&&extra!==id)ids.add(extra);
         const [profiles,prefs,group]=await Promise.all([
-            Profile.find({guild,_id:{$in:[...ids]}}).select("ign role invites looking").lean(),
+            Profile.find({guild,_id:{$in:[...ids]}}).select("ign role").lean(),
             Preferences.find({_id:{$in:[...ids]}}).lean(),
             teamId?Room.findById(teamId).lean():null
         ]);
@@ -102,7 +102,7 @@ function mount(router,guild,Profile,Team) {
             let item=chats.find(c=>c.id===extra);
             if(!item && valid(extra)){
                 const p=people.get(extra);
-                check(extra!==id && p && (team?.members.includes(extra)|| (p.looking&&p.invites!==false)) && allowed(me,settings.get(extra),id,extra));
+                check(extra!==id && p && (team?.members.includes(extra)|| p.ign) && allowed(me,settings.get(extra),id,extra));
                 check(!await Room.exists({_id:pairKey(id,extra)}));
                 check(settings.get(extra)?.requests!==false,"Player is not accepting requests.");
                 summary(extra,null,label(p),p.role,"new");
@@ -116,7 +116,7 @@ function mount(router,guild,Profile,Team) {
             messages=rows.slice(0,50).reverse().map(m=>({id:m._id,name:m.name,self:m.sender===id,clientId:m.sender===id?m.clientId:undefined,text:m.text,at:m.at}));
         }
         res.set("Cache-Control","no-store").json({chats,messages,more,profileReady:!!req.player.ign,
-            prefs:{requests:me.requests!==false,alerts:me.alerts!==false,online:me.online!==false,invites:req.player.invites!==false},
+            prefs:{requests:me.requests!==false,alerts:me.alerts!==false,online:me.online!==false,invites:true},
             blocked:(me.blocked||[]).map(key=>({id:key,name:people.get(key)?.ign||"Player"})),
             team:team?{id:teamId,name:team.name,captain:team.captain===id,members:team.members.map(k=>({id:k,name:people.get(k)?.ign||"Player"})),sent:team.captain===id?team.invites:[]}:null});
     });

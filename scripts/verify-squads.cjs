@@ -34,9 +34,12 @@ try{
  const userId='gyro_'+i,username='test'+i
  await Account.create({_id:userId,username,handle:username,handleVersion:HANDLE_VERSION,displayName:'Local '+i,salt,passwordHash,phone:'+91900000000'+i})
  await Session.create({_id:crypto.createHash('sha256').update(token(i)).digest('hex'),userId,expiresAt:new Date(Date.now()+3600000)})
- await call(i,'/profile',{ign:'Player '+i,uid:'911110'+i,role:'Sniper',rank:'Heroic',lang:'Hindi',looking:true},'PATCH')
+ await call(i,'/profile',{ign:'Player '+i,uid:'911110'+i,role:'Sniper',rank:'Heroic',lang:'Hindi'},'PATCH')
  ids.push((await call(i,'/profile')).profile._id)
  }
+ await call(1,'/profile',{looking:false,invites:false},'PATCH')
+ const saved=(await call(1,'/profile')).profile
+ assert(saved.looking && saved.invites)
  await call(99,'/profile',undefined,'GET',401)
  const email='test@example.com'
  await call(2,'/account/email',{email,password:pass})
@@ -196,6 +199,7 @@ try{
  await page.locator('.team-actions [data-action=disband]').click()
  await page.locator('.team-confirm [data-action=stay]').click()
  await page.locator('.team-actions [data-action=disband]').waitFor()
+ assert.equal(await page.locator('input[name=looking],input[name=invites]').count(),0)
  assert.equal(await page.getByText('+ Invite players').count(),0)
  await page.locator('.settings-back').click()
  await page.locator('.pref').first().waitFor()
@@ -229,6 +233,7 @@ try{
    await page.locator('.custom-photo').waitFor()
   }
   if(name==='Privacy Policy')await page.getByText('Records and requests').waitFor()
+  if(await page.locator('.settings-back').isVisible())await page.locator('.settings-back').click()
   await page.locator('#close-dialog').click()
  }
  await page.locator('.app-nav a[href="#home"]').click()

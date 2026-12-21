@@ -15,7 +15,7 @@ document.body.append(win)
 const esc=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const btn=(id,label,c='')=>'<button type="button" data-do="'+id+'" class="'+c+'">'+label+'</button>'
 const header=(title,sub)=>'<header><button type="button" data-do="back" class="back" aria-label="Back"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M13 4 7 10l6 6"/></svg></button><div class="grow"><b>'+esc(title)+'</b>'+(sub?'<small>'+esc(sub)+'</small>':'')+'</div>'+btn('options','•••')+'</header>'
-const labels={requests:'Allow message requests',invites:'Allow team invitations',alerts:'Message notifications',online:'Show online status'}
+const labels={requests:'Allow message requests',alerts:'Message notifications',online:'Show online status'}
 const clock=new Intl.DateTimeFormat('en-IN',{hour:'numeric',minute:'2-digit'})
 const channel='/squad/chat'
 const post=body=>api(channel,{method:'POST',body})
@@ -198,11 +198,7 @@ win.onchange=e=>{
  const value=e.target.checked
  e.target.checked=!value
  act(async()=>{
-  if(key==='invites'){
-   await api('/squad/profile',{method:'PATCH',body:{invites:value}})
-   window.dispatchEvent(new CustomEvent('gyro-chat-preferences',{detail:value}))
-  }
-  else await post({op:'preference',target:key,value})
+  await post({op:'preference',target:key,value})
  })
 }
 function confirmBlock(){
