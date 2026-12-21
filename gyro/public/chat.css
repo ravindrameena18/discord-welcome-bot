@@ -110,3 +110,9 @@ html:has(#connect[open]){overflow:hidden}
 #block-player button{background:#242a3a;color:white;border:1px solid #40475c;border-radius:11px;min-height:46px;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
 #block-player button:last-child{background:#512632;border-color:#a65362;color:#ffb6bd}
 #block-player button:focus-visible{outline:2px solid #ffda81;outline-offset:2px}
+#connect .person[data-name]{position:relative;padding-inline:10px}
+#connect .person button.grow{background:transparent}
+#connect .person button.grow::after{content:"";position:absolute;inset:3px 0;border-radius:12px}
+@media (hover:hover) and (pointer:fine){
+  #connect .person button.grow:hover::after{background:rgba(255,255,255,.045)}
+}
