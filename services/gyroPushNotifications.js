@@ -317,7 +317,10 @@ async function notifyUser(userId, type, details) {
     if (!userId || !event) return { stored: false, eligible: 0, delivered: 0 };
     let stored = false;
     try {
-        stored = await persistNotification({ guildId: details?.guildId, audience: "player", recipientId: userId, event });
+        // Messenger owns chat history and unread counts. Still deliver device pushes below.
+        if (type !== "chat_message") {
+            stored = await persistNotification({ guildId: details?.guildId, audience: "player", recipientId: userId, event });
+        }
     } catch (error) {
         console.warn("Gyro player notification could not be stored.", safeCode(error));
     }
