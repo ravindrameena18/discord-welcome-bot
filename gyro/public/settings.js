@@ -202,6 +202,7 @@ function go(t,standalone=false){
 function card(p,actions=''){
  return '<article class="row"><div class="grow"><b>'+esc(p.ign)+'</b> · <strong>'+esc(p.role)+'</strong><small>'+[p.uid?'UID '+p.uid:'',p.rank,p.lang,p.mic?'Mic on':'No mic'].filter(Boolean).map(esc).join(' · ')+'</small></div>'+actions+'</article>'
 }
+function hasMore(result){return current==='teams'?result.moreTeams:result.morePlayers}
 async function render(msg='',rotate=false){
  const index=++seq
  menu.innerHTML=menu.hidden?'':Object.entries({players:'Players',teams:'Teams',mine:'My team',requests:'Requests'}).map(([k,v])=>btn(v,'tab',k,current===k?'on':'')).join('')
@@ -232,16 +233,16 @@ html+=`<form id="edit"><article>
  const result=await api('/squad?'+new URLSearchParams({role:filter,lang:language,page,view:current,search:search.value}))
  if(index!==seq)return
  if(rotate){
-  if(page && !result.players.length){
+  const list=result[current]
+  if(page && !list.length){
    page=0
-   return render('Back to the first players.',true)
+   return render('Back to the first '+current+'.',true)
   }
-  if(!page&&!result.morePlayers&&result.players.length){
-   const first=data.players?.[0]
-   const list=result.players
+  if(!page&&!hasMore(result)&&list.length){
+   const first=data[current]?.[0]
    const start=list.findIndex(p=>first&&(p.id||p.handle||p.display)===(first.id||first.handle||first.display))
    if(start>=0&&list.length>1)list.push(...list.splice(0,(start+(list.length>5&&list.length%5?5:1))%list.length))
-   html+='<small role="status">All matching players are shown below.</small>'
+   html+='<small role="status">All matching '+current+' are shown below.</small>'
   }
   dialog.scrollTop=0
  }
@@ -293,10 +294,7 @@ html+=`<form id="edit"><article>
  for(const t of incoming)html+='<article class=row><b class=grow>'+esc(t.name)+'</b>'+(mine?'Leave current team to accept':btn('Accept','accept',t.id,'gold'))+btn('Decline','decline',t.id)+'</article>'
  }
  if(current==='players'||current==='teams'){
- html+='<div class=row>'
- if(current==='teams'&&page)html+=btn('Previous','prev')
- if(current==='teams'&&data.moreTeams)html+=btn('Next','next')
- html+=(current==='players'?btn('↻  Refresh','refresh','','gold grow'):btn('Refresh','refresh'))+'</div>'
+ html+='<div class=row>'+btn('↻  Refresh','refresh','','gold grow')+'</div>'
  }else if(current!=='mine'||!mine)html+=btn('Refresh','refresh')
  view.innerHTML=html
  }catch(e){if(index===seq){view.textContent=e.message;view.insertAdjacentHTML('beforeend',btn('Retry','refresh'))}}
@@ -342,13 +340,12 @@ shadow.addEventListener('click',e=>{
  if(op==='edit-now')return go('profile',true)
  if(op==='chat')return window.connectChat(target)
  if(op==='tab')return go(target)
- if(op==='refresh'&&current==='players'){
-  const wrap=page>0&&!data.morePlayers
-  page=data.morePlayers?page+1:0
-  return render(wrap?'You’ve seen all matching players. Starting again.':'',true)
+ if(op==='refresh'&&(current==='players'||current==='teams')){
+  const wrap=page>0&&!hasMore(data)
+  page=hasMore(data)?page+1:0
+  return render(wrap?'You’ve seen all matching '+current+'. Starting again.':'',true)
  }
  if(op==='refresh')return run(async()=>{await load();await render()})
- if(op==='next'||op==='prev'){page+=op==='next'?1:-1;return render()}
  if(op==='invite'&&!data.mine){pending=target;return go('mine')}
  if(op==='stay'){
   b.closest('.team-confirm').remove()
