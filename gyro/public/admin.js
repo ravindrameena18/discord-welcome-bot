@@ -315,7 +315,13 @@
       const rs = n => (n < 0 ? "−" : "") + "₹" + Math.abs(n).toLocaleString("en-IN");
       const color = n => n < 0 ? "red" : "green";
       let players = 0, fees = 0, paid = 0;
-      const detail = matches.map(({name, completedAt, bookings, players: count, fees: income, paid: win}) => {
+      const matchCount = matches.filter(m => !m.cancelled).length;
+      const detail = matches.map(({name, completedAt, bookings, players: count, fees: income, paid: win, cancelled}) => {
+        if (cancelled) {
+          const date = new Date(completedAt).toLocaleDateString("en-GB", {day:"numeric",month:"short",year:"numeric",timeZone:"Asia/Kolkata"});
+          return `<div class="line"><b>${escapeHtml(name)}<small>${date} · Tournament cancelled</small></b>
+            <span>—</span><b data-label="Entry fees">—</b><b data-label="Winnings">—</b><b data-label="Profit">—</b></div>`;
+        }
         players += count;
         fees += income;
         paid += win;
@@ -329,7 +335,7 @@
       const percent = amount => fees ? (100 * amount / fees).toLocaleString("en-IN", {maximumFractionDigits: 2}) + "%" : "";
       const share = amount => fees ? " · " + percent(amount) : "";
       const cards = [
-        ["Players", players, matches.length === 1 ? "1 match" : matches.length + " matches"],
+        ["Players", players, matchCount === 1 ? "1 match" : matchCount + " matches"],
         ["Entry fees", rs(fees), "Collected"],
         ["Winnings", rs(paid), "Credited to wallets"],
         [profit < 0 ? "Match loss" : "Match profit", rs(profit), fees ? percent(profit) + " margin" : "No entry fees"]
@@ -479,6 +485,7 @@
 
   async function renderCampaigns() {
     const root = $("#view-root");
+    const closeActive = state.campaignTab === "close";
     const codesActive = state.campaignTab === "codes", bonusActive = state.campaignTab === "bonus";
     const notifyActive = state.campaignTab === "notify";
     root.innerHTML = pageHead("Campaigns", "Send updates, manage redeem codes and award tournament bonuses.") + `
@@ -486,6 +493,17 @@
         <button class="campaign-tab ${notifyActive ? "active" : ""}" type="button" role="tab" aria-selected="${notifyActive}" data-campaign-tab="notify">Send notification</button>
         <button class="campaign-tab ${codesActive ? "active" : ""}" type="button" role="tab" aria-selected="${codesActive}" data-campaign-tab="codes">Redeem codes</button>
         <button class="campaign-tab ${bonusActive ? "active" : ""}" type="button" role="tab" aria-selected="${bonusActive}" data-campaign-tab="bonus">Tournament Bonus</button>
+        <button class="campaign-tab ${closeActive ? "active" : ""}" type="button" role="tab" aria-selected="${closeActive}" data-campaign-tab="close">Tournament Close</button>
+      </div>
+      <div class="panel campaign-panel" ${closeActive ? "" : "hidden"}>
+        <div class="panel-head"><div><div class="panel-title">Tournament Close</div>
+          <div class="panel-sub">Return paid entry fees as locked tournament credit. Players can only spend it on entries.</div></div></div>
+        <form id="close-form" class="campaign-form campaign-code-form">
+          <label class="field">Tournament ID<input name="tournamentId" required maxlength="64" placeholder="Paste tournament ID"></label>
+          <button class="button primary" type="submit">Preview refunds</button>
+          <output aria-live="polite"></output>
+          <button class="button primary" type="button" hidden>Confirm cancellation</button>
+        </form>
       </div>
       <div class="panel campaign-panel" ${bonusActive ? "" : "hidden"}>
         <div class="panel-head"><div><div class="panel-title">Tournament Bonus</div>
@@ -541,6 +559,44 @@
           <div id="campaign-codes-table" class="table-scroll"><div class="empty">Loading codes…</div></div>
         </section>
       </section>`;
+    if (closeActive) {
+      const form = $("#close-form"), output = form.querySelector("output");
+      const [preview, confirm] = form.querySelectorAll("button");
+      const input = form.elements.tournamentId;
+      let confirmation;
+      form.oninput = () => {
+        confirmation = undefined;
+        confirm.hidden = true;
+        output.replaceChildren();
+      };
+      async function submit(token) {
+        if (preview.disabled) return;
+        input.disabled = preview.disabled = confirm.disabled = true;
+        const body = { tournamentId: input.value.trim(), confirmation: token };
+        form.oninput();
+        output.textContent = token ? "Cancelling…" : "Checking entries…";
+        try {
+          const result = await api("/campaigns/tournament-close", { method: "POST", body });
+          confirmation = result.confirmation;
+          output.textContent = (confirmation ? "Review " : "Tournament cancelled · ") + result.name +
+            " · " + result.count + " refunds · " + currency(result.total) + " locked · ₹0 withdrawable";
+          for (const refund of result.refunds) {
+            const line = document.createElement("div");
+            line.textContent = refund.name + " · " + currency(refund.amount);
+            output.append(line);
+          }
+          confirm.hidden = !confirmation;
+          confirm.textContent = "Confirm cancellation & refund " + currency(result.total);
+        } catch (error) {
+          output.textContent = error.message;
+        } finally {
+          input.disabled = preview.disabled = confirm.disabled = false;
+        }
+      }
+      form.onsubmit = event => { event.preventDefault(); return submit(); };
+      confirm.onclick = () => { if (confirmation) return submit(confirmation); };
+      return;
+    }
     if (bonusActive) {
       const form = $("#bonus-form"), submit = form.querySelector("button"), output = form.querySelector("output");
       let confirmation;

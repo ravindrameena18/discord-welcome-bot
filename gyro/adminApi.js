@@ -142,6 +142,26 @@ function mountAdminApi(api, guildId, client) {
         res.sendStatus(204);
     });
 
+    router.post("/campaigns/tournament-close", ownerOnly, writeLimit, async (req, res) => {
+        const id = String(req.body?.tournamentId || "").trim().toLowerCase();
+        if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(id)) {
+            return res.status(400).json({ error: "Enter a valid tournament ID." });
+        }
+        try {
+            const { cancelTournament } = require("../services/tournamentCancellation");
+            const { closed, ...result } = await cancelTournament(req.gyroAdmin, id, req.body.confirmation, writeAdminAudit);
+            if (result.error) return res.status(409).json(result);
+            if (closed?.messageId) {
+                void Promise.resolve().then(() => require("../events/tournamentInteractions").refreshTournamentPost(client, closed))
+                    .catch(() => console.warn("Could not refresh cancelled tournament post", id));
+            }
+            res.json(result);
+        } catch (error) {
+            console.error("Tournament cancellation failed", id, error.code || error.name);
+            res.status(500).json({ error: "Could not confirm cancellation. Check the tournament and preview again." });
+        }
+    });
+
     router.post("/campaigns/tournament-bonus", ownerOnly, writeLimit, async (req, res) => {
         const { amount, confirmation } = req.body || {};
         const tournamentId = String(req.body?.tournamentId || "").trim().toLowerCase();
@@ -152,8 +172,9 @@ function mountAdminApi(api, guildId, client) {
         try {
             const result = await withWalletTransaction(async session => {
                 const match = await Tournament.findOne({ guildId, _id: tournamentId })
-                    .select("name participants.userId participants.status").session(session).lean();
+                    .select("name cancelledAt participants.userId participants.status").session(session).lean();
                 if (!match) return { error: "Tournament not found." };
+                if (match.cancelledAt) return { error: "Tournament cancelled." };
                 const approved = [...new Set(match.participants.filter(p => p.status === "approved").map(p => p.userId))].sort();
                 if (!approved.length) return { error: "No approved players yet." };
                 const key = id => "roster-bonus:" + guildId + ":" + tournamentId + ":" + id;
@@ -424,10 +445,11 @@ function mountAdminApi(api, guildId, client) {
         }
         const { start, end } = dateRange(period, {});
         const matches = await Tournament.find({ guildId, status: "closed", completedAt: { $gte: start, $lte: end } })
-            .select("name completedAt participants.status participants.teammates.gameUid")
+            .select("name completedAt cancelledAt participants.status participants.teammates.gameUid")
             .sort({ completedAt: -1 }).lean();
-        const totals = matches.length ? await WalletTransaction.aggregate([
-            { $match: { guildId, tournamentId: { $in: matches.map(m => m._id) }, $or: [
+        const settledIds = matches.filter(m => !m.cancelledAt).map(m => m._id);
+        const totals = settledIds.length ? await WalletTransaction.aggregate([
+            { $match: { guildId, tournamentId: { $in: settledIds }, $or: [
                 { kind: "tournament_entry", status: "approved" },
                 { kind: "tournament_win", status: "paid" }
             ] } },
@@ -438,6 +460,7 @@ function mountAdminApi(api, guildId, client) {
         ]) : [];
         const ledger = new Map(totals.map(row => [row._id, row]));
         res.set("Cache-Control", "no-store").json({ matches: matches.map(match => {
+            if (match.cancelledAt) return { name: match.name, completedAt: match.completedAt, cancelled: true, players: 0, bookings: 0, fees: 0, paid: 0 };
             const entries = match.participants.filter(p => p.status === "approved");
             const { fees = 0, paid = 0 } = ledger.get(match._id) || {};
             return { name: match.name, completedAt: match.completedAt, fees, paid,

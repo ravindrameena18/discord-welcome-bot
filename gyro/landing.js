@@ -36,7 +36,7 @@ async function channelFollowers() {
 
 async function publicRecords(guildId) {
     const now = new Date();
-    const matches = { guildId, $or: [
+    const matches = { guildId, cancelledAt: null, $or: [
         { status: "open", capacity: { $lte: 100 }, startsAt: { $gt: now } },
         { status: "ongoing" },
         { status: "closed", completedAt: null },

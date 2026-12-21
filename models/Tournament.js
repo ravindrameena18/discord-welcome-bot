@@ -44,6 +44,7 @@ const tournamentSchema = new mongoose.Schema({
         message: "Invalid player capacity for this tournament."
     } },
     status: { type: String, enum: ["open", "ongoing", "closed"], default: "open", index: true },
+    cancelledAt: Date,
     completedAt: { type: Date, default: null },
     completedBy: { type: String, default: null },
     channelId: { type: String, required: true },
