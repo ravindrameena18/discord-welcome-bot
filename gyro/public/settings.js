@@ -5,7 +5,7 @@ shadow.innerHTML=`<nav></nav><main></main>`
 // Keep styles attached when the dialog moves between screens.
 let finderStyles
 function prepareFinder(){
- return finderStyles??=fetch('/gyro/finder.css?v=5').then(async response=>{
+ return finderStyles??=fetch('/gyro/finder.css?v=6').then(async response=>{
   if(!response.ok||!response.headers.get('content-type')?.includes('text/css'))throw Error()
   const css=await response.text()
   if(!css.trim())throw Error()
@@ -64,8 +64,8 @@ function init(){
  const id=dashboard?.username?dashboard.provider+':'+dashboard.username:null
  if(id!==identity){
   identity=id;version++;seq++;s={};pref={};mates=[];info={};data={};pending='';loading=null;filter='All roles';language='Any language'
-  if(dialog.open&&dialog.matches('.account-settings,.squad-popup'))dialog.close()
-  if(id)load().catch(failed)
+  if(dialog.open&&dialog.matches('.account-settings,.squad-popup,.profile-reminder'))dialog.close()
+  if(id)load().then(remind).catch(failed)
  }
  sync();paint()
 }
@@ -88,6 +88,42 @@ async function load(){
   }
   sync();paint()
  }finally{if(loading===req)loading=null}
+}
+function remind(){
+ if(!identity||!info.profile||info.profile.ign||location.hash.startsWith('#messages'))return
+ const active=document.querySelector('dialog[open]')
+ if(active){
+  const stamp=version
+  active.addEventListener('close',()=>{if(stamp===version)remind()},{once:true})
+  return
+ }
+ const box=element('div')
+ box.innerHTML=`<div style="border:1px solid #866329;border-radius:16px;padding:20px;background:linear-gradient(90deg,#10121afc,#10121ada 55%,#10121a66),url(/gyro/images/gyro-format-squad.webp) right 30%/cover">
+ <small style="color:#ffda83;letter-spacing:1.5px;font-weight:800">TEAM FINDER</small>
+ <h2 style="margin:10px 0;max-width:220px">Complete your profile</h2>
+ <p style="max-width:204px;margin:0;color:#e0e2ef">Your name is already visible. Add your gaming details so captains can invite you.</p></div>
+ <p style="color:#cbd0dc">Add your gaming name, Free Fire UID, role and rank.</p>`
+ const edit=button('Edit Profile',()=>go('profile',true))
+ const later=button('Maybe later',()=>dialog.close(),'secondary')
+ box.append(edit,later)
+ box.style.cssText='display:grid;gap:10px'
+ showDialog('Gaming profile',box,'profile-reminder')
+ edit.focus({preventScroll:true})
+}
+const search=element('input')
+search.type='search'
+search.id='player-search'
+search.maxLength=80
+search.placeholder='Search name, gaming name or @username'
+search.setAttribute('aria-label','Search players')
+search.hidden=true
+menu.after(search)
+let searchTimer
+search.oninput=()=>{
+ clearTimeout(searchTimer)
+ seq++
+ page=0
+ searchTimer=setTimeout(()=>{if(current==='players'&&dialog.open)render()},250)
 }
 function skeleton(box){
  const rows=element('div')
@@ -145,6 +181,9 @@ async function save(){
  paint()
 }
 function go(t,standalone=false){
+ clearTimeout(searchTimer)
+ search.hidden=t!=='players'
+ search.value=''
  menu.hidden=standalone;current=t;page=0
  if(t!=='mine')pending=''
  const placeholder=element('div')
@@ -190,21 +229,25 @@ html+=`<form id="edit"><article>
  try{
  if(!info.profile)await load()
  if(index!==seq)return
- const result=await api('/squad?'+new URLSearchParams({role:filter,lang:language,page}))
+ const result=await api('/squad?'+new URLSearchParams({role:filter,lang:language,page,view:current,search:search.value}))
  if(index!==seq)return
  data=result
  const {mine,teams,players,incoming}=data
  const full=mine?.members.length>=5
- if(!info.profile.ign)html+='<article>Save your gaming details in Account Settings → Edit Profile to join or invite.</article>'
+ if(!info.profile.ign)html+='<article class=row><div class=grow>Complete your profile to join a team.</div>'+btn('Edit Profile','edit-now','','gold')+'</article>'
  if(current==='requests'){
  if(!mine?.requests.length&&!incoming.length)html+='<p>No pending requests</p>'
  }else if(current==='players'){
  html+='<div class=row><h2 class=grow>Find teammates</h2>'+btn(mine?'View team':'+ Create team','tab','mine')+'</div><div class=grid><label>Role<select name=role>'+opts(['All roles',...roles],filter)+'</select></label><label>Language<select name=lang>'+opts(['Any language',...langs],language)+'</select></label></div>'
  for(const p of players){
- const action=full?'Full':mine&&!mine.captain?'':mine?.sent.some(x=>x.id===p.id)?'Pending':btn('Invite','invite',p.id,'gold')
- html+=card(p,btn('Message','chat',p.id)+action)
+ const teammate=mine?.members.some(m=>m.id===p.id)
+ const action=teammate?'Teammate':full?'Full':mine&&!mine.captain?'':mine?.sent.some(x=>x.id===p.id)?'Pending':btn('Invite','invite',p.id,'gold')
+ html+='<article class="row player-result"><div class=grow><b>'+esc(p.display||p.ign||'Gyro player')+'</b>'+(p.handle?'<small>@'+esc(p.handle)+'</small>':'')
+ if(p.ign)html+='<strong>'+esc(p.ign)+' · '+esc(p.role)+'</strong><small>'+[p.uid?'UID '+p.uid:'',p.rank,p.lang,p.mic?'Mic on':'No mic'].filter(Boolean).map(esc).join(' · ')+'</small></div>'+btn('Message','chat',p.id)+(info.profile.ign?action:'')
+ else html+='</div><small class=incomplete>Profile incomplete</small>'
+ html+='</article>'
  }
- if(!players.length)html+='<p>No available players for these filters.</p>'
+ if(!players.length)html+='<p>No players found. Try a different name or filter.</p>'
  }else if(current==='teams'){
  html+='<h2>Open squads</h2>'
  for(const t of teams)html+='<article class=row><div class=grow><b>'+esc(t.name)+'</b><small>'+t.size+'/5 players</small></div>'+(mine?'Already in a team':t.requested?btn('Cancel request','cancelRequest',t.id):btn('Request to join','request',t.id,'gold'))+'</article>'
@@ -280,6 +323,7 @@ shadow.addEventListener('click',e=>{
  const b=e.target.closest('[data-action]')
  if(!b||busy)return
  let {action:op,target}=b.dataset
+ if(op==='edit-now')return go('profile',true)
  if(op==='chat')return window.connectChat(target)
  if(op==='tab')return go(target)
  if(op==='refresh')return run(async()=>{await load();await render()})
@@ -316,7 +360,7 @@ shadow.addEventListener('click',e=>{
 })
 shadow.addEventListener('change',async e=>{
  const node=e.target
- if(node.form)return
+ if(node.form||node===search)return
  if(node.type==='checkbox'){
  node.disabled=true
  try{await working(async()=>{await patch({[node.name]:node.checked});await load();await render()})}
@@ -425,7 +469,7 @@ function privacy(){
  check(b,'Show gaming UID in Team Finder',pref,'publicUid')
  check(b,'Show rank in Team Finder',pref,'publicRank')
  b.append(element('small','Teammates see your UID and rank. Phone and email are never listed.'),element('h4','Your public preview'),element('p','', 'public-card'))
- const update=()=>b.querySelector('.public-card').textContent=[s.ign,s.role,pref.publicUid!==false?s.uid:'',pref.publicRank!==false?s.rank:'',s.ign?'Visible in Team Finder':'Save gaming details to appear in search'].filter(Boolean).join(' · ')
+ const update=()=>b.querySelector('.public-card').textContent=[s.ign,s.role,pref.publicUid!==false?s.uid:'',pref.publicRank!==false?s.rank:'',s.ign?'Visible in Team Finder':'Profile incomplete'].filter(Boolean).join(' · ')
  b.onchange=update;update()
  b.append(button('Done',done))
 }

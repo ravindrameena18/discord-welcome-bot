@@ -40,3 +40,7 @@ footer{padding:10px 0 0}
 nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px}
 nav button,article button{font-size:12px;padding:6px}
 article.row{flex-wrap:wrap}article .grow{min-width:105px}
+
+#player-search {margin:0 0 14px;font-size:14px;outline-color:#ffda83;outline-offset:-1px}
+#player-search[hidden]{display:none}
+.incomplete {color:#eac691;background:#342919;padding:5px 9px;border-radius:10px}

@@ -1,5 +1,5 @@
 const mongoose = require("mongoose");
-const { Account } = require("../models/GyroAccount");
+const { Account, Session } = require("../models/GyroAccount");
 const { requireAccount, limitRequests } = require("./auth");
 const { withWalletTransaction } = require("../services/wallet");
 const Block = require("../models/GyroPlayerBlock");
@@ -7,7 +7,7 @@ const roles = ["Rusher","Sniper","Assaulter","Nader","IGL","Support","Flanker","
 const choices = { role:roles, second:["None",...roles], rank:["Diamond","Heroic","Master","Grandmaster"],
     lang:["Hindi","English","Marathi","Tamil"], exp:["Under 1 year","1–2 years","3–4 years","5+ years"] };
 const schema = new mongoose.Schema({
-    guild:String, owner:String, ign:String, uid:String, role:String, second:String, rank:String, lang:String, exp:String,
+    guild:String, owner:String, discordName:String, ign:String, uid:String, role:String, second:String, rank:String, lang:String, exp:String,
     mic:Boolean, looking:Boolean, invites:Boolean, publicUid:Boolean, publicRank:Boolean, language:String,
     sound:Boolean, notify:Boolean, photo:{type:Buffer,select:false}, photoVersion:String, deletionRequested:Date
 },{timestamps:true});
@@ -24,15 +24,47 @@ function card(p,inside=false){
     return {id:String(p._id),ign:p.ign,role:p.role,lang:p.lang,mic:p.mic,
         uid:inside||p.publicUid!==false?p.uid:undefined,rank:inside||p.publicRank!==false?p.rank:undefined};
 }
+async function directory(guild,me,q,blocked,offset){
+    const {Preferences}=require("./chat");
+    const id=String(me._id);
+    const denied=await Preferences.find({$or:[{_id:id},{blocked:id}]}).select("blocked").lean();
+    const excluded=denied.flatMap(p=>p._id===id?p.blocked||[]:[p._id]).map(String);
+    const match={owner:{$nin:[me.owner,...blocked]},"profileId":{$nin:excluded}};
+    for(const k of ["role","lang"])if(choices[k].includes(q[k]))match[k]=q[k];
+    const term=typeof q.search==="string"?q.search.trim().replace(/^@/,"").slice(0,80):"";
+    if(term){
+        const literal=new RegExp(term.replace(/[.*+?^$\x7b\x7d()|[\]\\]/g,"\\$&"),"i");
+        match.$or=[{display:literal},{handle:literal},{ign:literal}];
+    }
+    // Discord sign-ins have no mobile account. Keep just the public name for each ID.
+    const rows=await Account.aggregate([
+        {$project:{_id:0,owner:"$_id",display:"$displayName",handle:"$handle"}},
+        {$unionWith:{coll:Session.collection.name,pipeline:[
+            {$match:{discordName:{$type:"string"},expiresAt:{$gt:new Date()}}},
+            {$sort:{createdAt:-1}},{$group:{_id:"$userId",display:{$first:"$discordName"}}},
+            {$project:{_id:0,owner:"$_id",display:1}}
+        ]}},
+        {$unionWith:{coll:Profile.collection.name,pipeline:[
+            {$match:{guild,owner:/^[0-9]+$/}},
+            {$project:{_id:0,owner:1,display:{$ifNull:["$discordName","$ign"]}}}
+        ]}},
+        {$group:{_id:"$owner",display:{$first:"$display"},handle:{$first:"$handle"}}},
+        {$lookup:{from:Profile.collection.name,localField:"_id",foreignField:"owner",
+            pipeline:[{$match:{guild}},{$project:{ign:1,uid:1,role:1,rank:1,lang:1,mic:1,publicUid:1,publicRank:1}}],as:"gaming"}},
+        {$unwind:{path:"$gaming",preserveNullAndEmptyArrays:true}},
+        {$project:{owner:"$_id",display:{$ifNull:["$display","$handle","$gaming.ign","Gyro player"]},
+            handle:1,profileId:{$toString:"$gaming._id"},ign:"$gaming.ign",role:"$gaming.role",lang:"$gaming.lang",gaming:1}},
+        {$match:match},{$sort:{display:1,_id:1}},{$skip:offset},{$limit:25}
+    ]);
+    return rows.map(({display,handle,gaming})=>({display,handle,...(gaming?.ign?card(gaming):{})}));
+}
 async function finder(guild,me,q){
     const id=String(me._id);
     const mine=await Team.findOne({guild,members:id}).lean();
     const blocked=await Block.distinct("userId",{guildId:guild});
-    const filter={guild,_id:{$nin:mine?.members||[id]},owner:{$nin:blocked},ign:{$exists:true}};
-    for(const k of ["role","lang"])if(choices[k].includes(q[k]))filter[k]=q[k];
     const offset=Math.max(0,Math.min(100000,parseInt(q.page,10)||0))*24;
     const [players,teams,incoming]=await Promise.all([
-        Profile.find(filter).sort({updatedAt:-1,_id:1}).skip(offset).limit(25).lean(),
+        q.view && q.view!=="players"?[]:directory(guild,me,q,blocked,offset),
         Team.find({guild,"members.4":{$exists:false},members:{$ne:id}}).sort({_id:-1}).skip(offset).limit(25).lean(),
         Team.find({guild,invites:id,"members.4":{$exists:false}}).limit(100).lean()
     ]);
@@ -41,7 +73,7 @@ async function finder(guild,me,q){
     const refs=new Map(people.map(p=>[String(p._id),p]));
     const project=(ids,inside=false)=>ids.map(k=>refs.get(k)).filter(Boolean).map(p=>card(p,inside));
     const brief=t=>({id:String(t._id),name:t.name,size:t.members.length,requested:t.requests.includes(id)});
-    return {players:players.slice(0,24).map(p=>card(p)),morePlayers:players.length>24,teams:teams.slice(0,24).map(brief),moreTeams:teams.length>24,
+    return {players:players.slice(0,24),morePlayers:players.length>24,teams:teams.slice(0,24).map(brief),moreTeams:teams.length>24,
         incoming:incoming.map(brief),mine:mine?{...brief(mine),captain,members:project(mine.members,true),
             requests:captain?project(mine.requests):[],sent:captain?project(mine.invites):[]}:null};
 }
@@ -110,6 +142,9 @@ function mount(api,guild){
  router.use(async(req,res,next)=>{
     await Promise.all([Profile.init(),Team.init()]);
     req.player=await Profile.findOne({guild,owner:req.gyroUser._id}).lean() || await Profile.findOneAndUpdate({guild,owner:req.gyroUser._id},{$setOnInsert:{guild,owner:req.gyroUser._id}},{upsert:true,returnDocument:"after"}).lean();
+    if(req.gyroUser.provider==="discord" && req.player.discordName!==req.gyroUser.displayName){
+        await Profile.updateOne({_id:req.player._id},{discordName:req.gyroUser.displayName},{timestamps:false});
+    }
     next();
  });
  require("./chat").mount(router,guild,Profile,Team);
