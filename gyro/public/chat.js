@@ -157,8 +157,7 @@ async function refresh(force=false){
 }
 function open(id=''){
  if(!identity)return authDialog()
- select('notification-panel').hidden=true
- bell.setAttribute('aria-expanded','false')
+ closePlayerNotifications()
  fromDialog=dialog.open
  target=id==='privacy'?'':id
  privacy=id==='privacy'
