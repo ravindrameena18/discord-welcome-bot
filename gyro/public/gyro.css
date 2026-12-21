@@ -1085,3 +1085,21 @@ dialog.invite-options[open]{display:grid;grid-template-columns:1fr 1fr;gap:.7rem
     :where(html.web-scrollbar) .slide-track .deposit-promo-copy #deposit-offer-open { height: 42px; min-height: 42px; }
     :where(html.web-scrollbar) .player-page .home-status-card { padding-block: .6rem; }
 }
+
+/* Let the app gutter frame each screen once. Keep the individual card borders. */
+.dashboard-views > :is(#profile-view, #wallet, #rooms, #announcements) {
+    border: 0;
+    border-radius: 0;
+    padding: 0;
+    background: transparent;
+    box-shadow: none;
+    overflow: visible;
+}
+#profile-view > :is(.player-profile-stats, #profile-account-tools, .player-profile-sign-in),
+#wallet > :is(.wallet-account-label, .wallet-balance-featured, .wallet-locked-grid, .wallet-shortcuts, .wallet-activity-section, .actions) {
+    margin-inline: 0;
+}
+#profile-view .player-profile-cover, #wallet .wallet-page-hero {
+    border-radius: .85rem;
+    overflow: hidden;
+}
