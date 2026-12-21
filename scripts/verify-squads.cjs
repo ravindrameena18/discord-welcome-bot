@@ -236,6 +236,31 @@ try{
   if(await page.locator('.settings-back').isVisible())await page.locator('.settings-back').click()
   await page.locator('#close-dialog').click()
  }
+ assert.deepEqual(await page.locator('.app-nav > *').evaluateAll(nodes=>nodes.map(n=>n.hash||n.id)),
+  ['#home','#rooms','nav-team-finder','#announcements','#profile-view'])
+ for(const width of [320,360,390,1366]){
+  await page.setViewportSize({width,height:844})
+  await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}))
+  if(process.env.NAV_PREVIEW)await page.screenshot({path:'local-demo/nav-'+width+'.png'})
+  assert(await page.locator('#nav-team-finder').evaluate(n=>n.scrollWidth<=n.clientWidth))
+ }
+ await page.setViewportSize({width:390,height:844})
+ await page.locator('#wallet-shortcut').click()
+ await page.locator('#wallet').waitFor()
+ for(const id of ['withdraw','add-funds','wallet-redeem','wallet-referral','wallet-activity']){
+  assert(await page.locator('#'+id).isVisible(),id)
+ }
+ await page.locator('#nav-team-finder').click()
+ await page.getByText('Find teammates',{exact:true}).waitFor()
+ await checkFinder()
+ await page.goBack()
+ await page.locator('dialog[open]').waitFor({state:'hidden'})
+ assert(page.url().endsWith('#wallet'))
+ await page.locator('.app-nav a[href="#announcements"]').click()
+ await page.locator('#community-updates-tab').click()
+ await page.locator('#profile-nav-link').click()
+ await page.locator('#profile-ranks').click()
+ await page.locator('#community-leaderboard-view').waitFor()
  await page.locator('.app-nav a[href="#home"]').click()
  await page.locator('.slide-dots button').last().click()
  await page.locator('.team-hero button').click()

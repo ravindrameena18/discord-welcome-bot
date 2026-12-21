@@ -11,11 +11,11 @@
     <script async fetchpriority="high" src="/gyro/startup.js?v=1"></script>
     <link rel="preload" as="image" href="/gyro/images/gyro-home-banner.jpg" fetchpriority="high">
     <link rel="preload" as="image" href="/gyro/reward-v1.webp" type="image/webp" fetchpriority="high">
-    <link rel="stylesheet" href="/gyro/gyro.css?v=web-45">
+    <link rel="stylesheet" href="/gyro/gyro.css?v=web-46">
     <script defer src="/gyro/dialog-back.js?v=1"></script>
-    <script src="/gyro/app.js?v=connect-3" defer></script>
+    <script src="/gyro/app.js?v=connect-4" defer></script>
     <link rel="stylesheet" href="/gyro/settings.css?v=3">
-    <script src="/gyro/settings.js?v=12" defer></script>
+    <script src="/gyro/settings.js?v=13" defer></script>
     <link rel="stylesheet" href="/gyro/chat.css?v=5">
     <script src="/gyro/chat.js?v=7" defer></script>
     <link rel="preload" as="image" href="/gyro/images/gyro-mode-full-map.webp?v=20261215-mode-art-v2" fetchpriority="low">
@@ -61,7 +61,7 @@
                     <span class="download-icon" aria-hidden="true"></span>
                 </button>
             </div>
-            <div class="button secondary wallet-shortcut" id="wallet-shortcut" role="group" aria-label="Wallet balance" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-12a2 2 0 0 1 2-2h13M3 9h16M16 14h.01"/></svg><span class="wallet-shortcut-label">Wallet</span><span class="wallet-shortcut-separator" aria-hidden="true">·</span><strong id="wallet-shortcut-value"></strong></div>
+            <a class="button secondary wallet-shortcut" id="wallet-shortcut" href="#wallet" aria-label="Open wallet" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-12a2 2 0 0 1 2-2h13M3 9h16M16 14h.01"/></svg><span class="wallet-shortcut-label">Wallet</span><span class="wallet-shortcut-separator" aria-hidden="true">·</span><strong id="wallet-shortcut-value"></strong></a>
             <button type="button" class="button" id="account">Sign in</button>
         </div>
     </header>
@@ -94,13 +94,13 @@
                 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="m11 12 8-8 2 2-2 2 2 2-2 2-2-2-3 3"/></svg>
                 <span class="nav-wide">Room information</span><span class="nav-compact">Room info</span>
             </a>
+            <button type="button" id="nav-team-finder" aria-haspopup="dialog">
+                <svg aria-hidden="true"><use href="#cash-tournament_entry"/></svg>
+                <span>Team Finder</span>
+            </button>
             <a href="#announcements" aria-label="Rankings">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v4a4 4 0 0 1-8 0zM8 6H4v2a4 4 0 0 0 4 4m8-6h4v2a4 4 0 0 1-4 4m-4 0v5m-4 4h8m-7-4h6v4H9z"/></svg>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 21h20M4 21V10h4v11M10 21V3h4v18M16 21v-7h4v7"/></svg>
                 <span class="nav-wide">Rankings</span><span class="nav-compact">Ranks</span>
-            </a>
-            <a href="#wallet" aria-label="Wallet">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-12a2 2 0 0 1 2-2h13M3 9h16m-4 5h.01"/></svg>
-                <span class="nav-wide">Wallet</span><span class="nav-compact">Wallet</span>
             </a>
             <a href="#profile-view" aria-label="Profile" id="profile-nav-link">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
@@ -208,12 +208,20 @@
                     <div><span aria-hidden="true">🏆</span><strong id="profile-stat-entries">0</strong><small>Tournaments</small></div>
                     <div><span aria-hidden="true">🎮</span><strong id="profile-stat-approved">0</strong><small>Active</small></div>
                     <div><span aria-hidden="true">✓</span><strong id="profile-stat-completed">0</strong><small>Completed</small></div>
-                    <div><span aria-hidden="true">₹</span><strong id="profile-stat-wallet">₹0</strong><small>Wallet</small></div>
+                    <div><span aria-hidden="true">₹</span><strong id="profile-stat-wallet">₹0</strong><small>Balance</small></div>
                 </div>
                 <div id="profile-account-tools" hidden>
                     <div class="player-profile-shortcuts" aria-label="Account shortcuts">
-                        <a class="player-profile-card" href="#wallet"><span class="player-profile-card-icon" aria-hidden="true"><svg><use href="#cash-wallet"/></svg></span><strong>My Wallet</strong><small id="profile-card-wallet">₹0</small><span class="player-profile-card-arrow" aria-hidden="true">›</span></a>
-                        <button class="player-profile-card" type="button" id="profile-team-finder"><span class="player-profile-card-icon" aria-hidden="true"><svg><use href="#cash-invite"/></svg></span><strong>Team Finder</strong><small>Find players</small><span class="player-profile-card-arrow" aria-hidden="true">›</span></button>
+                        <a class="player-profile-card" id="profile-ranks" href="#announcements">
+                            <span class="player-profile-card-icon" aria-hidden="true"><svg><use href="#cash-tournament_entry"/></svg></span>
+                            <strong>Ranks</strong><small>View leaderboard</small>
+                            <span class="player-profile-card-arrow" aria-hidden="true">›</span>
+                        </a>
+                        <button class="player-profile-card" type="button" id="profile-team-finder" aria-haspopup="dialog">
+                            <span class="player-profile-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21v-2a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v2M16 4a4 4 0 0 1 0 8m2 2a6 6 0 0 1 4 6v1"/></svg></span>
+                            <span class="finder-hot" aria-hidden="true">🔥 HOT</span>
+                            <strong>Team Finder</strong><small>Find players &amp; build a team</small>
+                        </button>
                         <button class="player-profile-card" type="button" id="profile-redeem"><span class="player-profile-card-icon" aria-hidden="true"><svg><use href="#cash-campaign_reward"/></svg></span><strong>Redeem code</strong><small>Use a bonus code</small><span class="player-profile-card-arrow" aria-hidden="true">›</span></button>
                     </div>
                     <button class="player-profile-invite" type="button" id="profile-invite-banner"><span class="player-profile-invite-icon" aria-hidden="true">🎁</span><span><strong>Invite friends &amp; earn rewards</strong><small>See your referral progress</small></span><span aria-hidden="true">›</span></button>

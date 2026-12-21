@@ -84,7 +84,7 @@ const homeModeNames = new Map(homeModeOptions.map(([name]) => [name.toLowerCase(
 homeModeNames.set("clash squad", "Clash Squad");
 homeModeNames.set("4 vs 4", "4 vs 4");
 const fullMapFormats = ["Solo", "Duo", "Squad"];
-const sectionLinks = [...document.querySelectorAll(".app-nav a")];
+const sectionLinks = [...document.querySelectorAll(".app-nav a, #wallet-shortcut")];
 
 function unlockDashboardSounds() {
     soundsUnlocked = true;
@@ -1771,7 +1771,6 @@ function renderDashboard(next) {
     select("profile-stat-approved").textContent = String(approvedEntries);
     select("profile-stat-completed").textContent = String(completedEntries);
     select("profile-stat-wallet").textContent = money.format(profileWallet);
-    select("profile-card-wallet").textContent = money.format(profileWallet);
 
     select("profile-account-stats").hidden = !next.username;
     select("edit-profile-name").hidden = !next.username || profileProvider === "discord";
@@ -1783,7 +1782,8 @@ function renderDashboard(next) {
     select("wallet-locked-value").textContent = money.format(next.lockedBalance || 0);
     select("wallet-bonus-value").textContent = money.format(next.bonusBalance || 0);
     select("wallet-shortcut").hidden = !next.username;
-    select("wallet-shortcut-value").textContent = money.format(next.totalBalance ?? next.balance);
+    select("wallet-shortcut-value").textContent = money.format(profileWallet);
+    select("wallet-shortcut").setAttribute("aria-label", "Open wallet, balance " + money.format(profileWallet));
     renderHome(next.tournaments);
     lastTournamentBucketSignature = tournamentBucketSignature(next.tournaments);
     select("activity").replaceChildren(...next.activity.slice(0,4).map(walletRecord));
@@ -2057,6 +2057,7 @@ async function loadLeaderboard(period = leaderboardPeriod) {
     }
 }
 
+select("profile-ranks").addEventListener("click", () => { communityView = "leaderboard"; });
 select("community-leaderboard-tab").addEventListener("click", () => showCommunityView("leaderboard"));
 select("community-updates-tab").addEventListener("click", () => showCommunityView("updates"));
 select("leaderboard-period-tabs").addEventListener("click", event => {

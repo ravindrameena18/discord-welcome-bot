@@ -537,12 +537,8 @@ function exitAccount(remove){
  b.append(button('Back',()=>settings(),'secondary'))
 }
 
-const teamCard=select('profile-team-finder')
-teamCard.id='profile-team-finder'
-teamCard.querySelector('strong').textContent='Team Finder'
-teamCard.querySelector('small').textContent='Find players'
-teamCard.querySelector('.player-profile-card-icon').innerHTML='<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21v-2a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v2M16 4a4 4 0 0 1 0 8m2 2a6 6 0 0 1 4 6v1"/></svg>'
-teamCard.onclick=()=>openFinder()
+select('profile-team-finder').onclick=openFinder
+select('nav-team-finder').onclick=openFinder
 
 const teamSlide=element('section',undefined,'home-hero team-hero')
 teamSlide.inert=true
