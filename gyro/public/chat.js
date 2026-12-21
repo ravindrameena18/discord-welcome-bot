@@ -75,8 +75,90 @@ function reconcile(messages){
 function outgoing(){
  return [...outbox.values()].filter(m=>m.room===target)
 }
+function messageText(text){
+ if(current().state!=='team')return esc(text)
+ const names=data.team.members.map(p=>p.name).sort((a,b)=>b.length-a.length)
+ // Match literal gaming names, including spaces and punctuation.
+ let html='',start=0
+ for(let i=text.indexOf('@');i>=0;i=text.indexOf('@',i+1)){
+  if(i&&!/\s/.test(text[i-1]))continue
+  const name=names.find(n=>text.startsWith(n,i+1)&&!/[\p{L}\p{N}_]/u.test(text.slice(i+1+n.length,i+3+n.length)))
+  if(!name)continue
+  html+=esc(text.slice(start,i))+'<strong class="mention">@'+esc(name)+'</strong>'
+  i+=name.length
+  start=i+1
+ }
+ return html+esc(text.slice(start))
+}
+function setupMentions(input,members){
+ const box=document.createElement('div')
+ box.className='mentions'
+ box.id='team-mentions'
+ box.hidden=true
+ box.setAttribute('role','listbox')
+ box.setAttribute('aria-label','Team members')
+ input.before(box)
+ input.placeholder='Message...  @ to mention'
+ input.setAttribute('role','combobox')
+ input.setAttribute('aria-controls',box.id)
+ input.setAttribute('aria-autocomplete','list')
+ let active=0
+ function hide(){
+  box.hidden=true
+  input.setAttribute('aria-expanded','false')
+  input.removeAttribute('aria-activedescendant')
+ }
+ function select(index){
+  active=(index+box.children.length)%box.children.length
+  Array.from(box.children).forEach((el,i)=>el.setAttribute('aria-selected',String(i===active)))
+  input.setAttribute('aria-activedescendant',box.children[active].id)
+  box.children[active].scrollIntoView({block:'nearest'})
+ }
+ function update(){
+  hide()
+  const pos=input.selectionStart
+  if(document.activeElement!==input||pos!==input.selectionEnd)return
+  const before=input.value.slice(0,pos),at=before.lastIndexOf('@')
+  if(at<0||(at&&!/\s/.test(before[at-1])))return
+  const query=before.slice(at+1).toLowerCase()
+  const matches=members.filter(p=>p.name.toLowerCase().includes(query))
+  if(!matches.length)return
+  box.replaceChildren()
+  for(const {name} of matches){
+   const option=document.createElement('div')
+   option.id='mention-'+box.children.length
+   option.setAttribute('role','option')
+   option.textContent='@'+name
+   option.onmousedown=e=>e.preventDefault()
+   option.onclick=()=>{
+    const token='@'+name+' '
+    if(input.value.length-(pos-at)+token.length>input.maxLength)return feedback('Message too long')
+    input.setRangeText(token,at,pos,'end')
+    input.focus()
+    hide()
+   }
+   box.append(option)
+  }
+  box.hidden=false
+  input.setAttribute('aria-expanded','true')
+  select(0)
+ }
+ input.oninput=input.onclick=input.onfocus=update
+ input.onblur=hide
+ input.onkeyup=e=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key))update()}
+ input.onkeydown=e=>{
+  if(box.hidden||e.isComposing||!['Escape','ArrowDown','ArrowUp','Enter'].includes(e.key))return
+  e.preventDefault()
+  e.stopPropagation()
+  if(e.key==='Escape')hide()
+  else if(e.key==='Enter')box.children[active].click()
+  else select(active+(e.key==='ArrowDown'?1:-1))
+ }
+ input.form.addEventListener('submit',hide)
+ update()
+}
 function bubbles(){
- return (data.more?btn('older','Earlier messages'):'')+data.messages.concat(outgoing()).map(m=>'<div class="bubble '+(m.self?'self':'')+'">'+(current().state==='team'&&!m.self?'<b>'+esc(m.name)+'</b>':'')+esc(m.text)+'<small>'+esc(new Date(m.at).toLocaleDateString('en-IN',{day:'numeric',month:'short'})+' · '+clock.format(new Date(m.at)))+(m.status?' · '+esc(m.status):'')+'</small>'+(m.failed?btn('editFailed:'+m.clientId,'Edit message'):'')+'</div>').join('')
+ return (data.more?btn('older','Earlier messages'):'')+data.messages.concat(outgoing()).map(m=>'<div class="bubble '+(m.self?'self':'')+'">'+(current().state==='team'&&!m.self?'<b>'+esc(m.name)+'</b>':'')+messageText(m.text)+'<small>'+esc(new Date(m.at).toLocaleDateString('en-IN',{day:'numeric',month:'short'})+' · '+clock.format(new Date(m.at)))+(m.status?' · '+esc(m.status):'')+'</small>'+(m.failed?btn('editFailed:'+m.clientId,'Edit message'):'')+'</div>').join('')
 }
 function thread(c){
  const group=c.state==='team',team=data.team
@@ -97,7 +179,12 @@ function draw(){
  const options=c&&!privacy?btn('mute',c.muted?'Unmute':'Mute chat')+(c.state!=='team'?btn('block','Block player'):'')+btn('report','Report latest incoming message'):''
  win.innerHTML=(privacy?privacyPage():c?thread(c):inbox())+(menu?'<aside>'+options+btn('privacy','Chat & Privacy')+'</aside>':'')
  const newInput=win.querySelector('form input')
- if(newInput&&draft){newInput.value=draft;if(focused)newInput.focus()}
+ if(newInput&&draft){
+  newInput.value=draft
+  newInput.setSelectionRange(oldInput.selectionStart,oldInput.selectionEnd)
+  if(focused)newInput.focus()
+ }
+ if(newInput&&c?.state==='team')setupMentions(newInput,data.team.members)
  const stream=win.querySelector('#stream')
  if(stream)stream.scrollTop=stream.scrollHeight
  const look=win.querySelector('#look')

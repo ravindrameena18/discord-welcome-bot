@@ -116,3 +116,10 @@ html:has(#connect[open]){overflow:hidden}
 @media (hover:hover) and (pointer:fine){
   #connect .person button.grow:hover::after{background:rgba(255,255,255,.045)}
 }
+
+#connect form{position:relative}
+#connect .mentions{position:absolute;bottom:calc(100% + 8px);left:0;right:0;z-index:2;max-height:36dvh;overflow:auto;overscroll-behavior:contain;background:#191e2b;border:1px solid #383f53;border-radius:14px;padding:5px;box-shadow:0 8px 24px #0006}
+#connect .mentions [role=option]{padding:12px;border-radius:10px;cursor:pointer;overflow-wrap:anywhere;font-weight:600}
+#connect .mentions [aria-selected=true],#connect .mentions [role=option]:hover{color:#ffda81;background:#392e1c}
+#connect .mention{color:#ffda81}
+#connect .self .mention{color:#512d00;text-decoration:underline;text-underline-offset:2px}
