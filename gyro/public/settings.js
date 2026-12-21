@@ -5,7 +5,7 @@ shadow.innerHTML=`<nav></nav><main></main>`
 // Keep styles attached when the dialog moves between screens.
 let finderStyles
 function prepareFinder(){
- return finderStyles??=fetch('/gyro/finder.css?v=6').then(async response=>{
+ return finderStyles??=fetch('/gyro/finder.css?v=7').then(async response=>{
   if(!response.ok||!response.headers.get('content-type')?.includes('text/css'))throw Error()
   const css=await response.text()
   if(!css.trim())throw Error()
@@ -279,10 +279,12 @@ html+=`<form id="edit"><article>
  for(const t of incoming)html+='<article class=row><b class=grow>'+esc(t.name)+'</b>'+(mine?'Leave current team to accept':btn('Accept','accept',t.id,'gold'))+btn('Decline','decline',t.id)+'</article>'
  }
  if(current==='players'||current==='teams'){
+ html+='<div class=row>'
  if(page)html+=btn('Previous','prev')
  if(current==='players'?data.morePlayers:data.moreTeams)html+=btn('Next','next')
- }
- view.innerHTML=html+(current==='mine'&&mine?'':btn('Refresh','refresh'))
+ html+=btn('Refresh','refresh')+'</div>'
+ }else if(current!=='mine'||!mine)html+=btn('Refresh','refresh')
+ view.innerHTML=html
  }catch(e){if(index===seq){view.textContent=e.message;view.insertAdjacentHTML('beforeend',btn('Retry','refresh'))}}
 }
 async function mutate(body){
