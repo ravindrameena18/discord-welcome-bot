@@ -5,6 +5,7 @@
     let restoring = false;
     const depth = () => history.state?.[key] || 0;
     const thread = node => node.id === 'connect' && node.classList.contains('messenger-child');
+    const ruleDetail = node => node.classList.contains('game-rules-detail');
     const child = node => node.classList.contains('settings-child');
     // A reload does not restore the actual dialogs.
     if (depth()) {
@@ -16,7 +17,7 @@
     function sync() {
         if (restoring) return;
         const missing = stack.findIndex(layer => !layer.node.open || !layer.node.isConnected ||
-            (layer.thread && !thread(layer.node)) || (layer.settingsChild && !child(layer.node)));
+            (layer.ruleDetail && !ruleDetail(layer.node)) || (layer.thread && !thread(layer.node)) || (layer.settingsChild && !child(layer.node)));
         if (missing >= 0) stack.splice(missing);
         for (const node of document.querySelectorAll('dialog[open]')) {
             const base = stack.find(layer => layer.node === node);
@@ -26,6 +27,9 @@
                 base.fromSettings = true;
             } else if (base.fromSettings && child(node) && !stack.some(layer => layer.node === node && layer.settingsChild)) {
                 stack.push({node, settingsChild: true});
+            }
+            if (ruleDetail(node) && !stack.some(layer => layer.node === node && layer.ruleDetail)) {
+                stack.push({node, ruleDetail:true});
             }
             // Reserve the inbox entry before leaving it, while the user gesture is active.
             if (thread(node) && !stack.some(layer => layer.node === node && layer.thread)) {
@@ -51,11 +55,11 @@
         }
         if (!stack.length) return;
         while (stack.length > depth()) {
-            const {node, settingsChild} = stack.at(-1);
+            const {node, settingsChild, ruleDetail} = stack.at(-1);
             if (node.open && !node.dispatchEvent(new Event('cancel', {cancelable:true}))) break;
             stack.pop();
             if (!node.open) continue;
-            if (settingsChild) node.querySelector('.settings-back').click();
+            if (settingsChild || ruleDetail) node.querySelector('.settings-back').click();
             else node.close();
         }
         sync();

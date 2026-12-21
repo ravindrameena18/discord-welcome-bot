@@ -145,6 +145,21 @@ try{
  await page.locator('.pref').first().waitFor()
  await page.locator('#close-dialog').click()
  await page.locator('#profile-settings').click()
+ await page.getByText('Game Rules',{exact:true}).click()
+ for(const [mode,count,width] of [['CS',14,360],['BR',15,1366]]){
+  await page.setViewportSize({width,height:760})
+  await page.getByText(mode+' Rules',{exact:true}).click()
+  assert.equal(await page.locator('.game-rules li').count(),count)
+  assert.equal(await page.locator('.game-rules a').count(),0)
+  assert.match(await page.innerText('.game-rules'),/same active skill/)
+  assert(await page.locator('#action-dialog').evaluate(el=>el.scrollWidth<=el.clientWidth))
+  if(mode==='CS')await page.goBack()
+  else await page.locator('.settings-back').click()
+  await page.getByText('CS Rules',{exact:true}).waitFor()
+  await page.waitForFunction(()=>history.state?.gyroDialogDepth===2)
+ }
+ await page.goBack()
+ await page.getByText('Game Rules',{exact:true}).waitFor()
  await page.locator('.pref').first().click()
  try{
   const loader=page.locator('dialog[open] [role=status] .skeleton-block').first()

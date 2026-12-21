@@ -6,6 +6,11 @@
 .player-profile-shortcuts .player-profile-card-arrow{top:.65rem;transform:none;line-height:1}
 #profile-view .profile-actions{display:none!important}
 .account-settings .prefs{display:grid;gap:8px}
+.account-settings .game-rules{margin:0;padding-inline-start:2rem;list-style:decimal;line-height:1.65;color:#c3cbdd}
+.account-settings .game-rules li{padding:14px 0 14px 6px;overflow-wrap:anywhere}
+.account-settings .game-rules li+li{border-top:1px solid #30374a}
+.account-settings .game-rules li::marker{color:#ffda81;font-weight:700}
+.account-settings .game-rules strong{color:#f4f5fd}
 .account-settings .group{border:1px solid #383e51;background:#151823;border-radius:15px;overflow:hidden}
 .account-settings .pref{display:flex;align-items:center;text-align:left;gap:10px;width:100%;min-height:49px;padding:11px 13px;border:0;background:none;color:#f4f6ff;font:600 14px system-ui;cursor:pointer}
 .account-settings .pref+.pref{border-top:1px solid #2a3040}

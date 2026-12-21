@@ -425,7 +425,7 @@ const tr=(en,h)=>hi()?h:en
 const settingsBack=element('button',undefined,'settings-back')
 settingsBack.type='button'
 settingsBack.setAttribute('aria-label','Back to Account Settings')
-settingsBack.onclick=()=>dialog.classList.contains('finder-direct')?dialog.close():settings()
+settingsBack.onclick=()=>dialog.classList.contains('game-rules-detail')?gameRulesMenu():dialog.classList.contains('finder-direct')?dialog.close():settings()
 select('dialog-title').before(settingsBack)
 const settingsButton=select('profile-settings')
 settingsButton.addEventListener('click',event=>{
@@ -487,6 +487,7 @@ function settings(note){
  group('Help & support','सहायता')
  item('WhatsApp Support','व्हाट्सऐप सहायता','↗',()=>window.open('https://wa.me/917976793694','_blank','noopener'))
  item('Help & FAQ','आम सवाल','',faq)
+ item('Game Rules','Game Rules','',gameRulesMenu)
  item('Terms & Conditions','नियम और शर्तें','',()=>panel('Terms & Conditions').append(element('p','Confirm event eligibility and terms with tournament staff before joining.'),element('p','Open a tournament to review its rules before requesting entry.')))
  item('Privacy Policy','गोपनीयता नीति','',showPrivacyPolicy)
  group('Session','सत्र')
@@ -606,6 +607,64 @@ async function showPrivacyPolicy(){
  }catch{
   box.replaceChildren(element('p','Could not load the privacy policy.'),button('Try again',showPrivacyPolicy))
  }
+}
+const gameRules={
+ cs:[
+  ["Team Size", "Har team me 4 players hone chahiye."],
+  ["Same Active Skill", "Ek hi team ke 2 players same active skill use nahi kar sakte."],
+  ["Character Skills", "Sirf tournament me allowed character skills use kar sakte ho."],
+  ["Gun Attributes", "Gun skin ke extra attributes OFF rahenge."],
+  ["Hacking", "Hack, panel, script, macro, config ya kisi bhi third-party tool ka use strictly prohibited hai."],
+  ["Emulator", "PC aur emulator players allowed nahi hain."],
+  ["Teaming", "Opponent team ke saath teaming karna allowed nahi hai."],
+  ["Bug & Glitch", "Kisi bhi bug ya glitch ka intentionally advantage lena allowed nahi hai."],
+  ["Player Replacement", "Match start hone ke baad player change nahi kar sakte."],
+  ["Room ID & Password", "Kisi bhi outsider ko room details share karna allowed nahi hai."],
+  ["Network Issue", "Personal internet, lag ya device issue ke liye rematch nahi milega."],
+  ["Abusive Behaviour", "Gaali-galauj aur opponent ko disrespect karna allowed nahi hai."],
+  ["Screen Recording", "Admin verification ke liye gameplay recording maang sakta hai."],
+  ["Match Result", "Jo team required rounds pehle jeetegi, wahi winner hogi."]
+ ],
+ br:[
+  ["Team Size", "Solo, Duo ya Squad ke according players hone chahiye."],
+  ["Same Active Skill", "Ek hi team ke 2 players same active skill use nahi kar sakte."],
+  ["Teaming", "Dusri team ya kisi opponent ke saath teaming karna strictly prohibited hai."],
+  ["Hacking", "Hack, panel, script, macro, config ya kisi bhi third-party tool ka use strictly prohibited hai."],
+  ["Emulator", "PC aur emulator players allowed nahi hain."],
+  ["Gun Attributes", "Gun skin ke extra attributes OFF rahenge."],
+  ["Bug & Glitch", "Map ke andar glitch, underground glitch ya kisi unfair trick ka use allowed nahi hai."],
+  ["Player UID", "Registered gaming UID se hi match khelna hoga."],
+  ["Slot Rule", "Apni assigned slot me hi baithna hoga."],
+  ["Room ID & Password", "Kisi bhi outsider ko room details share karna allowed nahi hai."],
+  ["Network Issue", "Personal network, battery ya device issue par rematch nahi milega."],
+  ["Kill Counting", "Sirf official match result me show hone wali kills count hongi."],
+  ["Revival", "Revival tournament ki room settings ke according allowed hoga."],
+  ["Screen Recording", "Admin verification ke liye gameplay recording maang sakta hai."],
+  ["Winning Criteria", "Winner aur prize distribution tournament ke announced format, placement aur kills ke according decide honge."]
+ ]
+}
+function gameRulesMenu(){
+ const box=panel('Game Rules')
+ const list=element('div',undefined,'group')
+ for(const [mode,label] of [['cs','Clash Squad'],['br','Battle Royale']]){
+  const title=mode.toUpperCase()+' Rules'
+  const row=button('',()=>showGameRules(mode,title),'pref')
+  row.append(element('span',title),element('small',label),element('i','›'))
+  list.append(row)
+ }
+ box.append(list)
+}
+function showGameRules(mode,title){
+ const box=panel(title)
+ dialog.classList.add('game-rules-detail')
+ settingsBack.setAttribute('aria-label','Back to Game Rules')
+ const list=element('ol',undefined,'game-rules')
+ for(const [name,text] of gameRules[mode]){
+  const item=element('li')
+  item.append(element('strong',name),' – '+text)
+  list.append(item)
+ }
+ box.append(list)
 }
 function faq(){
  const b=panel('Help & FAQ')
