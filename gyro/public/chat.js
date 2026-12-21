@@ -33,7 +33,11 @@ function feedback(text){
  win.append(notice)
  setTimeout(()=>notice.remove(),3500)
 }
+function syncChatLayer(){
+ win.classList.toggle('messenger-child',Boolean(target&&!fromDialog))
+}
 function showChatLoading(){
+ syncChatLayer()
  const block=cls=>'<span class="skeleton-block '+cls+'"></span>'
  const c=current()
  if(target){
@@ -171,6 +175,7 @@ function thread(c){
  return header(c.name,group?team.members.length+'/5 members · Team chat':[c.role,c.online?'Online':''].filter(Boolean).join(' · '))+'<div class="context">'+detail+'</div><section id="stream">'+bubbles()+'</section>'+composer
 }
 function draw(){
+ syncChatLayer()
  const oldInput=win.querySelector('form input')
  const draft=oldInput?.value
  const focused=oldInput&&document.activeElement===oldInput
@@ -238,7 +243,7 @@ async function refresh(force=false){
   badge()
  }catch(err){
   if(seq!==version||!win.open)return
-  if(force&&target&&err.message!=='Failed to fetch'){target='';menu=false;privacy=false;data=null}
+  if(force&&target&&err.message!=='Failed to fetch'){target='';menu=false;privacy=false;data=null;syncChatLayer()}
   if(force||!data)win.innerHTML=header('Messenger')+'<p>'+esc(err.message)+'</p>'+btn('retry','Retry','wide')
  }finally{if(seq===version)loading=false}
 }
@@ -261,6 +266,12 @@ function back(){
  if(privacy&&target){privacy=false;draw();return}
  if((target||privacy)&&!fromDialog){target='';privacy=false;openInbox();return}
  win.close()
+}
+// Android may have no navigable history entry after a notification launch.
+window.gyroMessengerBack=()=>{
+ if(!win.open||document.querySelector('#block-player[open]'))return false
+ back()
+ return true
 }
 function openInbox(){
  if(data)draw()

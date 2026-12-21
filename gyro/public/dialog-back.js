@@ -4,6 +4,7 @@
     const stack = [];
     let restoring = false;
     const depth = () => history.state?.[key] || 0;
+    const thread = node => node.id === 'connect' && node.classList.contains('messenger-child');
     const child = node => node.classList.contains('settings-child');
     // A reload does not restore the actual dialogs.
     if (depth()) {
@@ -15,7 +16,7 @@
     function sync() {
         if (restoring) return;
         const missing = stack.findIndex(layer => !layer.node.open || !layer.node.isConnected ||
-            (layer.settingsChild && !child(layer.node)));
+            (layer.thread && !thread(layer.node)) || (layer.settingsChild && !child(layer.node)));
         if (missing >= 0) stack.splice(missing);
         for (const node of document.querySelectorAll('dialog[open]')) {
             const base = stack.find(layer => layer.node === node);
@@ -25,6 +26,10 @@
                 base.fromSettings = true;
             } else if (base.fromSettings && child(node) && !stack.some(layer => layer.node === node && layer.settingsChild)) {
                 stack.push({node, settingsChild: true});
+            }
+            // Reserve the inbox entry before leaving it, while the user gesture is active.
+            if (thread(node) && !stack.some(layer => layer.node === node && layer.thread)) {
+                stack.push({node, thread:true});
             }
         }
         // Close, Escape and the in-dialog arrow must also consume their entries.

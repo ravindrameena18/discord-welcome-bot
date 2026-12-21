@@ -318,6 +318,21 @@ try{
    await page.setViewportSize({width:1366,height:768})
   }
  }
+ for(const hash of ['#home','#profile-view']){
+  await page.goto(origin+'/gyro/app.html'+hash)
+  await page.click('#messages')
+  await page.waitForSelector('#look')
+  await page.goBack()
+  await page.locator('#connect').waitFor({state:'hidden'})
+  assert(page.url().endsWith(hash))
+  await page.click('#messages')
+  await page.waitForSelector('#look')
+  assert(await page.evaluate(()=>window.gyroMessengerBack()))
+  await page.waitForFunction(()=>!history.state?.gyroDialogDepth)
+  assert(page.url().endsWith(hash))
+  assert.equal(await page.evaluate(()=>window.gyroMessengerBack()),false)
+ }
+ await page.goto(origin+'/gyro/app.html#home')
  await checkLoading('#messages','inbox')
  await page.locator('#look').waitFor()
  assert.equal(await page.locator('#connect header .grow').innerText(),'Messenger')
@@ -383,6 +398,7 @@ try{
  await page.waitForSelector('#look')
  await page.locator('#connect [data-do="open:'+squad+'"]').click()
  await page.getByText('Team only',{exact:false}).first().waitFor()
+ assert.equal(await page.evaluate(()=>history.state.gyroDialogDepth),2)
  await composer.fill('Hello @')
  const suggestions=page.locator('#team-mentions [role=option]')
  assert.equal(await suggestions.count(),5)

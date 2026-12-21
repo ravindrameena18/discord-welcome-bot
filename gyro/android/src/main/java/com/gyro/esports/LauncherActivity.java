@@ -521,6 +521,19 @@ public final class LauncherActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        if (!isPlayerPage()) {
+            navigateBack();
+            return;
+        }
+        WebView current = web;
+        current.evaluateJavascript("typeof window.gyroMessengerBack === 'function' && window.gyroMessengerBack()", result -> {
+            if (current == web && !isFinishing() && !isDestroyed() && !"true".equals(result)) {
+                navigateBack();
+            }
+        });
+    }
+
+    private void navigateBack() {
         if (web != null && web.canGoBack()) web.goBack();
         else super.onBackPressed();
     }
