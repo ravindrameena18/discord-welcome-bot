@@ -369,11 +369,34 @@ shadow.addEventListener('click',e=>{
   op=op.slice(8)
   target=''
  }
- if(op==='remove'&&!confirm('Remove this teammate?'))return
+ if(op==='remove'){
+  const member=data.mine?.members.find(p=>p.id===target)
+  if(!member||!data.mine.captain)return
+  view.querySelector('.team-confirm')?.remove()
+  const panel=element('section',undefined,'team-confirm')
+  panel.setAttribute('role','group')
+  panel.setAttribute('aria-labelledby','confirm-title')
+  panel.style.overflowWrap='anywhere'
+  panel.innerHTML='<strong id="confirm-title">Remove '+esc(member.ign)+' from the team?</strong>'+
+   '<p>This player will lose access to your team chat.</p><div>'+
+   btn('Cancel','cancel-remove')+btn('Remove','confirm-remove',target,'danger')+'</div>'
+  b.closest('article').after(panel)
+  panel.querySelector('button').focus({preventScroll:true})
+  panel.scrollIntoView({block:'nearest'})
+  return
+ }
+ if(op==='cancel-remove'){
+  const panel=b.closest('.team-confirm')
+  const trigger=panel.previousElementSibling.querySelector('[data-action=remove]')
+  panel.remove()
+  trigger.focus()
+  return
+ }
+ if(op==='confirm-remove')op='remove'
  run(async()=>{
  const team=['request','cancelRequest','accept','decline'].includes(op)?target:data.mine?.id
  await mutate({op,target,team})
- await render({invite:'Invitation sent',request:'Request sent',accept:'Joined team'}[op]||'Updated')
+ await render({invite:'Invitation sent',request:'Request sent',accept:'Joined team',remove:'Player removed'}[op]||'Updated')
  })
 })
 shadow.addEventListener('change',async e=>{
