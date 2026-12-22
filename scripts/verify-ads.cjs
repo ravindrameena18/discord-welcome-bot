@@ -20,7 +20,7 @@ for(const [file,width,userAgent] of [['app',360,'GyroAndroid'],['app',1280,'Gyro
    return route.fulfill({path:'gyro/ad-host/index.html'})
   }
   assert(['nap5k.com','n6wxm.com'].includes(u.host))
-  return route.fulfill({contentType:'application/javascript',body:'window.paintAd=()=>document.body.innerHTML="<div style=height:86px;background:blue>Test ad</div>";if(location.search.includes("format="))window.paintAd()'})
+  return route.fulfill({contentType:'application/javascript',body:'window.paintAd=()=>document.body.innerHTML="<div style=height:86px;background:blue>Test ad</div>";'})
  })
  await page.clock.install()
  await page.goto('https://test.local/')
@@ -29,7 +29,19 @@ for(const [file,width,userAgent] of [['app',360,'GyroAndroid'],['app',1280,'Gyro
  const banner=page.locator('aside:not(.banner-empty) iframe')
  await advance(1500)
  await advance(6000)
- if(native) await page.locator('.gyro-extra.ad-visible button').click({timeout:3000})
+ if(native){
+  await advance(27000)
+  const extra=kind=>page.frames().find(f=>f.url().endsWith('format='+kind))
+  for(const kind of ['push','vignette']){
+   await page.frameLocator('iframe[src*="'+kind+'"]').locator('body').waitFor({state:'attached',timeout:3000})
+   assert(extra(kind))
+  }
+  await extra('push').evaluate(()=>window.paintAd())
+  await advance(500)
+  await page.locator('.gyro-extra.ad-visible button').click({timeout:3000})
+  await advance(22000)
+  await extra('vignette').evaluate(()=>window.paintAd())
+ }
  await advance(1200)
  await advance(26000)
  if(native) await page.locator('dialog[open] button').click({timeout:3000})
