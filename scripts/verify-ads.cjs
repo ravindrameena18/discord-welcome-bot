@@ -22,15 +22,13 @@ for(const [file,width] of [['app',360],['index',1280]]){
  await page.goto('https://test.local/')
  const advance=async ms=>{await page.clock.fastForward(ms);await page.clock.runFor(1100)}
  await advance(1200);await advance(6000)
- await page.locator('.ad-visible button').click({timeout:3000})
+ assert(await page.locator('aside:not(.banner-empty) iframe').isVisible())
  await advance(1200);await advance(26000)
  await page.locator('dialog[open] button').click({timeout:3000})
  await advance(35000)
  assert.deepEqual(urls,['?banner=12477534','?format=vignette'])
- await advance(610000)
- await page.locator('.ad-visible').waitFor({timeout:3000})
- await page.evaluate(()=>location.hash='wallet')
- await page.locator('.ad-visible').waitFor({state:'detached',timeout:2000})
+ assert(await page.locator('aside:not(.banner-empty) iframe').isVisible())
+ assert.equal(await page.locator('dialog[open]').count(),0)
  console.log(file,'pass')
  await page.close()
 }

@@ -1,27 +1,36 @@
 .gyro-banner {
-    position:fixed;top:calc(5rem + env(safe-area-inset-top));right:max(10px,calc((100vw - 76rem)/2));
-    width:min(400px,calc(100% - 20px));z-index:30;opacity:0;pointer-events:none;
-    background:#191c27;border:1px solid #393e50;border-radius:14px;overflow:hidden;
-    box-shadow:0 10px 34px #0007;
+    width:min(100%,420px);
+    min-width:0;
+    margin:0 auto;
+    text-align:center;
+    isolation:isolate;
 }
-.gyro-banner.ad-pending{opacity:1;background:transparent;border-color:transparent;box-shadow:none}
-.gyro-banner.ad-pending .ad-bar{visibility:hidden}
-.gyro-banner.ad-visible{opacity:1;pointer-events:auto}
-.ad-bar{display:flex;align-items:center;justify-content:space-between;padding:0 8px 0 14px}
-.ad-bar small{color:#c1c6d6;font:600 10px system-ui;letter-spacing:.12em}
-.ad-bar button{color:white;background:transparent;border:none;min-height:40px;padding:0 10px;cursor:pointer;font:600 14px system-ui}
-.banner-window{overflow:hidden;height:var(--visible-height,auto)}
-.gyro-banner iframe{display:block;width:100%;height:190px;border:0;transform:translateY(var(--banner-offset,0px));color-scheme:light}
-dialog.ad-popup{position:fixed;inset:0;margin:auto;padding:0;width:min(460px,94vw);max-width:94vw;max-height:95dvh;border:0;border-radius:14px;background:transparent}
-dialog.ad-popup:not([open]){display:block;pointer-events:none;z-index:30}
-dialog.ad-popup::backdrop{background:#050712af}
-.ad-popup .gyro-banner{position:static;width:100%}
-.ad-popup .banner-window{height:auto}
-.ad-popup iframe{height:min(460px,calc(90dvh - 48px));transform:none}
-@media(max-width:599px){.gyro-banner:not(.ad-popup-content) iframe{height:156px}}
+/* Keep the provider viewport stable even when its visible area is empty. */
+.gyro-banner.banner-empty {position:absolute;overflow:hidden;height:0;pointer-events:none}
+.gyro-banner.banner-empty small {display:none}
+.banner-window {overflow:hidden;height:var(--visible-height,auto)}
+.banner-window iframe {transform:translateY(var(--banner-offset,0px))}
+.gyro-banner small {display:block;color:#a4aec1;font:600 10px/18px system-ui;letter-spacing:.12em}
+.gyro-banner iframe {display:block;width:100%;height:156px;border:0;background:transparent;color-scheme:light}
+.hero + .gyro-banner:not(.banner-empty) {margin-block:18px}
+@media(min-width:600px){.gyro-banner iframe{height:190px}}
 @media(max-width:760px){
     #home-status-cards .home-status-card{grid-template-columns:auto auto;grid-template-rows:22px auto auto;justify-content:center;align-content:center;gap:1px 6px;min-height:0;padding:6px 2px}
     #home-status-cards .home-status-icon{grid-area:1/1;justify-self:end;width:21px;height:21px;font-size:12px;border-radius:7px}
     #home-status-cards .home-status-count{grid-area:1/2;justify-self:start}
     #home-status-cards .home-status-title,#home-status-cards .home-status-description{grid-column:1/-1;justify-self:center;line-height:1.35}
 }
+
+.ad-bar{display:flex;align-items:center;justify-content:space-between;padding:0 8px 0 14px}
+.ad-bar small{color:#c1c6d6;font:600 10px system-ui;letter-spacing:.12em}
+.ad-bar button{color:white;background:transparent;border:none;min-height:40px;padding:0 10px;cursor:pointer;font:600 14px system-ui}
+dialog.ad-popup{position:fixed;inset:0;margin:auto;padding:0;width:min(460px,94vw);max-width:94vw;max-height:95dvh;border:0;border-radius:14px;background:transparent}
+dialog.ad-popup:not([open]){display:block;pointer-events:none;z-index:30}
+dialog.ad-popup::backdrop{background:#050712af}
+.ad-popup .gyro-banner{position:static;width:100%}
+.ad-popup .banner-window{height:auto}
+.ad-popup iframe{height:min(460px,calc(90dvh - 48px));transform:none}
+
+.ad-popup:not([open]) .ad-bar{visibility:hidden}
+.ad-popup[open]{background:#191c27;color:white;border:1px solid #393e50}
+.ad-popup .gyro-banner iframe{height:min(460px,calc(90dvh - 48px))}
