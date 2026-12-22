@@ -9,11 +9,11 @@
     frame.allow = "camera 'none'; microphone 'none'; geolocation 'none'; payment 'none'; clipboard-read 'none'; clipboard-write 'none'; autoplay 'none'; fullscreen 'none'";
     const close = slot.querySelector("button");
     const origin = "https://gyro-esports-offers.onrender.com";
-    const player = document.body.classList.contains("player-page");
+
     const now = Date.now;
     const minute = 60000;
     const eligible = () => !document.hidden && !document.body.classList.contains("is-booting") &&
-        (!player ? (!location.hash || location.hash === "#home") : (!location.hash || location.hash === "#home") && !document.querySelector("#home").hidden) &&
+        (!location.hash || location.hash === "#home") && !document.querySelector("#home").hidden &&
         !document.querySelector("dialog[open], input:focus, textarea:focus, select:focus") && scrollY < 80;
     function due(key, delay) {
         try { return now() - Number(localStorage.getItem(key)) >= delay; }
@@ -33,7 +33,6 @@
         frame.removeAttribute("src");
         slot.remove();
         popup.remove();
-        started = 0;
     }
     close.onclick = dismiss;
     popup.addEventListener("cancel", dismiss);
@@ -53,11 +52,16 @@
         slot.classList.add("ad-pending");
         if (!modal) document.body.append(slot);
         frame.src = origin + "/extra.html?format=" + (modal ? "vignette" : "push");
-        timeout = setTimeout(dismiss, 12000);
+        timeout = setTimeout(dismiss, 20000);
     }
     window.addEventListener("message", event => {
         if (!active || event.origin !== origin || event.source !== frame.contentWindow ||
-            event.data?.type !== "gyro-extra-size") return;
+            !event.data) return;
+        if (event.data.type === "gyro-extra-status") {
+            if (event.data.state === "unavailable" && !shown) dismiss();
+            return;
+        }
+        if (event.data.type !== "gyro-extra-size") return;
         const {top,bottom} = event.data;
         if (!Number.isInteger(top) || !Number.isInteger(bottom) || top < 0 || bottom < top) return;
         if (bottom === top) {
@@ -98,8 +102,7 @@
         if (!started) started = now();
         if (now()-started >= 25000 && !attempted.has(true) && due("gyro.extraVignette.last",20*minute)) show(true);
         else if (now()-started >= 5000 && !attempted.has(false) && due("gyro.extraPush.last",10*minute)) show(false);
-        else return;
-        started = 0;
+
     }
     window.addEventListener("pagehide", dismiss);
     window.addEventListener("hashchange", check);

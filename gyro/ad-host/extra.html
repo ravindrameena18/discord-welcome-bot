@@ -7,8 +7,6 @@
 <meta name="referrer" content="origin">
 <title>GYRO advertisement</title>
 <style>html,body{margin:0;overflow:hidden;background:transparent}</style>
-</head>
-<body>
 <script>
 if (window.parent !== window && ["?format=vignette","?format=push"].includes(location.search)) {
     const tag = document.createElement("script");
@@ -19,8 +17,15 @@ if (window.parent !== window && ["?format=vignette","?format=push"].includes(loc
         tag.dataset.zone = "12544445";
         tag.src = "https://nap5k.com/tag.min.js";
     }
+    const format = location.search === "?format=vignette" ? "Vignette" : "In-page push";
+    const report = state => {
+        document.title = format + " advertisement - " + state;
+        parent.postMessage({type:"gyro-extra-status", state}, "https://discord-welcome-bot-nnox.onrender.com");
+    };
+    tag.onload = () => report("loaded");
+    tag.onerror = () => report("unavailable");
     document.head.appendChild(tag);
 }
 </script>
 <script defer src="/extra-size.js?v=1"></script>
-</body></html>
+</head><body></body></html>
