@@ -1944,22 +1944,22 @@ select("room-history").addEventListener("click", () => {
     const content = element("div", undefined, "match-history-list");
     const tabs = element("div", undefined, "match-history-tabs");
     let activeFilter = "all";
+    const isTournamentComplete = match => match.status === "closed";
+    const isTournamentUpcoming = match => ["pending", "approved"].includes(match.status);
     const renderHistory = () => {
         content.replaceChildren();
-        const isTournamentComplete = match => match.status === "closed" || match.status === "rejected";
-        const isTournamentUpcoming = match => !isTournamentComplete(match);
         const filteredHistory = history.filter(match => activeFilter === "all" || (activeFilter === "completed" ? isTournamentComplete(match) : isTournamentUpcoming(match)));
         if (!filteredHistory.length) {
             content.append(element("p", history.length ? "No tournaments in this section." : "You do not have any room entries yet.", "match-history-empty"));
             return;
         }
-        const statuses = { pending: "Awaiting approval", approved: "Approved · RSVP open", ongoing: "Approved · Match ongoing", closed: "Approved · Tournament completed", rejected: "Not approved" };
+        const statuses = { cancelled: "Tournament cancelled", pending: "Awaiting approval", approved: "Approved · RSVP open", ongoing: "Approved · Match ongoing", closed: "Approved · Tournament completed", rejected: "Not approved" };
         for (const match of filteredHistory) {
             const card = element("article", undefined, "match-history-item");
             const info = element("div", undefined, "match-history-info");
             const tournamentComplete = isTournamentComplete(match);
-            const badgeText = match.status === "rejected" ? "Declined" : tournamentComplete ? "Completed" : match.status === "pending" ? "Pending" : "Upcoming";
-            const badgeTone = match.status === "rejected" ? "rejected" : tournamentComplete ? "completed" : "upcoming";
+            const badgeText = match.status === "cancelled" ? "Cancelled" : match.status === "ongoing" ? "Ongoing" : match.status === "rejected" ? "Declined" : tournamentComplete ? "Completed" : match.status === "pending" ? "Pending" : "Upcoming";
+            const badgeTone = ["rejected","cancelled"].includes(match.status) ? "rejected" : tournamentComplete ? "completed" : "upcoming";
             const badge = element("span", badgeText, "match-history-badge " + badgeTone);
             card.append(element("h3", match.name), badge);
             info.append(element("p", date.format(new Date(match.startsAt)) + " IST", "match-history-meta"));
@@ -1971,8 +1971,8 @@ select("room-history").addEventListener("click", () => {
             content.append(card);
         }
     };
-    const completedCount = history.filter(match => match.status === "closed" || match.status === "rejected").length;
-    const upcomingCount = history.length - completedCount;
+    const completedCount = history.filter(isTournamentComplete).length;
+    const upcomingCount = history.filter(isTournamentUpcoming).length;
     for (const [filter, label] of [["all", "All (" + history.length + ")"], ["completed", "Completed (" + completedCount + ")"], ["upcoming", "Upcoming (" + upcomingCount + ")"]]) {
         const tab = button(label, () => {
             activeFilter = filter;

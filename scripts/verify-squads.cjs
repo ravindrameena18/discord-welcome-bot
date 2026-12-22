@@ -440,6 +440,22 @@ try{
  await chat(1,squad,400)
  await act(1,'send',squad,{text:'Removed'},400)
  await page.setViewportSize({width:390,height:844})
+ await page.goto(origin+'/gyro/app.html#home')
+ await page.waitForFunction(()=>dashboard?.username)
+ await page.evaluate(()=>{
+  dashboard.matchHistory=['closed','rejected','cancelled','ongoing','approved','pending'].map((status,i)=>({
+   status,name:status,startsAt:new Date().toISOString(),tournamentId:String(i),entryFee:30
+  }))
+  document.querySelector('#room-history').click()
+ })
+ const historyTabs=page.locator('.match-history-tab')
+ assert.deepEqual(await historyTabs.allTextContents(),['All (6)','Completed (1)','Upcoming (2)'])
+ const badges=page.locator('.match-history-badge')
+ assert.deepEqual(await badges.allTextContents(),['Completed','Declined','Cancelled','Ongoing','Upcoming','Pending'])
+ await historyTabs.nth(1).click()
+ assert.deepEqual(await badges.allTextContents(),['Completed'])
+ await historyTabs.nth(2).click()
+ assert.equal(await badges.count(),2)
  await page.goto(origin+'/gyro/')
  await page.locator('[data-dialog=rules]').first().click()
  await page.locator('dialog[open]').waitFor()

@@ -110,6 +110,7 @@ h1, h2, h3, p { margin: 0 0 .75rem; overflow-wrap: anywhere; }
 @media (prefers-reduced-motion: reduce) { .profile-tool, .profile-tool-arrow { transition: none; } }
 .match-history-list { display: grid; gap: .65rem; max-height: min(65vh, 36rem); overflow-y: auto; padding-right: .45rem; scrollbar-width: thin; scrollbar-color: #555b70 transparent; }
 .match-history-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem;margin-bottom:.8rem}
+.match-history-tabs .match-history-tab:not(.is-selected){background:#191e2b;color:#d6dceb;border:1px solid #394155}
 .match-history-tab{min-height:2.8rem;padding:.4rem;font-size:.8rem}
 .match-history-tab.is-selected{border-color:#eac02d;background:linear-gradient(110deg,#ffd21e,#ffb900);color:#19130a}
 .match-history-empty{padding:1rem;color:var(--muted);text-align:center}

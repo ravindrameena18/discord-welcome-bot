@@ -136,6 +136,7 @@ public final class LauncherActivity extends Activity {
         }
         try {
             web = new WebView(this);
+            web.setBackgroundColor(GYRO_BACKGROUND);
             web.setVerticalScrollBarEnabled(false);
             web.setHorizontalScrollBarEnabled(false);
         } catch (RuntimeException error) {
@@ -175,6 +176,9 @@ public final class LauncherActivity extends Activity {
                 }
             }
         });
+        final android.widget.ProgressBar startup = new android.widget.ProgressBar(this);
+        startup.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(0xffffda81));
+        startup.setContentDescription("Loading Gyro");
         web.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
@@ -184,6 +188,7 @@ public final class LauncherActivity extends Activity {
             @Override
             public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
                 if (!request.isForMainFrame() || !isPlayerPage(request.getUrl())) return;
+                startup.setVisibility(View.GONE);
                 int code = error.getErrorCode();
                 boolean transientError = code == ERROR_HOST_LOOKUP || code == ERROR_CONNECT ||
                     code == ERROR_TIMEOUT || code == ERROR_IO || code == ERROR_UNKNOWN;
@@ -202,6 +207,7 @@ public final class LauncherActivity extends Activity {
 
             @Override
             public void onPageCommitVisible(WebView view, String url) {
+                startup.setVisibility(View.GONE);
                 Uri page = Uri.parse(url);
                 if (retryPage == null && isPlayerPage(page)) {
                     retryDelayMillis = FIRST_RETRY_MS;
@@ -231,6 +237,8 @@ public final class LauncherActivity extends Activity {
         FrameLayout webLayer = new FrameLayout(this);
         webLayer.addView(web, new FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        webLayer.addView(startup, new FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, android.view.Gravity.CENTER));
         layout.addView(webLayer, new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
         setContentView(layout);

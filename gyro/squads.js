@@ -24,10 +24,13 @@ function card(p,inside=false){
     return {id:String(p._id),ign:p.ign,role:p.role,lang:p.lang,mic:p.mic,
         uid:inside||p.publicUid!==false?p.uid:undefined,rank:inside||p.publicRank!==false?p.rank:undefined};
 }
-async function directory(guild,me,q,blocked,offset){
+async function directory(guild,me,q,offset){
     const {Preferences}=require("./chat");
     const id=String(me._id);
-    const denied=await Preferences.find({$or:[{_id:id},{blocked:id}]}).select("blocked").lean();
+    const [denied, blocked] = await Promise.all([
+        Preferences.find({$or:[{_id:id},{blocked:id}]}).select("blocked").lean(),
+        Block.distinct("userId",{guildId:guild})
+    ]);
     const excluded=denied.flatMap(p=>p._id===id?p.blocked||[]:[p._id]).map(String);
     const match={owner:{$nin:[me.owner,...blocked]},"profileId":{$nin:excluded}};
     for(const k of ["role","lang"])if(choices[k].includes(q[k]))match[k]=q[k];
@@ -65,16 +68,23 @@ async function directory(guild,me,q,blocked,offset){
 }
 async function finder(guild,me,q){
     const id=String(me._id);
-    const mine=await Team.findOne({guild,members:id}).lean();
-    const blocked=await Block.distinct("userId",{guildId:guild});
+    const all = !q.view;
+    const mineQuery = Team.findOne({guild,members:id}).lean().exec();
+    const peopleQuery = mineQuery.then(mine => {
+        if (!mine || q.view === "teams") return [];
+        const ids = [...mine.members];
+        if (mine.captain === id) ids.push(...mine.requests,...mine.invites);
+        return Profile.find({guild,_id:{$in:ids}}).lean();
+    });
     const offset=Math.max(0,Math.min(100000,parseInt(q.page,10)||0))*24;
-    const [players,teams,incoming]=await Promise.all([
-        q.view && q.view!=="players"?[]:directory(guild,me,q,blocked,offset),
-        Team.find({guild,"members.4":{$exists:false},members:{$ne:id}}).sort({_id:-1}).skip(offset).limit(25).lean(),
-        Team.find({guild,invites:id,"members.4":{$exists:false}}).limit(100).lean()
+    const [mine,people,players,teams,incoming]=await Promise.all([
+        mineQuery, peopleQuery,
+        all || q.view==="players" ? directory(guild,me,q,offset) : [],
+        !all && q.view!=="teams" ? [] : Team.find({guild,"members.4":{$exists:false},members:{$ne:id}}).sort({_id:-1}).skip(offset).limit(25).lean(),
+        !all && q.view!=="requests" ? [] : Team.find({guild,invites:id,"members.4":{$exists:false}}).limit(100).lean()
     ]);
     const captain=mine?.captain===id;
-    const people=mine?await Profile.find({guild,_id:{$in:[...mine.members,...(captain?[...mine.requests,...mine.invites]:[])]}}).lean():[];
+
     const refs=new Map(people.map(p=>[String(p._id),p]));
     const project=(ids,inside=false)=>ids.map(k=>refs.get(k)).filter(Boolean).map(p=>card(p,inside));
     const brief=t=>({id:String(t._id),name:t.name,size:t.members.length,requested:t.requests.includes(id)});
@@ -155,8 +165,10 @@ function mount(api,guild){
  require("./chat").mount(router,guild,Profile,Team);
  router.get("/profile",async(req,res)=>{
     const {owner,guild:g,__v,createdAt,updatedAt,...profile}=req.player;
-    const account=await Account.findById(owner).select("email emailVerifiedAt phone").lean();
-    const t=await Team.findOne({guild,members:String(profile._id)}).lean();
+    const [account,t]=await Promise.all([
+        Account.findById(owner).select("email emailVerifiedAt phone").lean(),
+        Team.findOne({guild,members:String(profile._id)}).lean()
+    ]);
     const mates=t?.captain===String(profile._id)?await Profile.find({guild,_id:{$in:t.members.slice(1)}}).select("ign uid").lean():[];
     res.json({profile:{publicUid:true,publicRank:true,...profile,looking:true,invites:true},verified:!!account?.emailVerifiedAt,phone:account?.phone?.slice(-4),email:account?.email,
         mates:t?.members.slice(1).map(id=>mates.find(m=>String(m._id)===id)).filter(Boolean).map(m=>card(m,true))||[]});

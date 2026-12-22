@@ -113,12 +113,18 @@ function mountGyro(app, client) {
     });
     app.use("/gyro/api", api);
     // Compress only public, fixed assets once per process. Never include account responses.
-    for (const file of ["app.js", "gyro.css", "app.html", "index.html"]) {
+    const assetVersions = {
+        "app.js": "connect-5", "gyro.css": "web-47",
+        "settings.js": "21", "settings.css": "4", "dialog-back.js": "3",
+        "chat.js": "9", "chat.css": "6", "finder.css": "7",
+        "banner.css": "4", "banner.js": "4"
+    };
+    for (const file of [...Object.keys(assetVersions), "app.html", "index.html"]) {
         const compressed = gzipSync(readFileSync(path.join(publicDir, file)));
         const routes = ["/gyro/" + file];
         if (file === "index.html") routes.push("/gyro/");
         app.get(routes, (req, res, next) => {
-            const version = { "app.js": "connect-4", "gyro.css": "web-46" }[file];
+            const version = assetVersions[file];
             if (version && req.query.v === version) res.set("Cache-Control", "public, max-age=86400, immutable");
             res.vary("Accept-Encoding");
             if (req.get("Range") || !req.get("Accept-Encoding") || req.acceptsEncodings("gzip", "identity") !== "gzip") return next();
@@ -190,7 +196,7 @@ function mountGyro(app, client) {
             user ? Tournament.find({
                 guildId,
                 participants: { $elemMatch: { userId: user._id } }
-            }).select("_id name startsAt status completedAt entryType entryFee participants.userId participants.status")
+            }).select("_id name startsAt status completedAt cancelledAt entryType entryFee participants.userId participants.status")
                 .sort({ startsAt: -1 }).limit(100).lean() : [],
             user?.provider === "discord" ? consumeReferralPrompt(guildId, user._id, req.gyroSession._id) : null,
             user ? Tournament.aggregate([
@@ -223,7 +229,7 @@ function mountGyro(app, client) {
             matchHistory: matchHistory.map(tournament => {
                 const entry = tournament.participants.find(player => player.userId === user._id);
                 const lifecycleStatus = effectiveTournamentStatus(tournament);
-                const status = entry?.status === "approved" && ["ongoing", "closed"].includes(lifecycleStatus)
+                const status = tournament.cancelledAt ? "cancelled" : entry?.status === "approved" && ["ongoing", "closed"].includes(lifecycleStatus)
                     ? lifecycleStatus
                     : entry?.status || "unknown";
                 return {

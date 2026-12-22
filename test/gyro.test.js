@@ -391,8 +391,9 @@ test("player shell compresses static files while keeping HTML fresh and asset ve
     const host = await serve(t, app);
     const html = await (await fetch(host + "/gyro/app.html")).text();
     const worker = await (await fetch(host + "/gyro/sw.js")).text();
-    const assets = html.match(/\/gyro\/(?:app\.js|gyro\.css)\?v=[\w-]+/g);
-    assert.equal(assets.length, 2);
+    const assets = html.match(/\/gyro\/(?:app\.js|gyro\.css|settings\.js|settings\.css|chat\.js|chat\.css|dialog-back\.js|banner\.js|banner\.css)\?v=[\w-]+/g);
+    assert.equal(assets.length, 9);
+    assets.push("/gyro/finder.css?v=7");
     for (const path of ["/gyro/", "/gyro/app.html", ...assets]) {
         const get = encoding => fetch(host + path, { headers: { "Accept-Encoding": encoding } });
         const [plain, zipped] = await Promise.all([get("identity"), get("gzip")]);
