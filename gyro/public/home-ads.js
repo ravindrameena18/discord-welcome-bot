@@ -1,6 +1,7 @@
 (() => {
     if (!document.body.classList.contains("player-page") || !/GyroAndroid|GyroWindows/.test(navigator.userAgent)) return;
-    const origin = "https://gyro-esports-offers.onrender.com";
+    if (window.gyroHomeAdsStarted) return;
+    window.gyroHomeAdsStarted = true;
 
     const now = Date.now;
     const minute = 60000;
@@ -19,7 +20,7 @@
         slot.className = "gyro-extra";
         slot.inert = true;
         slot.setAttribute("aria-label", "Advertisement");
-        slot.innerHTML = '<div class="extra-bar"><small>ADVERTISEMENT</small><button type="button" aria-label="Close advertisement">Close &times;</button></div><div class="extra-window"><iframe title="Advertisement" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox" referrerpolicy="origin"></iframe></div>';
+        slot.innerHTML = '<div class="extra-bar"><small>ADVERTISEMENT</small><button type="button" aria-label="Close advertisement">Close &times;</button></div><div class="extra-window"><iframe title="Advertisement" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerpolicy="origin"></iframe></div>';
         const frame = slot.querySelector("iframe");
         frame.allow = "camera 'none'; microphone 'none'; geolocation 'none'; payment 'none'; clipboard-read 'none'; clipboard-write 'none'; autoplay 'none'; fullscreen 'none'";
         const close = slot.querySelector("button");
@@ -40,7 +41,7 @@
         popup.addEventListener("cancel", dismiss);
         popup.addEventListener("close", () => { if (active) dismiss(); });
         function show() {
-            frame.src = origin + "/extra.html?format=" + (modal ? "vignette" : "push");
+            frame.src = "/gyro/native-ad?format=" + (modal ? "vignette" : "push");
             attempted = true;
             active = true;
             slot.classList.toggle("gyro-extra-popup-content", modal);
@@ -54,16 +55,10 @@
             frame.tabIndex = -1;
             slot.classList.add("ad-pending");
             if (!modal) document.body.append(slot);
-
-
         }
         window.addEventListener("message", event => {
-            if (!active || event.origin !== origin || event.source !== frame.contentWindow ||
+            if (!active || event.origin !== "null" || event.source !== frame.contentWindow ||
                 !event.data) return;
-            if (event.data.type === "gyro-extra-status") {
-                if (event.data.state === "unavailable" && !shown) dismiss();
-                return;
-            }
             if (event.data.type !== "gyro-extra-size") return;
             const {top,bottom} = event.data;
             if (!Number.isInteger(top) || !Number.isInteger(bottom) || top < 0 || bottom < top) return;
@@ -93,6 +88,7 @@
         return {
             stop() {
                 if (active) dismiss();
+                if (location.hash && location.hash !== "#home") attempted = false;
             },
             start() {
                 if (attempted || active) return;

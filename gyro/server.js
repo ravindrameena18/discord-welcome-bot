@@ -99,6 +99,30 @@ function mountGyro(app, client) {
         });
         next();
     });
+    // This route must never share the authenticated player's scripting origin.
+    const nativeAgent = req => /\b(?:GyroAndroid|GyroWindows)\b/.test(req.get("User-Agent") || "");
+    const nativeFrame = "https://discord-welcome-bot-nnox.onrender.com/gyro/native-ad";
+    app.get("/gyro/native-ad", (req, res) => {
+        res.vary("User-Agent").vary("Sec-Fetch-Dest").set("Cache-Control", "no-store");
+        const push = req.query.format === "push";
+        if (!nativeAgent(req) || req.get("Sec-Fetch-Dest") !== "iframe" ||
+            (!push && req.query.format !== "vignette")) return res.sendStatus(404);
+        const tag = push
+            ? '<script data-zone="12544445" src="https://nap5k.com/tag.min.js" async></script>'
+            : '<script data-zone="12481995" src="https://n6wxm.com/vignette.min.js" async></script>';
+        res.set({
+            "X-Frame-Options": "SAMEORIGIN",
+            "Content-Security-Policy": "sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox; frame-ancestors 'self'; base-uri 'none'; object-src 'none'; form-action 'none'",
+            "Referrer-Policy": "origin"
+        });
+        res.type("html").send('<!doctype html><html lang="en"><head><meta charset="utf-8">' +
+            '<meta name="viewport" content="width=device-width,initial-scale=1"><title>Advertisement</title>' +
+            '<style>html,body{margin:0;overflow:hidden;background:transparent}</style>' +
+            '<script src="/gyro/native-size.js?v=1" defer></script>' + tag + '</head><body></body></html>');
+    });
+    app.get("/gyro/native-size.js", (req, res) => {
+        res.sendFile("extra-size.js", { root: path.join(__dirname, "ad-host") });
+    });
     app.get("/google6a751ae7960e89fb.html", (req, res) => res.type("text/plain").send("google-site-verification: google6a751ae7960e89fb.html"));
     app.get("/", (req, res) => res.redirect("/gyro/"));
     app.get("/health", (req, res) => res.send("Discord Bot is running!"));
@@ -106,7 +130,8 @@ function mountGyro(app, client) {
     app.get(["/gyro/app.html", "/gyro/", "/gyro/index.html", "/gyro/sw.js"], (req, res, next) => {
         res.vary("User-Agent");
         if (req.path !== "/gyro/sw.js") {
-            res.set("Content-Security-Policy", "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; frame-src https://gyro-esports-offers.onrender.com; img-src 'self' blob:; form-action 'self'; object-src 'none'");
+            const extra = req.path === "/gyro/app.html" && nativeAgent(req) ? " " + nativeFrame : "";
+            res.set("Content-Security-Policy", "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; frame-src https://gyro-esports-offers.onrender.com" + extra + "; img-src 'self' blob:; form-action 'self'; object-src 'none'");
         }
         res.set("Cache-Control", "no-store");
         next();
@@ -117,7 +142,7 @@ function mountGyro(app, client) {
         "app.js": "connect-7", "gyro.css": "web-49",
         "settings.js": "22", "settings.css": "4", "dialog-back.js": "3",
         "chat.js": "9", "chat.css": "6", "finder.css": "7",
-        "home-ads.css": "1", "home-ads.js": "5", "banner.css": "8", "banner.js": "8"
+        "home-ads.css": "1", "home-ads.js": "6", "banner.css": "8", "banner.js": "8"
     };
     for (const file of [...Object.keys(assetVersions), "app.html", "index.html"]) {
         const compressed = gzipSync(readFileSync(path.join(publicDir, file)));

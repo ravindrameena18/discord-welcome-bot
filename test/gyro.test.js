@@ -54,7 +54,7 @@ test("Gyro pages load and wallet and room routes require authorization", async t
     assert.match(page.headers.get("content-security-policy"), /frame-ancestors 'none'/);
     const android = await fetch(host + "/gyro/app.html", { headers: { "User-Agent": "GyroAndroid" } });
     const policy = android.headers.get("content-security-policy");
-    assert.ok(policy.includes("frame-src https://gyro-esports-offers.onrender.com;"));
+    assert.ok(policy.includes("frame-src https://gyro-esports-offers.onrender.com https://discord-welcome-bot-nnox.onrender.com/gyro/native-ad;"));
     assert.doesNotMatch(policy, /unsafe-eval|unsafe-inline/);
     assert.match(android.headers.get("vary"), /User-Agent/i);
     const rooms = await fetch(host + "/gyro/api/room-alerts");
@@ -367,7 +367,8 @@ test("only landing and player home permit one isolated banner across web and nat
             assert.equal(response.status, 200);
             const banner = ["/gyro/", "/gyro/index.html", "/gyro/app.html"].includes(path);
             const origin = "https://gyro-esports-offers.onrender.com";
-            assert.ok(response.headers.get("content-security-policy").includes("frame-src " + (banner ? origin : "'none'") + ";"));
+            const extra = path === "/gyro/app.html" && agent.startsWith("Gyro") ? " https://discord-welcome-bot-nnox.onrender.com/gyro/native-ad" : "";
+            assert.ok(response.headers.get("content-security-policy").includes("frame-src " + (banner ? origin + extra : "'none'") + ";"));
             const html = await response.text();
             assert.doesNotMatch(html, /openinapp|uplcm|vignette|popunder|<script[^>]+src="https?:|offers\.js|gyro-sponsor/i);
             assert.equal((html.match(/<iframe/g) || []).length, banner ? 1 : 0);
