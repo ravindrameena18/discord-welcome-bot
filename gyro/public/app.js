@@ -1895,14 +1895,14 @@ select("profile-redeem").addEventListener("click", () => select("redeem-campaign
 select("wallet-redeem").addEventListener("click", () => select("redeem-campaign-code").click());
 select("wallet-referral").addEventListener("click", referralDialog);
 function walletRecord(item) {
-    const titles = {deposit:"Deposit", withdrawal:"Withdrawal", tournament_entry:"Tournament entry", tournament_win:"Prize", referral_reward:"Locked referral bonus", campaign_reward:"Campaign bonus"};
+    const titles = {deposit:"Deposit", withdrawal:"Withdrawal", tournament_entry:"Tournament entry", tournament_win:"Prize", referral_reward:"Locked referral bonus", campaign_reward:"Campaign bonus", staff_deduction:"Cut Staff"};
     const title = item.id?.startsWith("deposit-commission:") ? "Locked deposit commission" : item.tournamentName || titles[item.kind];
-    const debit = ["withdrawal","tournament_entry"].includes(item.kind);
+    const debit = ["withdrawal","tournament_entry","staff_deduction"].includes(item.kind);
     const settled = ["approved","paid"].includes(item.status);
     const tone = settled ? "success" : item.status === "rejected" ? "declined" : "waiting";
     const row = element("article", undefined, "cash-row " + tone);
     const icon = element("span");
-    const key = item.kind === "tournament_win" ? "crown" : item.kind;
+    const key = item.kind === "tournament_win" ? "crown" : item.kind === "staff_deduction" ? "withdrawal" : item.kind;
     if (Object.hasOwn(titles,item.kind)) icon.innerHTML = '<svg aria-hidden="true"><use href="#cash-'+key+'"/></svg>';
     const copy = element("div");
     copy.append(element("strong",title));

@@ -483,8 +483,89 @@
     renderCampaignRecipientPicker();
   }
 
+  function setupDeduction() {
+    const lookup = $("#deduct-lookup"), form = $("#deduct-form");
+    const phone = lookup.elements.phone, find = lookup.querySelector("button");
+    const amount = form.elements.amount, reason = form.elements.reason;
+    const preview = form.querySelector("output"), confirm = form.querySelector('[type="button"]');
+    const review = form.querySelector('[type="submit"]'), status = $("#deduct-status");
+    const endpoint = "/campaigns/wallet-deduction";
+    let snapshot, pending;
+    function resetPreview() {
+      pending = null;
+      preview.textContent = "";
+      confirm.hidden = true;
+      review.hidden = false;
+    }
+    function clear() {
+      snapshot = null;
+      form.hidden = true;
+      form.reset();
+      status.textContent = "";
+      resetPreview();
+    }
+    phone.oninput = clear;
+    lookup.onsubmit = async event => {
+      event.preventDefault();
+      if (find.disabled) return;
+      clear();
+      find.disabled = phone.disabled = true;
+      try {
+        const result = await api(endpoint+"/lookup",{method:"POST",body:{phone:phone.value}});
+        if (!form.isConnected) return;
+        snapshot = {...result, number:phone.value};
+        status.textContent = result.name+" · "+result.phone+" · Total "+currency(result.total)+
+          " (Bonus "+currency(result.bonus)+" · Locked "+currency(result.locked)+" · Withdrawable "+currency(result.cash)+")";
+        if (result.total === 0) {
+          status.textContent += " · Nothing to deduct.";
+          return;
+        }
+        form.hidden = false;
+        amount.max = String(result.total);
+        amount.focus();
+      } catch (error) { showMessage(error.message); }
+      finally { find.disabled = phone.disabled = false; }
+    };
+    form.oninput = resetPreview;
+    form.onsubmit = event => {
+      event.preventDefault();
+      if (!snapshot || snapshot.number !== phone.value || confirm.disabled) return;
+      const value = amount.valueAsNumber;
+      if (!Number.isSafeInteger(value) || value < 1 || value > snapshot.total || reason.value.trim().length < 3)
+        return showMessage("Enter a valid amount and a reason of at least 3 characters.");
+      const bonus = Math.min(value,snapshot.bonus);
+      const locked = Math.min(value-bonus,snapshot.locked);
+      const {number,nonce,token,expires} = snapshot;
+      pending = {phone:number,nonce,token,expires,amount:value,reason:reason.value.trim(),confirmed:true};
+      preview.textContent = "Deduct "+currency(value)+" from "+snapshot.name+"? Bonus "+currency(bonus)+
+        " · Locked "+currency(locked)+" · Withdrawable "+currency(value-bonus-locked)+
+        " · Remaining "+currency(snapshot.total-value)+" · History label: Cut Staff";
+      review.hidden = true;
+      confirm.hidden = false;
+      confirm.textContent = "Confirm deduction of "+currency(value);
+    };
+    confirm.onclick = async () => {
+      if (!pending || confirm.disabled || pending.phone !== phone.value ||
+          pending.amount !== amount.valueAsNumber || pending.reason !== reason.value.trim()) return;
+      confirm.disabled = find.disabled = phone.disabled = amount.disabled = reason.disabled = true;
+      try {
+        const result = await api(endpoint,{method:"POST",body:pending});
+        clear();
+        lookup.reset();
+        status.textContent = "Deducted "+currency(result.amount)+" · Remaining "+currency(result.remaining);
+      } catch (error) {
+        clear();
+        showMessage(error.message+" Check wallet history before retrying.");
+      } finally {
+        confirm.disabled = find.disabled = phone.disabled = amount.disabled = reason.disabled = false;
+      }
+    };
+  }
+
+
   async function renderCampaigns() {
     const root = $("#view-root");
+    const deductActive = state.campaignTab === "deduct";
     const closeActive = state.campaignTab === "close";
     const codesActive = state.campaignTab === "codes", bonusActive = state.campaignTab === "bonus";
     const notifyActive = state.campaignTab === "notify";
@@ -494,7 +575,24 @@
         <button class="campaign-tab ${codesActive ? "active" : ""}" type="button" role="tab" aria-selected="${codesActive}" data-campaign-tab="codes">Redeem codes</button>
         <button class="campaign-tab ${bonusActive ? "active" : ""}" type="button" role="tab" aria-selected="${bonusActive}" data-campaign-tab="bonus">Tournament Bonus</button>
         <button class="campaign-tab ${closeActive ? "active" : ""}" type="button" role="tab" aria-selected="${closeActive}" data-campaign-tab="close">Tournament Close</button>
+        <button class="campaign-tab ${deductActive ? "active" : ""}" type="button" role="tab" aria-selected="${deductActive}" data-campaign-tab="deduct">Wallet Deduction</button>
       </div>
+      <section class="panel campaign-panel" ${deductActive ? "" : "hidden"}>
+        <div class="panel-head"><div><div class="panel-title">Wallet Deduction</div>
+          <div class="panel-sub">Only the owner can deduct funds. Players see “Cut Staff” in wallet history.</div></div></div>
+        <form id="deduct-lookup" class="campaign-form campaign-code-form">
+          <label class="field">Registered mobile number<input name="phone" type="tel" required maxlength="24" placeholder="10-digit number or +91" autocomplete="off"></label>
+          <button class="button primary">Find wallet</button>
+          <output id="deduct-status" aria-live="polite"></output>
+        </form>
+        <form id="deduct-form" class="campaign-form campaign-code-form" hidden>
+          <label class="field">Amount to deduct (₹)<input type="number" name="amount" required min="1" step="1"></label>
+          <label class="field">Reason for audit log<input name="reason" minlength="3" maxlength="200" required></label>
+          <button class="button primary" type="submit">Preview deduction</button>
+          <output aria-live="polite"></output>
+          <button class="button danger" type="button" hidden>Confirm deduction</button>
+        </form>
+      </section>
       <div class="panel campaign-panel" ${closeActive ? "" : "hidden"}>
         <div class="panel-head"><div><div class="panel-title">Tournament Close</div>
           <div class="panel-sub">Return paid entry fees as locked tournament credit. Players can only spend it on entries.</div></div></div>
@@ -559,6 +657,7 @@
           <div id="campaign-codes-table" class="table-scroll"><div class="empty">Loading codes…</div></div>
         </section>
       </section>`;
+    if (deductActive) return setupDeduction();
     if (closeActive) {
       const form = $("#close-form"), output = form.querySelector("output");
       const [preview, confirm] = form.querySelectorAll("button");
@@ -1010,7 +1109,7 @@
       ["Referral code used", data.referralCodeUsed || "—"]
     ];
     $("#player-details").innerHTML = `<div class="details-grid">${fields.map(([label,value]) => `<div class="detail"><span class="detail-label">${escapeHtml(label)}</span><span class="detail-value">${escapeHtml(value)}</span></div>`).join("")}</div>
-      <div class="panel"><div class="panel-head"><div><div class="panel-title">Recent wallet activity</div><div class="panel-sub">Deposits show UTR and any locked offer bonus · withdrawals show UPI ID · referral rewards show the invited player</div></div></div><div class="table-scroll">${data.activity.length ? `<table><thead><tr><th>Type</th><th>Amount</th><th>UTR / UPI ID / player</th><th>Status</th><th>Date</th></tr></thead><tbody>${data.activity.map(item => `<tr><td>${escapeHtml(item.kind === "referral_reward" ? "Referral invite" : item.kind.replaceAll("_", " "))}</td><td>${escapeHtml(currency(item.amount) + (item.kind === "deposit" && item.bonusAmount > 0 ? ` + ${currency(item.bonusAmount)} bonus` : ""))}</td><td class="mono">${escapeHtml(item.reference || "—")}</td><td>${statusPill(item.status)}</td><td>${escapeHtml(date(item.createdAt))}</td></tr>`).join("")}</tbody></table>` : `<div class="empty">No wallet activity recorded.</div>`}</div></div>
+      <div class="panel"><div class="panel-head"><div><div class="panel-title">Recent wallet activity</div><div class="panel-sub">Deposits show UTR and any locked offer bonus · withdrawals show UPI ID · referral rewards show the invited player</div></div></div><div class="table-scroll">${data.activity.length ? `<table><thead><tr><th>Type</th><th>Amount</th><th>UTR / UPI ID / player</th><th>Status</th><th>Date</th></tr></thead><tbody>${data.activity.map(item => `<tr><td>${escapeHtml(item.kind === "staff_deduction" ? "Cut Staff" : item.kind === "referral_reward" ? "Referral invite" : item.kind.replaceAll("_", " "))}</td><td>${escapeHtml((item.kind === "staff_deduction" ? "−" : "") + currency(item.amount) + (item.kind === "deposit" && item.bonusAmount > 0 ? ` + ${currency(item.bonusAmount)} bonus` : ""))}</td><td class="mono">${escapeHtml(item.reference || "—")}</td><td>${statusPill(item.status)}</td><td>${escapeHtml(date(item.createdAt))}</td></tr>`).join("")}</tbody></table>` : `<div class="empty">No wallet activity recorded.</div>`}</div></div>
       ${data.accountBlockReason ? `<p class="privacy-note">Block reason: ${escapeHtml(data.accountBlockReason)}</p>` : ""}
       <p class="privacy-note">Opening a player profile is recorded in the admin audit log. Only the latest sign-in IP is retained and replaced at the next sign-in.</p>`;
     if (!playerDialog.open) {
