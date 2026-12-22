@@ -1,4 +1,5 @@
 (() => {
+    if (!document.body.classList.contains("player-page") || !/GyroAndroid|GyroWindows/.test(navigator.userAgent)) return;
     const slot = document.createElement("aside");
     slot.className = "gyro-extra";
     slot.inert = true;
