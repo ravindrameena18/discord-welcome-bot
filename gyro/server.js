@@ -117,7 +117,7 @@ function mountGyro(app, client) {
         "app.js": "connect-7", "gyro.css": "web-49",
         "settings.js": "22", "settings.css": "4", "dialog-back.js": "3",
         "chat.js": "9", "chat.css": "6", "finder.css": "7",
-        "banner.css": "4", "banner.js": "4"
+        "banner.css": "5", "banner.js": "5"
     };
     for (const file of [...Object.keys(assetVersions), "app.html", "index.html"]) {
         const compressed = gzipSync(readFileSync(path.join(publicDir, file)));

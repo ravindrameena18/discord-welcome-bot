@@ -1,45 +1,97 @@
 (() => {
     const slot = document.querySelector(".gyro-banner");
-    const frame = slot?.querySelector("iframe");
-    if (!frame) return;
-    function reset() {
-        slot.classList.add("banner-empty");
-        slot.setAttribute("aria-hidden", "true");
-        frame.tabIndex = -1;
+    if (!slot) return;
+    const frame = slot.querySelector("iframe");
+    const close = slot.querySelector("button");
+    const origin = "https://gyro-esports-offers.onrender.com";
+    const player = document.body.classList.contains("player-page");
+    const now = Date.now;
+    const minute = 60000;
+    const eligible = () => !document.hidden && !document.body.classList.contains("is-booting") &&
+        (!player ? !location.hash : (!location.hash || location.hash === "#home") && !document.querySelector("#home").hidden) &&
+        !document.querySelector("dialog[open], input:focus, textarea:focus, select:focus") && scrollY < 80;
+    function due(key, delay) {
+        try { return now() - Number(localStorage.getItem(key)) >= delay; }
+        catch { return false; }
     }
-    // Let the original provider viewport enter view before treating it as empty.
-    let loading = true;
-    let timer;
-    function begin() {
-        if (!loading || timer) return;
-        timer = setTimeout(() => {
-            loading = false;
-            reset();
-        }, 5000);
+    let active = false, shown = false, timeout, started = 0;
+    const popup = document.createElement("dialog");
+    popup.className = "ad-popup";
+    popup.setAttribute("aria-label", "Advertisement");
+    function dismiss() {
+        active = shown = false;
+        slot.inert = true;
+        clearTimeout(timeout);
+        if (popup.open) popup.close();
+        slot.classList.remove("ad-visible","ad-popup-content");
+        frame.removeAttribute("src");
+        if (popup.contains(slot)) document.body.append(slot);
+        popup.remove();
+        started = 0;
     }
-    const observer = new IntersectionObserver(entries => {
-        if (entries.some(entry => entry.isIntersecting)) {
-            observer.disconnect();
-            begin();
+    close.onclick = dismiss;
+    popup.addEventListener("cancel", dismiss);
+    popup.addEventListener("close", () => { if (active) dismiss(); });
+    function show(modal) {
+        try { localStorage.setItem(modal ? "gyro.vignette.last" : "gyro.push.last", String(now())); }
+        catch { return; }
+        active = true;
+        slot.classList.toggle("ad-popup-content", modal);
+        if (modal) {
+            document.body.append(popup);
+            popup.append(slot);
         }
-    });
-    observer.observe(frame);
+        frame.src = modal ? origin + "/?format=vignette" : frame.dataset.src;
+        timeout = setTimeout(dismiss, 12000);
+    }
     window.addEventListener("message", event => {
-        if (event.origin !== "https://gyro-esports-offers.onrender.com" ||
-            event.source !== frame.contentWindow || event.data?.type !== "gyro-banner-size") return;
-        const { top, bottom } = event.data;
-        if (!Number.isInteger(top) || !Number.isInteger(bottom) || top < 0 || bottom > 190 || bottom < top) return;
+        if (!active || event.origin !== origin || event.source !== frame.contentWindow ||
+            event.data?.type !== "gyro-banner-size") return;
+        const {top,bottom} = event.data;
+        if (!Number.isInteger(top) || !Number.isInteger(bottom) || top < 0 || bottom < top) return;
         if (bottom === top) {
-            if (!loading) reset();
+            if (shown) dismiss();
             return;
         }
-        loading = false;
-        clearTimeout(timer);
-        observer.disconnect();
-        slot.style.setProperty("--visible-height", (bottom - top) + "px");
-        slot.style.setProperty("--banner-offset", -top + "px");
-        slot.classList.remove("banner-empty");
-        slot.removeAttribute("aria-hidden");
-        frame.removeAttribute("tabindex");
+        const modal = slot.classList.contains("ad-popup-content");
+        if (!modal && bottom > 190) return;
+        if (!modal) {
+            slot.style.setProperty("--visible-height", (bottom-top)+"px");
+            slot.style.setProperty("--banner-offset", -top+"px");
+        }
+        if (shown) return;
+        if (!eligible()) return dismiss();
+        try { localStorage.setItem(modal ? "gyro.vignette.last" : "gyro.push.last", String(now())); }
+        catch { return dismiss(); }
+        shown = true;
+        slot.inert = false;
+        clearTimeout(timeout);
+        slot.classList.add("ad-visible");
+        if (modal) {
+            popup.showModal();
+        } else timeout = setTimeout(dismiss, 15000);
     });
+    function check() {
+        if (active && popup.open) {
+            if (document.hidden || document.querySelector("dialog[open]:not(.ad-popup)") ||
+                (location.hash && location.hash !== "#home")) dismiss();
+            return;
+        }
+        if (!eligible()) {
+            if (active) dismiss();
+            started = 0;
+            return;
+        }
+        if (active) return;
+        if (!started) started = now();
+        if (now()-started >= 25000 && due("gyro.vignette.last",20*minute)) show(true);
+        else if (now()-started >= 5000 && due("gyro.push.last",10*minute)) show(false);
+        else return;
+        started = 0;
+    }
+    window.addEventListener("pagehide", dismiss);
+    window.addEventListener("hashchange", check);
+    document.addEventListener("visibilitychange", check);
+    new MutationObserver(check).observe(document.body, {subtree:true, attributes:true, attributeFilter:["open"]});
+    setInterval(check, 1000);
 })();
