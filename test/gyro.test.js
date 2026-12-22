@@ -357,7 +357,7 @@ test("deposit screenshot type must match its actual image signature", () => {
     assert.equal(isSupportedProof(Buffer.from("not an image"), "image/png"), false);
 });
 
-test("only landing and player home permit one isolated ad frame across web and native shells", async t => {
+test("only landing and player home permit one isolated banner across web and native shells", async t => {
     const app = express();
     mountGyro(app, { isReady: () => false });
     const host = await serve(t, app);
@@ -369,7 +369,7 @@ test("only landing and player home permit one isolated ad frame across web and n
             const origin = "https://gyro-esports-offers.onrender.com";
             assert.ok(response.headers.get("content-security-policy").includes("frame-src " + (banner ? origin : "'none'") + ";"));
             const html = await response.text();
-            assert.doesNotMatch(html, /openinapp|uplcm|vignette\.min\.js|popunder|<script[^>]+src="https?:|offers\.js|gyro-sponsor/i);
+            assert.doesNotMatch(html, /openinapp|uplcm|vignette|popunder|<script[^>]+src="https?:|offers\.js|gyro-sponsor/i);
             assert.equal((html.match(/<iframe/g) || []).length, banner ? 1 : 0);
             if (banner) assert.ok(html.includes(origin + "/?banner=12477534"));
             if (path === "/gyro/app.html") assert.ok(html.indexOf("<iframe") < html.indexOf('id="home-modes-section"'));
@@ -380,10 +380,9 @@ test("only landing and player home permit one isolated ad frame across web and n
         assert.equal((await fetch(host + "/gyro/" + file)).status, 404);
     }
     const frame = require("node:fs").readFileSync(require.resolve("../gyro/ad-host/index.html"), "utf8");
-    assert.deepEqual(frame.match(/https:[^"]+/g), ["https://n6wxm.com/vignette.min.js", "https://nap5k.com/tag.min.js"]);
+    assert.deepEqual(frame.match(/https:[^"]+/g), ["https://nap5k.com/tag.min.js"]);
     assert.match(frame, /dataset.zone = "12477534"/);
-    assert.match(frame, /dataset.zone = "12481995"/);
-    assert.doesNotMatch(frame, /popunder|multitag|window.open/i);
+    assert.doesNotMatch(frame, /vignette|12481995|popunder|multitag|window.open/i);
 });
 
 test("player shell compresses static files while keeping HTML fresh and asset versions aligned", async t => {

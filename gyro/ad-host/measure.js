@@ -17,7 +17,7 @@ if (parent !== window) {
                     continue;
                 }
                 if (node !== node.ownerDocument.body && visible && rect.width >= 120 && rect.height >= 40 &&
-                    (node.matches("img,canvas,iframe") || (rect.height <= (location.search === "?format=vignette" ? innerHeight : 113) &&
+                    (node.matches("img,canvas,iframe") || (rect.height <= 113 &&
                      (node.textContent.trim() || style.backgroundImage !== "none")))) {
                     top = Math.min(top, y);
                     bottom = Math.max(bottom, y + rect.height);
@@ -32,7 +32,7 @@ if (parent !== window) {
                 const hit = document.elementFromPoint(innerWidth / 2, y);
                 if (!hit || hit === document.body || hit === document.documentElement) continue;
                 const rect = hit.getBoundingClientRect();
-                if (rect.width >= 120 && rect.height >= 40 && rect.height <= (location.search === "?format=vignette" ? innerHeight : 113) &&
+                if (rect.width >= 120 && rect.height >= 40 && rect.height <= 113 &&
                     Number(getComputedStyle(hit).opacity) > 0) {
                     top = Math.min(top, rect.top);
                     bottom = Math.max(bottom, rect.bottom);
