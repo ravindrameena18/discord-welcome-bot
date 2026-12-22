@@ -114,7 +114,7 @@ function mountGyro(app, client) {
     app.use("/gyro/api", api);
     // Compress only public, fixed assets once per process. Never include account responses.
     const assetVersions = {
-        "app.js": "deduct-1", "gyro.css": "web-50",
+        "app.js": "deduct-1", "gyro.css": "web-51",
         "settings.js": "23", "settings.css": "4", "dialog-back.js": "3",
         "chat.js": "9", "chat.css": "6", "finder.css": "7"
     };
@@ -156,9 +156,6 @@ function mountGyro(app, client) {
             return res.status(403).json({ error: "Invalid request." });
         }
         next();
-    });
-    api.get("/ad-config", (req, res) => {
-        res.json({ enabled: false });
     });
     api.use((req, res, next) => {
         if (!guildId) return res.status(503).json({ error: "Gyro is waiting for its Discord server configuration." });

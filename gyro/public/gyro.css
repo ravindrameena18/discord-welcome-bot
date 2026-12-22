@@ -1162,3 +1162,9 @@ dialog.invite-options[open]{display:grid;grid-template-columns:1fr 1fr;gap:.7rem
     .player-profile-shortcuts .player-profile-card strong {font-size:.72rem}
     .player-profile-shortcuts .player-profile-card small {font-size:.62rem}
 }
+@media(max-width:760px){
+    #home-status-cards .home-status-card{grid-template-columns:auto auto;grid-template-rows:22px auto auto;justify-content:center;align-content:center;gap:1px 6px;min-height:0;padding:6px 2px}
+    #home-status-cards .home-status-icon{grid-area:1/1;justify-self:end;width:21px;height:21px;font-size:12px;border-radius:7px}
+    #home-status-cards .home-status-count{grid-area:1/2;justify-self:start}
+    #home-status-cards .home-status-title,#home-status-cards .home-status-description{grid-column:1/-1;justify-self:center;line-height:1.35}
+}

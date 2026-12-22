@@ -375,6 +375,8 @@ test("no advertising frames across web and native shells", async t => {
     for (const file of ["banner.css", "banner.js", "ad-preview/", "offers.js", "video-ad.js", "landing-ad", "ad-preview/sample.mp4"]) {
         assert.equal((await fetch(host + "/gyro/" + file)).status, 404);
     }
+    const worker = await (await fetch(host + "/gyro/sw.js")).text();
+    assert.doesNotMatch(worker, /banner\.(css|js)|home-ads|monetag|gyro-esports-offers/i);
     const frame = require("node:fs").readFileSync(require.resolve("../gyro/ad-host/index.html"), "utf8");
     assert.doesNotMatch(frame, /<script|<iframe|https?:|12477534|12481995|12544445/i);
 });
@@ -423,7 +425,7 @@ test("player preloads the four game cards and caches only public startup assets"
         assert.match(asset.headers.get("cache-control"), /immutable/);
         await asset.arrayBuffer();
     }
-    const api = await fetch(host + "/gyro/api/ad-config");
+    const api = await fetch(host + "/gyro/api/payment-qr");
     assert.equal(api.headers.get("cache-control"), "no-store");
 });
 
