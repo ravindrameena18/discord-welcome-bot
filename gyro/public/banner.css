@@ -4,6 +4,8 @@
     background:#191c27;border:1px solid #393e50;border-radius:14px;overflow:hidden;
     box-shadow:0 10px 34px #0007;
 }
+.gyro-banner.ad-pending{opacity:1;background:transparent;border-color:transparent;box-shadow:none}
+.gyro-banner.ad-pending .ad-bar{visibility:hidden}
 .gyro-banner.ad-visible{opacity:1;pointer-events:auto}
 .ad-bar{display:flex;align-items:center;justify-content:space-between;padding:0 8px 0 14px}
 .ad-bar small{color:#c1c6d6;font:600 10px system-ui;letter-spacing:.12em}
@@ -11,7 +13,7 @@
 .banner-window{overflow:hidden;height:var(--visible-height,auto)}
 .gyro-banner iframe{display:block;width:100%;height:190px;border:0;transform:translateY(var(--banner-offset,0px));color-scheme:light}
 dialog.ad-popup{position:fixed;inset:0;margin:auto;padding:0;width:min(460px,94vw);max-width:94vw;max-height:95dvh;border:0;border-radius:14px;background:transparent}
-dialog.ad-popup:not([open]){display:block;opacity:0;pointer-events:none}
+dialog.ad-popup:not([open]){display:block;pointer-events:none;z-index:30}
 dialog.ad-popup::backdrop{background:#050712af}
 .ad-popup .gyro-banner{position:static;width:100%}
 .ad-popup .banner-window{height:auto}

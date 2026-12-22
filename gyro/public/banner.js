@@ -23,7 +23,7 @@
         slot.inert = true;
         clearTimeout(timeout);
         if (popup.open) popup.close();
-        slot.classList.remove("ad-visible","ad-popup-content");
+        slot.classList.remove("ad-visible","ad-popup-content","ad-pending");
         frame.removeAttribute("src");
         if (popup.contains(slot)) document.body.append(slot);
         popup.remove();
@@ -41,6 +41,11 @@
             document.body.append(popup);
             popup.append(slot);
         }
+        slot.style.removeProperty("--visible-height");
+        slot.style.removeProperty("--banner-offset");
+        slot.inert = false;
+        frame.tabIndex = -1;
+        slot.classList.add("ad-pending");
         frame.src = modal ? origin + "/?format=vignette" : frame.dataset.src;
         timeout = setTimeout(dismiss, 12000);
     }
@@ -66,7 +71,8 @@
         shown = true;
         slot.inert = false;
         clearTimeout(timeout);
-        slot.classList.add("ad-visible");
+        frame.removeAttribute("tabindex");
+        slot.classList.replace("ad-pending","ad-visible");
         if (modal) {
             popup.showModal();
         } else timeout = setTimeout(dismiss, 15000);
