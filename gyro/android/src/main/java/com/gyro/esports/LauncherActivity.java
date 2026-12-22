@@ -211,13 +211,7 @@ public final class LauncherActivity extends Activity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri url = request.getUrl();
-                if (!request.isForMainFrame()) {
-                    // Permit only the two sandboxed ad documents inside the player.
-                    String base = "https://" + app.getEncodedAuthority() + "/gyro/native-ad?format=";
-                    return !isPlayerPage() || !(url.toString().equals(base + "push") ||
-                        url.toString().equals(base + "vignette"));
-                }
-                if (!"https".equals(url.getScheme()) ||
+                if (!request.isForMainFrame() || !"https".equals(url.getScheme()) ||
                     url.getHost() == null || url.getEncodedUserInfo() != null) return true;
                 if (isPlayerPage(url)) {
                     clearPlayerRetry();
