@@ -181,6 +181,14 @@ select("home-explore-matches").addEventListener("click", event => {
 
 function showSection() {
     const route = location.hash || "#home";
+    if (!dashboard) {
+        const preview = route === "#home" || route === "#explore";
+        document.body.classList.toggle("loading-home", preview);
+        if (preview) {
+            renderHomeStatusCards([]);
+            renderHomeModes([]);
+        }
+    }
     const modeRoute = homeModeRoutes.has(route);
     const mode = modeRoute ? homeModeRoutes.get(route) : "";
     if (mode !== activeHomeMode) selectedHomeFormat = mode === "Full Map" ? "Solo" : "";
@@ -1587,10 +1595,10 @@ function renderHomeStatusCards(tournaments) {
     ];
     select("home-status-cards").replaceChildren(...statusInfo.map(([status, title, description, icon]) => {
         const card = element("article", undefined, "home-status-card home-status-" + status);
-        card.setAttribute("aria-label", `${title}: ${counts[status]} ${counts[status] === 1 ? "match" : "matches"}`);
+        card.setAttribute("aria-label", !dashboard ? title + " loading" : `${title}: ${counts[status]} ${counts[status] === 1 ? "match" : "matches"}`);
         const mark = element("span", icon, "home-status-icon");
         mark.setAttribute("aria-hidden", "true");
-        card.append(mark, element("strong", String(counts[status]), "home-status-count"), element("span", title, "home-status-title"), element("span", description, "home-status-description"));
+        card.append(mark, element("strong", dashboard ? String(counts[status]) : "…", "home-status-count"), element("span", title, "home-status-title"), element("span", description, "home-status-description"));
         return card;
     }));
 }
@@ -1601,7 +1609,7 @@ function renderHomeModes(tournaments) {
         const card = element("a", undefined, "home-mode-card home-mode-" + slug);
         card.href = "#mode-" + slug;
         card.id = "home-mode-" + slug;
-        card.setAttribute("aria-label", `${name}, ${count} upcoming ${count === 1 ? "match" : "matches"}`);
+        card.setAttribute("aria-label", !dashboard ? name : `${name}, ${count} upcoming ${count === 1 ? "match" : "matches"}`);
         const image = element("img");
         const artSlug = slug === "full-map" ? "full-map" : slug === "lone-wolf" ? "lone-wolf" : slug === "2-vs-2" ? "2vs2" : "custom";
         image.src = "/gyro/images/gyro-mode-" + artSlug + ".webp?v=20261215-mode-art-v2";
@@ -1611,7 +1619,7 @@ function renderHomeModes(tournaments) {
         image.fetchPriority = "high";
         image.className = "home-mode-card-image";
         const copy = element("span", undefined, "home-mode-card-copy");
-        copy.append(element("span", detail, "home-mode-detail"), element("strong", name, "home-mode-name"), element("span", count + (count === 1 ? " match" : " matches"), "home-mode-count"));
+        copy.append(element("span", detail, "home-mode-detail"), element("strong", name, "home-mode-name"), element("span", !dashboard ? "…" : count + (count === 1 ? " match" : " matches"), "home-mode-count"));
         card.append(image, copy);
         return card;
     }));
@@ -1722,7 +1730,8 @@ function renderDashboard(next) {
     startupRetryTimer = null;
     startupRetryDelay = 2000;
     select("startup-skeleton")?.remove();
-    document.body.classList.remove("is-booting");
+    document.body.classList.remove("is-booting", "loading-home");
+    select("nav-team-finder").disabled = false;
     select("account").hidden = Boolean(next.username);
     select("room-history").hidden = !next.username;
     select("push-enable").hidden = !installedWebApp || !next.username;
@@ -1833,6 +1842,7 @@ function refreshDashboard({ reuse = false, depositSubmitted = false } = {}) {
     }).catch(error => {
         if (sequence !== refreshSequence) return;
         if (!dashboard) {
+            document.body.classList.remove("loading-home");
             message("startup-status", "Unable to load Gyro. Retrying automatically…");
             clearTimeout(startupRetryTimer);
             startupRetryTimer = setTimeout(() => {

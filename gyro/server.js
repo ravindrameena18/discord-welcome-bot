@@ -114,7 +114,7 @@ function mountGyro(app, client) {
     app.use("/gyro/api", api);
     // Compress only public, fixed assets once per process. Never include account responses.
     const assetVersions = {
-        "app.js": "connect-5", "gyro.css": "web-47",
+        "app.js": "connect-6", "gyro.css": "web-48",
         "settings.js": "21", "settings.css": "4", "dialog-back.js": "3",
         "chat.js": "9", "chat.css": "6", "finder.css": "7",
         "banner.css": "4", "banner.js": "4"
@@ -124,6 +124,10 @@ function mountGyro(app, client) {
         const routes = ["/gyro/" + file];
         if (file === "index.html") routes.push("/gyro/");
         app.get(routes, (req, res, next) => {
+            // Only the static Android shell can be reused. Account APIs stay no-store.
+            if (file === "app.html" && req.originalUrl === "/gyro/app.html" && /\bGyroAndroid\b/.test(req.get("User-Agent") || "")) {
+                res.set("Cache-Control", "private, max-age=300");
+            }
             const version = assetVersions[file];
             if (version && req.query.v === version) res.set("Cache-Control", "public, max-age=86400, immutable");
             res.vary("Accept-Encoding");

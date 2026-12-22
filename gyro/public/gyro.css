@@ -377,7 +377,12 @@ input::-webkit-inner-spin-button, input::-webkit-outer-spin-button { -webkit-app
 .payment-qr { display: block; width: min(100%, 11rem); aspect-ratio: 1; background: white; object-fit: contain; }
 .feedback { margin-top: .75rem; }
 .startup-skeleton { min-height: 100dvh; overflow: hidden; }
-.is-booting > :not(#startup-skeleton) { display: none !important; }
+.is-booting:not(.loading-home) > :not(#startup-skeleton) { display: none !important; }
+.loading-home #startup-skeleton, .loading-home .topbar .actions,
+.loading-home .home-section-heading button,
+.loading-home #slides .slide-track > :not(:first-child), .loading-home .slide-dots { display: none !important; }
+.loading-home #slides .slide-track { transform: none !important; }
+.loading-home .gyro-banner { visibility: hidden; }
 .startup-header { min-height: 5rem; }
 .startup-brand { display: flex; align-items: center; gap: .75rem; }
 .startup-brand-copy { display: grid; gap: .4rem; width: 9rem; }

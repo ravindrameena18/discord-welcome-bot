@@ -440,6 +440,26 @@ try{
  await chat(1,squad,400)
  await act(1,'send',squad,{text:'Removed'},400)
  await page.setViewportSize({width:390,height:844})
+ // Home must work even before the account API replies.
+ let allowDashboard
+ const pendingDashboard=new Promise(resolve=>{allowDashboard=resolve})
+ const delayDashboard=async route=>{await pendingDashboard;await route.continue()}
+ await page.route('**/gyro/api/dashboard',delayDashboard)
+ await page.goto(origin+'/gyro/app.html?slow-dashboard#home',{waitUntil:'domcontentloaded'})
+ try {
+  await page.locator('.loading-home #home-mode-full-map').waitFor({timeout:4000})
+  assert.equal(await page.locator('#wallet-shortcut').isVisible(),false)
+  assert.equal(await page.locator('#account').isVisible(),false)
+  assert(await page.locator('#nav-team-finder').isDisabled())
+  assert.equal(await page.locator('.home-mode-card').count(),4)
+  assert.deepEqual(await page.locator('.home-status-count').allTextContents(),['…','…','…'])
+  await page.waitForFunction(()=>[...document.querySelectorAll('.home-mode-card-image')].every(img=>img.naturalWidth>0))
+  console.log('Local home cards visible before dashboard (ms)',await page.evaluate(()=>Math.round(performance.now())))
+  await page.locator('#home-mode-full-map').click()
+ } finally { allowDashboard() }
+ await page.locator('#home-mode-view').waitFor({timeout:4000})
+ assert(await page.locator('#nav-team-finder').isEnabled())
+ await page.unroute('**/gyro/api/dashboard',delayDashboard)
  await page.goto(origin+'/gyro/app.html#home')
  await page.waitForFunction(()=>dashboard?.username)
  await page.evaluate(()=>{
