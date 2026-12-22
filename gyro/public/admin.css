@@ -302,3 +302,5 @@ body.player-dialog-scroll-lock{position:fixed;inset-inline:0;width:100%;overflow
 #fix .note{font-size:12px;margin:10px 0}
 #fix .note.bad{color:#ffadb4}
 #fix strong{overflow-wrap:anywhere}
+
+#deletion-list summary.button{cursor:pointer}
