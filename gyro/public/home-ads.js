@@ -40,6 +40,7 @@
         popup.addEventListener("cancel", dismiss);
         popup.addEventListener("close", () => { if (active) dismiss(); });
         function show() {
+            frame.src = origin + "/extra.html?format=" + (modal ? "vignette" : "push");
             attempted = true;
             active = true;
             slot.classList.toggle("gyro-extra-popup-content", modal);
@@ -53,7 +54,7 @@
             frame.tabIndex = -1;
             slot.classList.add("ad-pending");
             if (!modal) document.body.append(slot);
-            frame.src = origin + "/extra.html?format=" + (modal ? "vignette" : "push");
+
 
         }
         window.addEventListener("message", event => {

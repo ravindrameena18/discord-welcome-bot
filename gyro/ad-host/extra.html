@@ -7,9 +7,11 @@
 <meta name="referrer" content="origin">
 <title>GYRO advertisement</title>
 <style>html,body{margin:0;overflow:hidden;background:transparent}</style>
+</head>
+<body>
 <script>
 if (window.parent !== window && ["?format=vignette","?format=push"].includes(location.search)) {
-    const tag = document.createElement("script");
+    const tag = document.body.appendChild(document.createElement("script"));
     if (location.search === "?format=vignette") {
         tag.dataset.zone = "12481995";
         tag.src = "https://n6wxm.com/vignette.min.js";
@@ -24,8 +26,14 @@ if (window.parent !== window && ["?format=vignette","?format=push"].includes(loc
     };
     tag.onload = () => report("loaded");
     tag.onerror = () => report("unavailable");
-    document.head.appendChild(tag);
+    // Only expose aggregate load diagnostics locally, never URLs or visitor data.
+    const observer = new PerformanceObserver(() => {
+        const resources = performance.getEntriesByType("resource").filter(item =>
+            !item.name.startsWith(location.origin + "/") && item.name !== tag.src);
+        if (resources.length) document.title = format + " advertisement - resources " + resources.length;
+    });
+    observer.observe({type:"resource", buffered:true});
 }
 </script>
 <script defer src="/extra-size.js?v=1"></script>
-</head><body></body></html>
+</body></html>
