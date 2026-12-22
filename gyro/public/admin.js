@@ -4,8 +4,8 @@
   const state = { view: "overview", period: "today", kind: "all", paymentPeriod: "last90", paymentPage: 1, playersPage: 1, query: "", action: null, adminRole: null, campaignTab: "notify", campaignAudience: "all", campaignRecipients: new Map(), campaignSearchResults: [], campaignSearchQuery: "", campaignSearchTimer: null, campaignSearchSequence: 0, campaignSearchLoading: false };
   const notificationInbox = { items: [], unreadCount: 0, filter: "all", page: 1, hasMore: false, open: false, loading: false, pendingRefresh: null };
   let lastNotificationRefreshAt = 0;
-  const viewTitles = { overview: "Overview", profit: "Match profit", analytics: "India Analytics", players: "Players", roster: "Tournament Roster", payments: "Payments", security: "Security & blocks", audit: "Audit log", campaigns: "Campaigns" };
-  const views = { overview: renderOverview, profit: renderProfit, analytics: () => window.showIndia($("#view-root"), api), players: renderPlayers, roster: renderRoster, payments: renderPayments, security: renderSecurity, audit: renderAudit, campaigns: renderCampaigns };
+  const viewTitles = { overview: "Overview", profit: "Match profit", analytics: "India Analytics", players: "Players", deletions: "Delete Requests", roster: "Tournament Roster", payments: "Payments", security: "Security & blocks", audit: "Audit log", campaigns: "Campaigns" };
+  const views = { overview: renderOverview, profit: renderProfit, analytics: () => window.showIndia($("#view-root"), api), players: renderPlayers, deletions: renderDeletions, roster: renderRoster, payments: renderPayments, security: renderSecurity, audit: renderAudit, campaigns: renderCampaigns };
   let playerDialogScrollY = 0;
   const playerDialog = $("#player-dialog");
   playerDialog.addEventListener("close", () => {
@@ -864,6 +864,47 @@
     });
   }
 
+  async function renderDeletions() {
+    const root = $("#view-root");
+    root.innerHTML = pageHead("Delete Requests", "Only the owner can approve permanent deletion.",
+      '<button class="button" id="refresh-deletions">Refresh</button>') +
+      '<section class="panel" id="deletion-list"><div class="panel-head">Loading requests…</div></section>';
+    const list = $("#deletion-list");
+    $("#refresh-deletions").onclick = () => safeLoad(renderDeletions);
+    const {requests} = await api("/delete-requests");
+    if (!list.isConnected) return;
+    list.innerHTML = '<div class="panel-head"><strong>Pending requests · '+requests.length+'</strong></div>';
+    for (const item of requests) {
+      const row = document.createElement("section");
+      row.className = "panel-head";
+      row.innerHTML = '<div><strong>'+escapeHtml(item.name)+'</strong><span class="secondary">'+escapeHtml(item.userId)+' · '+escapeHtml(date(item.requested))+'</span>'+
+        '<p>Withdrawable '+currency(item.cash)+' · Locked '+currency(item.locked)+' · Bonus '+currency(item.bonus)+'</p>'+
+        '<span class="secondary">'+item.pending+' pending transactions · '+item.entries+' active tournaments</span></div>'+
+        '<details><summary class="button danger">Review deletion</summary><form>'+
+        '<p>This permanently deletes this player’s account, wallet, payments, entries and chats. No refund is issued. Check outstanding payments first.</p>'+
+        '<label class="field">Type DELETE to approve<input required pattern="DELETE" maxlength="6" autocomplete="off"></label>'+
+        '<button type="submit" class="button danger">Approve &amp; delete permanently</button></form></details>';
+      row.querySelector("form").onsubmit = async event => {
+        event.preventDefault();
+        const submit = row.querySelector("button");
+        submit.disabled = true;
+        try {
+          await api("/delete-requests/"+encodeURIComponent(item.id)+"/approve", {method:"POST",
+            body:{word:row.querySelector("input").value,confirmation:item.confirmation}});
+          if (list.isConnected) {
+            await safeLoad(renderDeletions);
+            showMessage("Player account deleted.", "success");
+          }
+        } catch (error) {
+          showMessage(error.message);
+          submit.disabled = false;
+        }
+      };
+      list.append(row);
+    }
+  }
+
+
   async function renderPlayers() {
     const root = $("#view-root");
     root.innerHTML = pageHead("Players", "Search Gyro accounts and wallet-linked Discord members.", `<input id="player-search" class="search-input" type="search" maxlength="80" value="${escapeHtml(state.query)}" placeholder="Name, email, phone or ID"><button id="player-search-button" class="button primary">Search</button>`) + `<section class="panel"><div class="panel-head"><div><div class="panel-title">Player records</div><div class="panel-sub">Email and mobile are masked in this list. Open a profile to reveal them; that access is logged.</div></div><div id="player-count" class="muted"></div></div><div id="player-table" class="table-scroll">${tableSkeleton(6, 5)}</div><div id="player-pagination" class="panel-head"></div></section>
@@ -875,20 +916,6 @@
     if (state.query) query.set("q", state.query);
     $("#player-table").innerHTML = tableSkeleton(6, 5);
     const data = await api("/players?" + query.toString());
-    $("#removal-requests")?.remove();
-    if (data.removalRequests?.length) {
-      const notices=document.createElement("details");
-      notices.className="panel";notices.id="removal-requests";
-      const summary=document.createElement("summary");
-      summary.textContent="Account deletion requests · "+data.removalRequests.length+" · Recheck funds and entries before review";
-      notices.append(summary);
-      for(const request of data.removalRequests){
-        const line=document.createElement("p");
-        line.textContent=request.owner+" · "+date(request.deletionRequested);
-        notices.append(line);
-      }
-      $("#player-table").closest(".panel").before(notices);
-    }
     $("#player-count").textContent = `${data.total.toLocaleString("en-IN")} records`;
     state.playersPage = data.page;
     const table = data.players.length ? `<table class="players-table"><thead><tr><th>Player</th><th>Joined</th><th>Email / mobile</th><th>Latest IP</th><th>Wallet</th><th>Account actions</th><th>Profile</th></tr></thead><tbody>${data.players.map(player => `

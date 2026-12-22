@@ -675,10 +675,10 @@ function faq(){
 function exitAccount(remove){
  const b=panel(remove?'Delete Account':'Sign Out')
  if(remove){
- b.append(element('p',s.deletionRequested?'Your deletion request is awaiting staff review.':'Clear your wallet and pending payments and entries before requesting review. This request does not delete your account immediately.'))
- const send=async()=>{await patch({removal:!s.deletionRequested});await load();settings(s.deletionRequested?'Request submitted for review':'Request cancelled')}
+ b.append(element('p',s.deletionRequested?'Your request is pending owner approval. You can cancel it until approval.':'You can request deletion with any balance. Once approved, your account, wallet balance, bonuses, pending payments, entries and chats will be permanently deleted. No refund will be issued.'))
+ const send=async data=>{await patch({removal:!s.deletionRequested,word:data?.get("word")});await load();settings(s.deletionRequested?'Request submitted for review':'Request cancelled')}
  if(s.deletionRequested)b.append(button('Cancel request',()=>working(send).catch(failed)))
- else b.append(settingsForm([field('Type DELETE to request review','word',{pattern:'DELETE'})],'Request deletion',send))
+ else b.append(settingsForm([field('Type DELETE to confirm','word',{pattern:'DELETE'})],'Request deletion',send))
  }else b.append(button('Sign out of GYRO',()=>{dialog.close();select('sign-out').click()}))
  b.append(button('Back',()=>settings(),'secondary'))
 }

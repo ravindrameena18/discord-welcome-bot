@@ -289,4 +289,4 @@ async function awardPair(session, guildId, inviteeId, referrerId, code, inviteeN
     }
     return { welcome: inviteeAmount, reward: inviterAmount };
 }
-module.exports = { displayOffer, creditDepositCommission, splitCommission, getOffer, referralSummary, ensureReferralPanel, showReferral, getReferralProfile, getReferralCodeUsed, getReferralCounterpartId, setCustomReferralCode, markReferralOnboarding, skipSignupReferral, consumeReferralPrompt, applySignupReferral, resolveSignupReferrer, settleSignupReferral, REFERRAL_REWARD };
+module.exports = { Profile, displayOffer, creditDepositCommission, splitCommission, getOffer, referralSummary, ensureReferralPanel, showReferral, getReferralProfile, getReferralCodeUsed, getReferralCounterpartId, setCustomReferralCode, markReferralOnboarding, skipSignupReferral, consumeReferralPrompt, applySignupReferral, resolveSignupReferrer, settleSignupReferral, REFERRAL_REWARD };

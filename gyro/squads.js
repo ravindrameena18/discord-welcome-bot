@@ -200,21 +200,14 @@ function mount(api,guild){
         const mine=await Team.findOne({guild,members:String(req.player._id)}).lean();
         if(mine)check(!await Profile.exists({guild,_id:{$in:mine.members},uid:set.uid}),"Another teammate already uses that UID.");
     }
-    if(data.removal===true){
-        const userId=req.gyroUser._id;
-        const [wallet,pending,entry]=await Promise.all([
-            require("../models/Wallet").findOne({guildId:guild,userId}).lean(),
-            require("../models/WalletTransaction").exists({guildId:guild,userId,status:"pending"}),
-            require("../models/Tournament").exists({guildId:guild,$or:[
-                {participants:{$elemMatch:{userId,status:"pending"}}},
-                {status:{$in:["open","ongoing"]},participants:{$elemMatch:{userId,status:"approved"}}}
-            ]})
-        ]);
-        check(!wallet||!(wallet.balance||wallet.lockedBalance||wallet.bonusBalance),"Clear your wallet, including locked funds and bonuses. Contact support for help.");
-        check(!pending&&!entry,"Resolve pending payments and tournament entries before requesting deletion.");
-        set.deletionRequested=new Date();
+    if("removal" in data){
+        check(typeof data.removal==="boolean");
+        if(data.removal)check(data.word==="DELETE","Type DELETE to confirm.");
+        const filter={_id:req.player._id,guild,owner:req.gyroUser._id};
+        if(data.removal)filter.deletionRequested=null;
+        await Profile.updateOne(filter,{$set:{deletionRequested:data.removal?new Date():null}});
+        return res.json({ok:true});
     }
-    if(data.removal===false)set.deletionRequested=null;
     check(Object.keys(set).length);
     await Profile.updateOne({_id:req.player._id},{$set:set});
     res.json({ok:true});

@@ -566,6 +566,8 @@ function mountAdminApi(api, guildId, client) {
         });
     });
 
+    require("./deletions").mount(router,guildId,ownerOnly,readLimit,writeLimit);
+
     router.get("/players", authenticated, readLimit, async (req, res) => {
         const page = pageNumber(req.query.page);
         const query = typeof req.query.q === "string" ? req.query.q.trim().slice(0, 80) : "";
@@ -683,10 +685,7 @@ function mountAdminApi(api, guildId, client) {
             email: maskEmail(player.email),
             phone: maskPhone(player.phone)
         }));
-        const removalRequests = req.gyroAdmin.role === "owner"
-            ? await require("./squads").Profile.find({guild:guildId,deletionRequested:{$ne:null}}).select("owner deletionRequested -_id").sort({deletionRequested:1}).lean()
-            : [];
-        res.json({ page, limit: playerPageSize, total, players: playersWithBlockState, removalRequests });
+        res.json({ page, limit: playerPageSize, total, players: playersWithBlockState });
     });
 
     router.get("/players/:userId", authenticated, readLimit, async (req, res) => {
