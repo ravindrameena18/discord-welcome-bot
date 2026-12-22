@@ -583,6 +583,15 @@ try{
  await intro.locator('.player-result').filter({hasText:'Discord Ace'}).getByText('Profile incomplete',{exact:true}).waitFor()
  await intro.fill('#player-search','Player 1')
  await intro.locator('.player-result').filter({hasText:'Player 1'}).waitFor()
+ // Discord accounts can have a display name without a public handle.
+ const result= intro.locator('.player-result').filter({hasText:'Player 1'}).first()
+ const checkLines=()=>result.evaluate(row=>row.querySelector('strong').getBoundingClientRect().top>=row.querySelector('b').getBoundingClientRect().bottom)
+ assert(await checkLines())
+ await result.evaluate(row=>row.querySelector('.grow > small')?.remove())
+ for(const width of [1365,360]){
+  await intro.setViewportSize({width,height:800})
+  assert(await checkLines())
+ }
  await intro.reload()
  await intro.locator('.profile-reminder').getByText('Edit Profile').click()
  await intro.fill('#edit input[name=ign]','NewAce')

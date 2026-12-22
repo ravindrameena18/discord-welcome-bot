@@ -260,7 +260,7 @@ html+=`<form id="edit"><article>
  const teammate=mine?.members.some(m=>m.id===p.id)
  const action=teammate?'Teammate':full?'Full':mine&&!mine.captain?'':mine?.sent.some(x=>x.id===p.id)?'Pending':btn('Invite','invite',p.id,'gold')
  html+='<article class="row player-result"><div class=grow><b>'+esc(p.display||p.ign||'Gyro player')+'</b>'+(p.handle?'<small>@'+esc(p.handle)+'</small>':'')
- if(p.ign)html+='<strong>'+esc(p.ign)+' · '+esc(p.role)+'</strong><small>'+[p.uid?'UID '+p.uid:'',p.rank,p.lang,p.mic?'Mic on':'No mic'].filter(Boolean).map(esc).join(' · ')+'</small></div>'+btn('Message','chat',p.id)+(info.profile.ign?action:'')
+ if(p.ign)html+='<div><strong>'+esc(p.ign)+' · '+esc(p.role)+'</strong></div><small>'+[p.uid?'UID '+p.uid:'',p.rank,p.lang,p.mic?'Mic on':'No mic'].filter(Boolean).map(esc).join(' · ')+'</small></div>'+btn('Message','chat',p.id)+(info.profile.ign?action:'')
  else html+='</div><small class=incomplete>Profile incomplete</small>'
  html+='</article>'
  }
