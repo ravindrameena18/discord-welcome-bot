@@ -4,8 +4,8 @@
   const state = { view: "overview", period: "today", kind: "all", paymentPeriod: "last90", paymentPage: 1, playersPage: 1, query: "", action: null, adminRole: null, campaignTab: "notify", campaignAudience: "all", campaignRecipients: new Map(), campaignSearchResults: [], campaignSearchQuery: "", campaignSearchTimer: null, campaignSearchSequence: 0, campaignSearchLoading: false };
   const notificationInbox = { items: [], unreadCount: 0, filter: "all", page: 1, hasMore: false, open: false, loading: false, pendingRefresh: null };
   let lastNotificationRefreshAt = 0;
-  const viewTitles = { overview: "Overview", profit: "Match profit", analytics: "India Analytics", players: "Players", deletions: "Delete Requests", roster: "Tournament Roster", payments: "Payments", security: "Security & blocks", audit: "Audit log", campaigns: "Campaigns" };
-  const views = { overview: renderOverview, profit: renderProfit, analytics: () => window.showIndia($("#view-root"), api), players: renderPlayers, deletions: renderDeletions, roster: renderRoster, payments: renderPayments, security: renderSecurity, audit: renderAudit, campaigns: renderCampaigns };
+  const viewTitles = { overview: "Overview", profit: "Match profit", analytics: "India Analytics", players: "Players", forgot: "Forget Password", deletions: "Delete Requests", roster: "Tournament Roster", payments: "Payments", security: "Security & blocks", audit: "Audit log", campaigns: "Campaigns" };
+  const views = { overview: renderOverview, profit: renderProfit, analytics: () => window.showIndia($("#view-root"), api), players: renderPlayers, forgot: renderForgotPassword, deletions: renderDeletions, roster: renderRoster, payments: renderPayments, security: renderSecurity, audit: renderAudit, campaigns: renderCampaigns };
   let playerDialogScrollY = 0;
   const playerDialog = $("#player-dialog");
   playerDialog.addEventListener("close", () => {
@@ -863,6 +863,69 @@
       }
     });
   }
+
+  function renderForgotPassword() {
+    const root = $("#view-root");
+    root.innerHTML = pageHead("Forget Password","Verify the player’s identity before resetting their password. No OTP is sent.") +
+      `<section class="panel campaign-panel">
+        <div class="panel-head"><div><div class="panel-title">Find a mobile account</div>
+        <div class="panel-sub">Discord sign-in is managed by Discord.</div></div></div>
+        <form id="reset-lookup" class="campaign-form campaign-code-form">
+          <label class="field">Registered mobile number<input type="tel" name="phone" autocomplete="off" required maxlength="24" placeholder="10-digit number or +91"></label>
+          <button class="button primary">Find player</button>
+        </form>
+        <div id="reset-review" hidden>
+          <div class="panel-head"><div><div class="panel-title" id="reset-name"></div>
+          <div class="panel-sub">Use a unique password. All signed-in devices will be logged out. Ask the player to change it after signing in.</div></div></div>
+          <form id="reset-password" class="campaign-form campaign-code-form" method="post">
+            <label class="field">New password<input name="password" type="password" minlength="10" maxlength="128" autocomplete="new-password" placeholder="10–128 characters" required></label>
+            <label class="field">Confirm password<input name="confirm" type="password" minlength="10" maxlength="128" autocomplete="new-password" required></label>
+            <button class="button danger">Reset password</button>
+          </form>
+        </div>
+      </section>`;
+    const search = $("#reset-lookup"), form = $("#reset-password"), review = $("#reset-review");
+    const phone = search.elements.phone, find = search.querySelector("button"), reset = form.querySelector("button");
+    let match;
+    function clearMatch() {
+      match = null;
+      review.hidden = true;
+      form.reset();
+    }
+    phone.oninput = clearMatch;
+    search.onsubmit = async event => {
+      event.preventDefault();
+      if (find.disabled) return;
+      clearMatch();
+      find.disabled = phone.disabled = true;
+      try {
+        const result = await api("/forgot-password/lookup",{method:"POST",body:{phone:phone.value}});
+        if (!search.isConnected) return;
+        match = {phone:phone.value,token:result.token,expires:result.expires};
+        $("#reset-name").textContent = result.name + " · " + result.phone;
+        review.hidden = false;
+        form.elements.password.focus();
+      } catch (error) { showMessage(error.message); }
+      finally { find.disabled = phone.disabled = false; }
+    };
+    form.onsubmit = async event => {
+      event.preventDefault();
+      if (!match || reset.disabled || phone.value !== match.phone) return;
+      const password = form.elements.password.value, confirm = form.elements.confirm.value;
+      if (password !== confirm) return showMessage("Passwords do not match.");
+      find.disabled = phone.disabled = reset.disabled = true;
+      try {
+        await api("/forgot-password/reset",{method:"POST",body:{...match,password,confirm}});
+        clearMatch();
+        search.reset();
+        showMessage("Password reset. The player can sign in with the new password.", "success");
+      } catch (error) {
+        clearMatch();
+        showMessage(error.message);
+      } finally { find.disabled = phone.disabled = reset.disabled = false; }
+    };
+  }
+
 
   async function renderDeletions() {
     const root = $("#view-root");

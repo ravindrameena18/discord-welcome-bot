@@ -566,6 +566,7 @@ function mountAdminApi(api, guildId, client) {
         });
     });
 
+    require("./ownerPassword").mount(router,ownerOnly,writeLimit,maskPhone);
     require("./deletions").mount(router,guildId,ownerOnly,readLimit,writeLimit);
 
     router.get("/players", authenticated, readLimit, async (req, res) => {

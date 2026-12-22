@@ -434,4 +434,4 @@ function requireAccount(req, res, next) {
     next();
 }
 
-module.exports = { mountAuth, requireAccount, limitRequests, startSession };
+module.exports = { mountAuth, requireAccount, limitRequests, startSession, indianMobile, hashPassword };
