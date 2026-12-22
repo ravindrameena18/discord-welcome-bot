@@ -54,7 +54,7 @@ test("Gyro pages load and wallet and room routes require authorization", async t
     assert.match(page.headers.get("content-security-policy"), /frame-ancestors 'none'/);
     const android = await fetch(host + "/gyro/app.html", { headers: { "User-Agent": "GyroAndroid" } });
     const policy = android.headers.get("content-security-policy");
-    assert.ok(policy.includes("frame-src https://gyro-esports-offers.onrender.com;"));
+    assert.ok(policy.includes("frame-src 'none';"));
     assert.doesNotMatch(policy, /unsafe-eval|unsafe-inline/);
     assert.match(android.headers.get("vary"), /User-Agent/i);
     const rooms = await fetch(host + "/gyro/api/room-alerts");
@@ -357,7 +357,7 @@ test("deposit screenshot type must match its actual image signature", () => {
     assert.equal(isSupportedProof(Buffer.from("not an image"), "image/png"), false);
 });
 
-test("only landing and player home permit one isolated banner across web and native shells", async t => {
+test("no advertising frames across web and native shells", async t => {
     const app = express();
     mountGyro(app, { isReady: () => false });
     const host = await serve(t, app);
@@ -365,24 +365,18 @@ test("only landing and player home permit one isolated banner across web and nat
         for (const agent of ["Mozilla/5.0", "GyroAndroid", "GyroWindows"]) {
             const response = await fetch(host + path, { headers: { "User-Agent": agent } });
             assert.equal(response.status, 200);
-            const banner = ["/gyro/", "/gyro/index.html", "/gyro/app.html"].includes(path);
-            const origin = "https://gyro-esports-offers.onrender.com";
-            assert.ok(response.headers.get("content-security-policy").includes("frame-src " + (banner ? origin : "'none'") + ";"));
+            assert.ok(response.headers.get("content-security-policy").includes("frame-src 'none';"));
             const html = await response.text();
             assert.doesNotMatch(html, /openinapp|uplcm|vignette|popunder|<script[^>]+src="https?:|offers\.js|gyro-sponsor/i);
-            assert.equal((html.match(/<iframe/g) || []).length, banner ? 1 : 0);
-            if (banner) assert.ok(html.includes(origin + "/?banner=12477534"));
-            if (path === "/gyro/app.html") assert.ok(html.indexOf("<iframe") < html.indexOf('id="home-modes-section"'));
+            assert.doesNotMatch(html, /<iframe|gyro-banner|monetag|gyro-esports-offers|12477534|advertisement/i);
             if (path === "/gyro/") assert.match(html, /href="\/gyro\/app\.html">\s*Play in browser\s*<\/a>/s);
         }
     }
-    for (const file of ["ad-preview/", "offers.js", "video-ad.js", "landing-ad", "ad-preview/sample.mp4"]) {
+    for (const file of ["banner.css", "banner.js", "ad-preview/", "offers.js", "video-ad.js", "landing-ad", "ad-preview/sample.mp4"]) {
         assert.equal((await fetch(host + "/gyro/" + file)).status, 404);
     }
     const frame = require("node:fs").readFileSync(require.resolve("../gyro/ad-host/index.html"), "utf8");
-    assert.deepEqual(frame.match(/https:[^"]+/g), ["https://nap5k.com/tag.min.js"]);
-    assert.match(frame, /dataset.zone = "12477534"/);
-    assert.doesNotMatch(frame, /vignette|12481995|popunder|multitag|window.open/i);
+    assert.doesNotMatch(frame, /<script|<iframe|https?:|12477534|12481995|12544445/i);
 });
 
 test("player shell compresses static files while keeping HTML fresh and asset versions aligned", async t => {
@@ -394,8 +388,8 @@ test("player shell compresses static files while keeping HTML fresh and asset ve
     const shell = await fetch(host + "/gyro/app.html", {headers: {"User-Agent": "Android GyroAndroid GyroExternalOAuth"}});
     assert.equal(shell.headers.get("cache-control"), "private, max-age=300");
     assert.equal(await shell.text(), html);
-    const assets = html.match(/\/gyro\/(?:app\.js|gyro\.css|settings\.js|settings\.css|chat\.js|chat\.css|dialog-back\.js|banner\.js|banner\.css)\?v=[\w-]+/g);
-    assert.equal(assets.length, 9);
+    const assets = html.match(/\/gyro\/(?:app\.js|gyro\.css|settings\.js|settings\.css|chat\.js|chat\.css|dialog-back\.js)\?v=[\w-]+/g);
+    assert.equal(assets.length, 7);
     assets.push("/gyro/finder.css?v=7");
     for (const path of ["/gyro/", "/gyro/app.html", ...assets]) {
         const get = encoding => fetch(host + path, { headers: { "Accept-Encoding": encoding } });

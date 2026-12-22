@@ -106,7 +106,7 @@ function mountGyro(app, client) {
     app.get(["/gyro/app.html", "/gyro/", "/gyro/index.html", "/gyro/sw.js"], (req, res, next) => {
         res.vary("User-Agent");
         if (req.path !== "/gyro/sw.js") {
-            res.set("Content-Security-Policy", "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; frame-src https://gyro-esports-offers.onrender.com; img-src 'self' blob:; form-action 'self'; object-src 'none'");
+            res.set("Content-Security-Policy", "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; frame-src 'none'; img-src 'self' blob:; form-action 'self'; object-src 'none'");
         }
         res.set("Cache-Control", "no-store");
         next();
@@ -114,10 +114,9 @@ function mountGyro(app, client) {
     app.use("/gyro/api", api);
     // Compress only public, fixed assets once per process. Never include account responses.
     const assetVersions = {
-        "app.js": "deduct-1", "gyro.css": "web-49",
+        "app.js": "deduct-1", "gyro.css": "web-50",
         "settings.js": "23", "settings.css": "4", "dialog-back.js": "3",
-        "chat.js": "9", "chat.css": "6", "finder.css": "7",
-        "banner.css": "8", "banner.js": "8"
+        "chat.js": "9", "chat.css": "6", "finder.css": "7"
     };
     for (const file of [...Object.keys(assetVersions), "app.html", "index.html"]) {
         const compressed = gzipSync(readFileSync(path.join(publicDir, file)));

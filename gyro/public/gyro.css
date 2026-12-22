@@ -382,7 +382,7 @@ input::-webkit-inner-spin-button, input::-webkit-outer-spin-button { -webkit-app
 .loading-home .home-section-heading button,
 .loading-home #slides .slide-track > :not(:first-child), .loading-home .slide-dots { display: none !important; }
 .loading-home #slides .slide-track { transform: none !important; }
-.loading-home .gyro-banner { visibility: hidden; }
+
 .topbar .header-placeholder, .home-section-heading .reward-placeholder {
     display: none;
     pointer-events: none;
