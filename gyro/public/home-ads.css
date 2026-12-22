@@ -1,0 +1,21 @@
+.gyro-extra {
+    position:fixed;top:calc(5rem + env(safe-area-inset-top));right:max(10px,calc((100vw - 76rem)/2));
+    width:min(400px,calc(100% - 20px));z-index:30;opacity:0;pointer-events:none;
+    background:#191c27;border:1px solid #393e50;border-radius:14px;overflow:hidden;
+    box-shadow:0 10px 34px #0007;
+}
+.gyro-extra.ad-pending{opacity:1;background:transparent;border-color:transparent;box-shadow:none}
+.gyro-extra.ad-pending .extra-bar{visibility:hidden}
+.gyro-extra.ad-visible{opacity:1;pointer-events:auto}
+.extra-bar{display:flex;align-items:center;justify-content:space-between;padding:0 8px 0 14px}
+.extra-bar small{color:#c1c6d6;font:600 10px system-ui;letter-spacing:.12em}
+.extra-bar button{color:white;background:transparent;border:none;min-height:40px;padding:0 10px;cursor:pointer;font:600 14px system-ui}
+.extra-window{overflow:hidden;height:var(--visible-height,auto)}
+.gyro-extra iframe{display:block;width:100%;height:190px;border:0;transform:translateY(var(--extra-offset,0px));color-scheme:light}
+dialog.gyro-extra-popup{position:fixed;inset:0;margin:auto;padding:0;width:min(460px,94vw);max-width:94vw;max-height:95dvh;border:0;border-radius:14px;background:transparent}
+dialog.gyro-extra-popup:not([open]){display:block;pointer-events:none;z-index:30}
+dialog.gyro-extra-popup::backdrop{background:#050712af}
+.gyro-extra-popup .gyro-extra{position:static;width:100%}
+.gyro-extra-popup .extra-window{height:auto}
+.gyro-extra-popup iframe{height:min(460px,calc(90dvh - 48px));transform:none}
+@media(max-width:599px){.gyro-extra:not(.gyro-extra-popup-content) iframe{height:156px}}
