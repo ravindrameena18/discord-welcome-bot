@@ -1051,7 +1051,19 @@ function displayOffer(o) {
     }
     select("pill-label").textContent = o.enabled ? "Refer ₹110" : "Rewards →";
 }
-api("/referral/offer").then(displayOffer).catch(() => {});
+async function loadHomeOffer() {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 10000);
+    try {
+        displayOffer(await api("/referral/offer", { signal: controller.signal }));
+    } catch {
+        // Keep the generic Refer label if the current offer is unavailable.
+    } finally {
+        clearTimeout(timeout);
+        select("reward-pill").hidden = false;
+    }
+}
+void loadHomeOffer();
 function giftButton(key, amount) {
     const open = button("🎁 Open surprise reward", () => {
         const result = element("strong",`🎉 You won ₹${amount} · Already credited!`,"gift-reveal");

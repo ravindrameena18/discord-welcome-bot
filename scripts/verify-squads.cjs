@@ -448,20 +448,47 @@ try{
  await page.goto(origin+'/gyro/app.html?slow-dashboard#home',{waitUntil:'domcontentloaded'})
  try {
   await page.locator('.loading-home #home-mode-full-map').waitFor({timeout:4000})
-  assert.equal(await page.locator('#wallet-shortcut').isVisible(),false)
-  assert.equal(await page.locator('#account').isVisible(),false)
   assert(await page.locator('#nav-team-finder').isDisabled())
   assert.equal(await page.locator('.home-mode-card').count(),4)
   assert.deepEqual(await page.locator('.home-status-count').allTextContents(),['…','…','…'])
   await page.waitForFunction(()=>[...document.querySelectorAll('.home-mode-card-image')].every(img=>img.naturalWidth>0))
   console.log('Local home cards visible before dashboard (ms)',await page.evaluate(()=>Math.round(performance.now())))
+  for(const width of [340,1365,390]){
+   await page.setViewportSize({width,height:844})
+   assert(await page.locator('.reward-placeholder').isVisible())
+   assert(!await page.locator('#reward-pill').isVisible())
+   assert.equal(await page.locator('.topbar .header-placeholder:visible').count(),width<360?3:4)
+   assert.equal(await page.locator('.topbar .header-name').isVisible(),width>=360)
+   assert(await page.locator('body > .topbar').evaluate(el=>el.scrollWidth<=el.clientWidth))
+   for(const id of ['account','profile-trigger-name','messages','notification-bell','wallet-shortcut']){
+    assert.equal(await page.locator('#'+id).isVisible(),false,id+' while loading at '+width)
+   }
+  }
   await page.locator('#home-mode-full-map').click()
  } finally { allowDashboard() }
  await page.locator('#home-mode-view').waitFor({timeout:4000})
  assert(await page.locator('#nav-team-finder').isEnabled())
+ assert.equal(await page.locator('.topbar .header-placeholder:visible').count(),0)
+ for(const id of ['profile-trigger-name','messages','notification-bell','wallet-shortcut']){
+  await page.locator('#'+id).waitFor({state:'visible'})
+ }
  await page.unroute('**/gyro/api/dashboard',delayDashboard)
+ // The offer can arrive later than the account. Only its placeholder should remain.
+ let allowOffer
+ const pendingOffer=new Promise(resolve=>{allowOffer=resolve})
+ const delayOffer=async route=>{await pendingOffer;await route.fulfill({json:{enabled:true,target:5,welcome:10,min:15,max:25,repeat:true}})}
+ await page.route('**/gyro/api/referral/offer',delayOffer)
  await page.goto(origin+'/gyro/app.html#home')
- await page.waitForFunction(()=>dashboard?.username)
+ try {
+  await page.waitForFunction(()=>dashboard?.username)
+  assert(await page.locator('.reward-placeholder').isVisible())
+  assert(!await page.locator('#reward-pill').isVisible())
+  assert.equal(await page.locator('.header-placeholder:visible').count(),0)
+ } finally { allowOffer() }
+ await page.locator('#reward-pill').waitFor()
+ assert.equal(await page.locator('#pill-label').textContent(),'Refer ₹110')
+ assert(!await page.locator('.reward-placeholder').isVisible())
+ await page.unroute('**/gyro/api/referral/offer',delayOffer)
  await page.evaluate(()=>{
   dashboard.matchHistory=['closed','rejected','cancelled','ongoing','approved','pending'].map((status,i)=>({
    status,name:status,startsAt:new Date().toISOString(),tournamentId:String(i),entryFee:30

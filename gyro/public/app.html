@@ -11,9 +11,9 @@
     <script async fetchpriority="high" src="/gyro/startup.js?v=1"></script>
     <link rel="preload" as="image" href="/gyro/images/gyro-home-banner.jpg" fetchpriority="high">
     <link rel="preload" as="image" href="/gyro/reward-v1.webp" type="image/webp" fetchpriority="high">
-    <link rel="stylesheet" href="/gyro/gyro.css?v=web-48">
+    <link rel="stylesheet" href="/gyro/gyro.css?v=web-49">
     <script defer src="/gyro/dialog-back.js?v=3"></script>
-    <script src="/gyro/app.js?v=connect-6" defer></script>
+    <script src="/gyro/app.js?v=connect-7" defer></script>
     <link rel="stylesheet" href="/gyro/settings.css?v=4">
     <script src="/gyro/settings.js?v=21" defer></script>
     <link rel="stylesheet" href="/gyro/chat.css?v=6">
@@ -50,8 +50,13 @@
     </div>
     <div class="desktop-title" aria-hidden="true"></div>
     <header class="topbar wrap">
-        <div class="brand player-brand" id="player-brand"><img src="/gyro/gr-mark.png?v=1" alt="Gyro Esports"><span id="profile-trigger-name" hidden></span></div>
+        <div class="brand player-brand" id="player-brand"><img src="/gyro/gr-mark.png?v=1" alt="Gyro Esports"><span id="profile-trigger-name" hidden></span>
+            <i class="skeleton-block header-placeholder header-name" aria-hidden="true"></i>
+        </div>
         <div class="actions">
+            <i class="skeleton-block header-placeholder notification-bell" aria-hidden="true"></i>
+            <i class="skeleton-block header-placeholder notification-bell" aria-hidden="true"></i>
+            <i class="skeleton-block header-placeholder header-wallet" aria-hidden="true"></i>
             <button type="button" class="notification-bell" id="notification-bell" aria-label="Notifications" aria-controls="notification-panel" aria-expanded="false" hidden>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
                 <span class="notification-count" id="notification-count" hidden>0</span>
@@ -164,7 +169,9 @@
 </aside>
 <section class="home-modes-section" id="home-modes-section" aria-labelledby="home-modes-heading">
                     <div class="home-section-heading"><div><span class="home-eyebrow">PICK YOUR PLAYSTYLE</span><h2 id="home-modes-heading" tabindex="-1">Explore game modes</h2></div>
-                    <button id="reward-pill"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 8h20v4H2zM4 12v9h16v-9M12 8v13M12 8C-3 8 8-5 12 8c15 0 4-13 0 0Z"/></svg><span id="pill-label">Refer →</span></button></div>
+                    <button id="reward-pill" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 8h20v4H2zM4 12v9h16v-9M12 8v13M12 8C-3 8 8-5 12 8c15 0 4-13 0 0Z"/></svg><span id="pill-label">Refer →</span></button>
+                    <i class="skeleton-block reward-placeholder" aria-hidden="true"></i>
+                </div>
                     <div class="home-mode-cards" id="home-mode-cards" role="group" aria-label="Choose a game mode"></div>
                 </section>
                 <footer class="social-footer home-community-footer" aria-label="Join Gyro communities">
