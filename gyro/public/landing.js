@@ -64,9 +64,8 @@
     const records = () => fetch("/gyro/api/landing-records", {credentials:"omit", cache:"no-store"});
     function updatePaid(result) {
         const amount = result.paidRupees ?? (result.completedPayouts === 0 ? 0 : null);
-        if (!Number.isFinite(amount)) return;
-        $("#paid").textContent = amount > 0 ? "₹" + amount.toLocaleString("en-IN", {maximumFractionDigits:2}) : "₹10K+";
-        $("#paid-label").textContent = amount > 0 ? "Completed payouts" : "Payout goal";
+        if (!Number.isFinite(amount) || amount < 0) return;
+        $("#paid").textContent = "₹" + amount.toLocaleString("en-IN", {maximumFractionDigits:2});
         $("#note").textContent = amount > 0
             ? "Total paid on withdrawals requested since 17 Dec 2026."
             : "No completed withdrawals since 17 Dec 2026.";
