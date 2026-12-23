@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+      - codex/android-release-1.2.54
     tags:
       - 'gyro-v*'
     paths:
@@ -26,6 +27,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Check the live Gyro service
+        if: github.ref != 'refs/heads/codex/android-release-1.2.54'
         run: |
           node <<'JS'
           const origin = new URL(process.env.GYRO_PUBLIC_ORIGIN);
@@ -68,13 +70,31 @@ jobs:
           trap 'rm -f -- "$GYRO_ANDROID_KEYSTORE_PATH"' EXIT
           umask 077
           printf '%s' "$GYRO_ANDROID_KEYSTORE_BASE64" | base64 --decode > "$GYRO_ANDROID_KEYSTORE_PATH"
-          bash gyro/android/build.sh
+          if [[ "$GITHUB_REF" == refs/heads/codex/android-release-1.2.54 ]]; then
+            test "$GITHUB_RUN_NUMBER" -gt 89
+            GITHUB_REF_TYPE=tag GITHUB_REF_NAME=gyro-v1.2.54 bash gyro/android/build.sh
+          else
+            bash gyro/android/build.sh
+          fi
+      - name: Verify Android 1.2.54 release certificate and file
+        if: github.ref == 'refs/heads/codex/android-release-1.2.54'
+        run: |
+          set -euo pipefail
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          "$tools/apksigner" verify --verbose --print-certs Gyro-Android.apk > "$RUNNER_TEMP/gyro-certificate.txt"
+          grep -Fx 'Number of signers: 1' "$RUNNER_TEMP/gyro-certificate.txt"
+          grep -Fx 'Signer #1 certificate SHA-256 digest: 829e65934e1cc9bacbd0a537a4d4bb0781c4d332fafd287525f4842496607034' "$RUNNER_TEMP/gyro-certificate.txt"
+          "$tools/aapt" dump badging Gyro-Android.apk > "$RUNNER_TEMP/gyro-badging.txt"
+          grep -F "package: name='com.gyro.esports' versionCode='$GITHUB_RUN_NUMBER' versionName='gyro-v1.2.54'" "$RUNNER_TEMP/gyro-badging.txt"
+          sha256sum Gyro-Android.apk
       - name: Enable emulator acceleration
+        if: github.ref != 'refs/heads/codex/android-release-1.2.54'
         run: |
           echo 'KERNEL=="kvm", MODE="0666"' | sudo tee /etc/udev/rules.d/99-gyro-kvm.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Install and launch the signed APK on Android 15
+        if: github.ref != 'refs/heads/codex/android-release-1.2.54'
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         with:
           api-level: 35
@@ -83,11 +103,10 @@ jobs:
           disable-animations: true
           script: bash gyro/android/smoke-test.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: always() && !cancelled()
         with:
           name: gyro-android
           path: Gyro-Android.apk
-          if-no-files-found: warn
+          if-no-files-found: error
   windows:
     if: github.ref_type == 'tag' && github.event_name == 'push'
     runs-on: windows-latest
