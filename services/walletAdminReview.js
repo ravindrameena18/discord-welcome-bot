@@ -35,6 +35,7 @@ async function reviewWalletRequest({
         throw new TypeError("Admin payment decisions require a 5–300 character reason.");
     }
 
+    let commissionOwner;
     const reviewed = await withWalletTransaction(async session => {
         const pending = await WalletTransaction.findOne({
             _id: transactionId,
@@ -66,7 +67,7 @@ async function reviewWalletRequest({
 
         if (kind === "deposit" && nextStatus === "approved") {
             await creditLockedWallet(session, pending.guildId, pending.userId, pending.amount);
-            await creditDepositCommission(session, pending);
+            commissionOwner = await creditDepositCommission(session, pending);
             if (bonusAmount > 0) {
                 await creditBonusWallet(session, pending.guildId, pending.userId, bonusAmount);
             }
@@ -85,6 +86,7 @@ async function reviewWalletRequest({
         return WalletTransaction.findById(transactionId).session(session);
     });
     if (reviewed) {
+        if (commissionOwner) void notifyUser(commissionOwner, "referral_reward_paid", { guildId, id: "deposit-commission:" + reviewed._id });
         void notifyUser(reviewed.userId, `${kind}_${nextStatus}`, {
             id: reviewed._id,
             guildId,

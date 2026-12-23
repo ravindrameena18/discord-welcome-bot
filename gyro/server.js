@@ -114,7 +114,7 @@ function mountGyro(app, client) {
     app.use("/gyro/api", api);
     // Compress only public, fixed assets once per process. Never include account responses.
     const assetVersions = {
-        "app.js": "deduct-1", "gyro.css": "web-51",
+        "app.js": "payment-2", "gyro.css": "web-51",
         "settings.js": "23", "settings.css": "4", "dialog-back.js": "3",
         "chat.js": "9", "chat.css": "6", "finder.css": "7"
     };
@@ -192,7 +192,7 @@ function mountGyro(app, client) {
                 .sort({ startsAt: -1 }).limit(100).lean(),
             user ? Wallet.findOne({ guildId, userId: user._id }).select("balance lockedBalance bonusBalance").lean() : null,
             user ? WalletTransaction.find({ guildId, userId: user._id })
-                .select("_id kind status amount bonusAmount tournamentName createdAt").sort({ createdAt: -1 }).limit(30).lean() : [],
+                .select("_id kind status amount bonusAmount tournamentName tournamentId cancellationRefund createdAt").sort({ createdAt: -1 }).limit(30).lean() : [],
             user ? Tournament.find({
                 guildId,
                 participants: { $elemMatch: { userId: user._id } }
@@ -285,6 +285,7 @@ function mountGyro(app, client) {
             req.gyroUser.displayName, req.gyroSession._id, req.body?.promptToken);
         if (result.error) return res.status(400).json({ error: result.error });
         void notifyUser(req.gyroUser._id, "referral_reward_paid", { guildId, id: "welcome:" + guildId + ":" + req.gyroUser._id });
+        if (result.challengeId) void notifyUser(result.referrerId, "referral_reward_paid", { guildId, id: result.challengeId });
         void notifyUser(result.referrerId, "referral_reward_paid", { guildId, id: "referral-bonus:" + guildId + ":" + req.gyroUser._id });
         res.json({ message: `Referral code applied. You received ₹${result.welcome} and your inviter received ₹${result.reward} locked for tournament entry.` });
     });

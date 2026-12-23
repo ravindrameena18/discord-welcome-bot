@@ -349,6 +349,7 @@ function mountAuth(api, guildId) {
             const referralCode = req.body?.referralCode;
             if (referralCode != null && typeof referralCode !== "string") return res.status(400).json({ error: "Enter a valid referral code, or leave it blank." });
             let referrerId;
+            const rewards = {};
             try {
                 referrerId = referralCode?.trim() ? await resolveSignupReferrer(guildId, null, referralCode) : null;
             } catch (error) {
@@ -376,7 +377,7 @@ function mountAuth(api, guildId) {
                     if (referrerId) {
                         account = await withWalletTransaction(async session => {
                             const [created] = await Account.create([accountRecord], { session });
-                            await settleSignupReferral(session, guildId, id, referrerId, referralCode, displayName);
+                            await settleSignupReferral(session, guildId, id, referrerId, referralCode, displayName, rewards);
                             return created;
                         });
                     } else {
@@ -392,6 +393,7 @@ function mountAuth(api, guildId) {
                 }
             }
             if (referrerId && account) {
+                if (rewards.challengeId) void notifyUser(referrerId, "referral_reward_paid", { guildId, id: rewards.challengeId });
                 void notifyUser(account._id, "referral_reward_paid", { guildId, id: "welcome:" + guildId + ":" + account._id });
                 void notifyUser(referrerId, "referral_reward_paid", { guildId, id: "referral-bonus:" + guildId + ":" + account._id });
             }

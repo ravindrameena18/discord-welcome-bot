@@ -45,6 +45,7 @@ async function creditDepositCommission(session, deposit) {
         kind:"referral_reward", status:"paid", amount:credit
     }], {session});
     await creditBonusWallet(session, guildId, owner, credit);
+    return owner;
 }
 
 // The player app displays welcome verbatim. Keep settlement limits numeric.
@@ -245,11 +246,12 @@ async function getReferralCounterpartId(guildId, userId, transactionId) {
     return null;
 }
 
-async function settleSignupReferral(session, guildId, inviteeId, referrerId, referralCode, inviteeName) {
+async function settleSignupReferral(session, guildId, inviteeId, referrerId, referralCode, inviteeName, rewards) {
     if (!referrerId) return;
     const code = typeof referralCode === "string" ? referralCode.trim().toUpperCase() : "";
     if (!customCode.test(code) || inviteeId === referrerId) throw invalidReferralCode();
-    await awardPair(session, guildId, inviteeId, referrerId, code, inviteeName);
+    const award = await awardPair(session, guildId, inviteeId, referrerId, code, inviteeName);
+    if (rewards) rewards.challengeId = award.challengeId;
     await Profile.create([{
         _id: guildId + ":" + inviteeId,
         guildId,
@@ -284,9 +286,11 @@ async function awardPair(session, guildId, inviteeId, referrerId, code, inviteeN
     const inviterAmount = randomInt(offer.rewardMin, offer.reward + 1);
     await reward(referrerId, "referral-bonus:"+guildId+":"+inviteeId, inviterAmount, inviteeName);
     const count = profile.challengeCount;
+    let challengeId;
     if (count % offer.target === 0 && (offer.repeat || count === offer.target)) {
-        await reward(referrerId, "challenge:"+guildId+":"+referrerId+":"+count, randomInt(offer.min, offer.max + 1));
+        challengeId = "challenge:"+guildId+":"+referrerId+":"+count;
+        await reward(referrerId, challengeId, randomInt(offer.min, offer.max + 1));
     }
-    return { welcome: inviteeAmount, reward: inviterAmount };
+    return { welcome: inviteeAmount, reward: inviterAmount, ...(challengeId ? { challengeId } : {}) };
 }
 module.exports = { Profile, displayOffer, creditDepositCommission, splitCommission, getOffer, referralSummary, ensureReferralPanel, showReferral, getReferralProfile, getReferralCodeUsed, getReferralCounterpartId, setCustomReferralCode, markReferralOnboarding, skipSignupReferral, consumeReferralPrompt, applySignupReferral, resolveSignupReferrer, settleSignupReferral, REFERRAL_REWARD };

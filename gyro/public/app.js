@@ -47,7 +47,7 @@ const prizeLabels = { perKill: "Per kill", pool: "Prize pool", first: "1st", sec
 let dashboard;
 const dashboardSounds = {
     notification: new Audio("/gyro/audio/notification.mp3"),
-    payment: new Audio("/gyro/audio/payment.mp3"),
+    payment: new Audio("/gyro/audio/payment.mp3?v=2"),
     entryApproved: new Audio("/gyro/audio/entry_approved.wav"),
     entryCancelled: new Audio("/gyro/audio/entry_cancelled.wav")
 };
@@ -96,11 +96,23 @@ function unlockDashboardSounds() {
 document.addEventListener("pointerdown", unlockDashboardSounds, { once: true, passive: true });
 document.addEventListener("keydown", unlockDashboardSounds, { once: true });
 
+let queuedPayments = 0;
+dashboardSounds.payment.addEventListener("ended", () => {
+    if (queuedPayments > 0) {
+        queuedPayments--;
+        playDashboardSound("payment");
+    }
+});
+
 function playDashboardSound(kind) {
     const sound = dashboardSounds[kind];
     if (!sound) return;
     if (!soundsUnlocked) {
         pendingSound = { kind, expiresAt: Date.now() + 15000 };
+        return;
+    }
+    if (kind === "payment" && !sound.paused && !sound.ended) {
+        queuedPayments++;
         return;
     }
     sound.pause();
@@ -115,7 +127,7 @@ function rememberSoundEvent(set, key, limit = 500) {
     return true;
 }
 
-function inspectDashboardSounds(next, depositSubmitted = false) {
+function inspectDashboardSounds(next) {
     const userKey = next.username ? `${next.provider || "account"}:${next.username}` : "anonymous";
     const activity = Array.isArray(next.activity) ? next.activity : [];
     const tournaments = Array.isArray(next.tournaments) ? next.tournaments : [];
@@ -128,8 +140,6 @@ function inspectDashboardSounds(next, depositSubmitted = false) {
         return;
     }
 
-    const pendingDeposit = depositSubmitted || activity.some(item =>
-        item.kind === "deposit" && item.status === "pending" && !observedActivity.has(item.id));
     for (const item of activity) {
         if (!item.id) continue;
         const previousStatus = observedActivity.get(item.id);
@@ -142,8 +152,13 @@ function inspectDashboardSounds(next, depositSubmitted = false) {
                     id: "tournament_win:" + item.id,
                     body: `${money.format(item.amount)} winnings${source} were added to your Gyro wallet.`
                 });
+            } else if (type === "tournament_entry_rejected" && item.cancellationRefund && item.amount > 0) {
+                showGyroPush({ type: "tournament_refund_paid", id: "tournament_refund_paid:" + item.id });
+            } else if (type === "campaign_reward_paid" && item.id.startsWith("roster-bonus:")) {
+                showGyroPush({ type: "tournament_bonus_paid", id: "tournament_bonus_paid:" + item.tournamentId });
             } else if (Object.hasOwn(pushMessages, type)) {
-                showGyroPush({ type, id: type + ":" + item.id }, pendingDeposit);
+                const key = type === "campaign_reward_paid" ? item.id.replace(/^campaign:/, "") : item.id;
+                showGyroPush({ type, id: type + ":" + key });
             }
         }
         observedActivity.set(item.id, item.status);
@@ -280,6 +295,8 @@ const pushMessages = {
     referral_reward_paid: ["Referral bonus received", "Tournament bonus funds were added to your Gyro wallet."],
     campaign_announcement: ["Gyro update", "Open Gyro to see the latest update."],
     campaign_reward_paid: ["Reward code redeemed", "A locked tournament bonus was added to your Gyro wallet."],
+    tournament_bonus_paid: ["Tournament bonus received", "A tournament bonus was added to your wallet."],
+    tournament_refund_paid: ["Entry fee refunded", "Your entry fee was returned as locked tournament credit."],
     tournament_win: ["Tournament winnings credited", "Your tournament winnings were added to your Gyro wallet."],
     room_ready: ["Gyro room is ready", "Tap to open your private room details."],
     tournament_created: ["New Gyro tournament", "A new tournament is open to join."],
@@ -299,7 +316,10 @@ function chatDestination(key) {
     return /^chat_message:((?:team:)?[a-f0-9]{24}):[a-f0-9]{24}$/.exec(key)?.[1] || "";
 }
 
-function showGyroPush(notification, quietPayment = false) {
+const paymentSuccess = new Set(["deposit_approved", "withdrawal_paid", "referral_reward_paid",
+    "campaign_reward_paid", "tournament_win", "tournament_bonus_paid", "tournament_refund_paid"]);
+
+function showGyroPush(notification) {
     if (dashboard?.popupEnabled === false) return;
     if (!notification) return false;
     const id = String(notification.id || "");
@@ -319,10 +339,8 @@ function showGyroPush(notification, quietPayment = false) {
     pushToastTimer = setTimeout(() => { toast.hidden = true; }, 9000);
     const sound = type === "tournament_entry_approved" ? "entryApproved"
         : type === "tournament_entry_rejected" ? "entryCancelled"
-            : tournament || type === "room_ready" || type === "chat_message" ? "notification" : "payment";
-    if (sound !== "payment" || type === "deposit_approved" || (!quietPayment && type !== "deposit_rejected")) {
-        playDashboardSound(sound);
-    }
+            : paymentSuccess.has(type) ? "payment" : "notification";
+    playDashboardSound(sound);
     void refreshPlayerNotifications({ countOnly: true });
     return true;
 }
@@ -856,6 +874,11 @@ function authDialog(registering = false, afterSignIn) {
             }
             dialog.close();
             await refreshDashboard();
+            const welcome = dashboard?.activity?.find(item => item.kind === "referral_reward"
+                && item.status === "paid" && item.id?.startsWith("welcome:"));
+            if (details.referralCode?.trim() && welcome) {
+                showGyroPush({ type: "referral_reward_paid", id: "referral_reward_paid:" + welcome.id });
+            }
             if (dashboard?.username) afterSignIn?.();
         }
         showDetailsStep();
@@ -1340,7 +1363,7 @@ async function depositDialog() {
         const result = await api("/deposit", { method: "POST", body: data });
         dialog.close();
         message("feedback", result.message);
-        await refreshDashboard({ depositSubmitted: true });
+        await refreshDashboard();
     });
     const amountInput = depositForm.elements.namedItem("amount");
     const bonuses = payment.bonuses || {};
@@ -1705,6 +1728,7 @@ function renderDashboard(next) {
     const accountChanged = next.username !== dashboard?.username || next.provider !== dashboard?.provider;
     const newReward = next.username && !accountChanged && next.activity.some(row =>
         row.kind === "referral_reward" && !dashboard.activity.some(old => old.id === row.id));
+    if (accountChanged) queuedPayments = 0;
     if (accountChanged || newReward || !next.username) rewardRequest = null;
     dashboard = next;
     window.dispatchEvent(new CustomEvent("gyro-player",{detail:accountChanged}));
@@ -1838,7 +1862,7 @@ function clearPlayerSession() {
     renderDashboard({ username: null, balance: 0, payment: null, activity: [], tournaments: [] });
 }
 
-function refreshDashboard({ reuse = false, depositSubmitted = false } = {}) {
+function refreshDashboard({ reuse = false } = {}) {
     if (reuse && dashboardRequest) return dashboardRequest;
     const sequence = ++refreshSequence;
     window.gyroDashboardStarted = true;
@@ -1848,7 +1872,7 @@ function refreshDashboard({ reuse = false, depositSubmitted = false } = {}) {
     const timeout = startup?.timeout ?? setTimeout(() => controller.abort(), 12000);
     dashboardRequest = api("/dashboard", { signal: controller.signal }, startup?.response).then(data => {
         if (sequence === refreshSequence && JSON.stringify(data) !== dashboardSnapshot) {
-            inspectDashboardSounds(data, depositSubmitted);
+            inspectDashboardSounds(data);
             renderDashboard(data);
         }
     }).catch(error => {

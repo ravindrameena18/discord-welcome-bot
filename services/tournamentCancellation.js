@@ -54,7 +54,7 @@ async function cancelTournament(admin, tournamentId, confirmation, audit) {
               $unset: { roomLookup: 1 }, $inc: { __v: 1 } }, { session, returnDocument: "after" });
         if (!closed) throw Error("Cancellation conflict");
         const released = await Ledger.updateMany(filter, { $set: { status: "rejected", reviewedAt: now,
-            reviewedBy: actor, reviewReason: "Tournament cancelled. Any entry fee returned as locked tournament credit." } }, { session });
+            reviewedBy: actor, cancellationRefund: refunds.length > 0, reviewReason: "Tournament cancelled. Any entry fee returned as locked tournament credit." } }, { session });
         if (released.modifiedCount !== entries.length) throw Error("Entry conflict");
         if (refunds.length) {
             const credits = await Wallet.bulkWrite(refunds.map(({ userId, amount }) => ({ updateOne: {

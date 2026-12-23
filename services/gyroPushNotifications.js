@@ -74,13 +74,23 @@ function notificationEvent(type, details = {}) {
             title: "Deposit declined",
             body: "Open Gyro to see the reason your deposit was declined.",
             target: "wallet",
-            sound: "payment"
+            sound: "notification"
         },
         withdrawal_rejected: {
             title: "Withdrawal declined",
             body: "Open Gyro to see the reason your withdrawal was declined.",
             target: "wallet",
-            sound: "payment"
+            sound: "notification"
+        },
+        tournament_bonus_paid: {
+            title: "Tournament bonus received",
+            body: "A tournament bonus was added to your wallet.",
+            target: "wallet", sound: "payment", androidType: "campaign_reward_paid"
+        },
+        tournament_refund_paid: {
+            title: "Entry fee refunded",
+            body: "Your entry fee was returned as locked tournament credit.",
+            target: "wallet", sound: "payment", androidType: "campaign_reward_paid"
         },
         referral_reward_paid: {
             title: "Referral bonus received",

@@ -151,6 +151,12 @@ function mountAdminApi(api, guildId, client) {
             const { cancelTournament } = require("../services/tournamentCancellation");
             const { closed, ...result } = await cancelTournament(req.gyroAdmin, id, req.body.confirmation, writeAdminAudit);
             if (result.error) return res.status(409).json(result);
+            if (closed) {
+                const entries = new Map(closed.participants.map(p => [p.userId, p.walletTransactionId]));
+                for (const refund of result.refunds) {
+                    void notifyUser(refund.userId, "tournament_refund_paid", { guildId, id: entries.get(refund.userId) });
+                }
+            }
             if (closed?.messageId) {
                 void Promise.resolve().then(() => require("../events/tournamentInteractions").refreshTournamentPost(client, closed))
                     .catch(() => console.warn("Could not refresh cancelled tournament post", id));
@@ -201,9 +207,13 @@ function mountAdminApi(api, guildId, client) {
                 } })), { session });
                 if (credits.modifiedCount + credits.upsertedCount !== ids.length) throw Error("Incomplete bonus credit");
                 await writeAdminAudit(req.gyroAdmin, "campaign.tournament.bonus", tournamentId, null, summary, session);
-                return summary;
+                return { ...summary, recipients: ids };
             });
-            res.status(result.error ? 409 : 200).json(result);
+            const { recipients, ...response } = result;
+            for (const userId of recipients || []) {
+                void notifyUser(userId, "tournament_bonus_paid", { guildId, id: tournamentId });
+            }
+            res.status(result.error ? 409 : 200).json(response);
         } catch (err) {
             if (err.code === 11000) return res.status(409).json({ error: "Wallet or roster changed. Preview again." });
             throw err;
