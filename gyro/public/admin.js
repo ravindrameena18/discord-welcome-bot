@@ -5,7 +5,7 @@
   const notificationInbox = { items: [], unreadCount: 0, filter: "all", page: 1, hasMore: false, open: false, loading: false, pendingRefresh: null };
   let lastNotificationRefreshAt = 0;
   const viewTitles = { overview: "Overview", profit: "Match profit", analytics: "India Analytics", players: "Players", forgot: "Forget Password", deletions: "Delete Requests", roster: "Tournament Roster", payments: "Payments", security: "Security & blocks", audit: "Audit log", campaigns: "Campaigns" };
-  const views = { overview: renderOverview, profit: renderProfit, analytics: () => window.showIndia($("#view-root"), api), players: renderPlayers, forgot: renderForgotPassword, deletions: renderDeletions, roster: renderRoster, payments: renderPayments, security: renderSecurity, audit: renderAudit, campaigns: renderCampaigns };
+  const views = { overview: renderOverview, profit: renderProfit, analytics: renderAnalytics, players: renderPlayers, forgot: renderForgotPassword, deletions: renderDeletions, roster: renderRoster, payments: renderPayments, security: renderSecurity, audit: renderAudit, campaigns: renderCampaigns };
   let playerDialogScrollY = 0;
   const playerDialog = $("#player-dialog");
   playerDialog.addEventListener("close", () => {
@@ -32,8 +32,37 @@
       : { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", year: "numeric" });
   }
   const customRanges = {};
+  const standardPeriods = { today: "Today", last7: "Last 7 days", last30: "Last 30 days", last90: "Last 90 days", lifetime: "Lifetime" };
+  let periodKey;
+  function validDate(value) {
+    if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith("0000")) return false;
+    const date = new Date(value + "T00:00:00Z");
+    return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+  }
+  function readPeriod(id, fallback) {
+    if (!periodKey) return fallback;
+    try {
+      const saved = JSON.parse(localStorage.getItem(periodKey + id));
+      if (typeof saved?.period !== "string") return fallback;
+      const { period, from, to } = saved;
+      if (id === "india-period") return ["1", "7", "30", "90", "0"].includes(period) ? period : fallback;
+      if (Object.hasOwn(standardPeriods, period)) return period;
+      if (period === "custom" && (id === "overview-period" || id === "payment-period")
+          && validDate(from) && validDate(to) && from <= to) {
+        customRanges[id] = { from, to };
+        return period;
+      }
+    } catch { /* Storage may be blocked or contain invalid JSON. */ }
+    return fallback;
+  }
+  function rememberPeriod(id, period) {
+    if (!periodKey) return;
+    try {
+      localStorage.setItem(periodKey + id, JSON.stringify(periodParams(id, period)));
+    } catch { /* Keep the selection in memory when storage is unavailable. */ }
+  }
   function periodSelect(value, id) {
-    const options = { today: "Today", last7: "Last 7 days", last30: "Last 30 days", last90: "Last 90 days", lifetime: "Lifetime", custom: "Customize" };
+    const options = { ...standardPeriods, custom: "Customize" };
     const range = customRanges[id];
     const edit = value === "custom" ? `<button type="button" class="button subtle" data-edit-range="${id}">Edit dates · ${escapeHtml(range.from)} – ${escapeHtml(range.to)}</button>` : "";
     return `<select class="select" id="${id}" aria-label="Date range">${Object.entries(options).map(([key, label]) => `<option value="${key}" ${value === key ? "selected" : ""}>${label}</option>`).join("")}</select>${edit}`;
@@ -42,6 +71,7 @@
     return { period, ...(period === "custom" ? customRanges[id] : {}) };
   }
   function applyPeriod(id, value) {
+    rememberPeriod(id, value);
     if (id === "payment-period") {
       state.paymentPeriod = value;
       state.paymentPage = 1;
@@ -279,6 +309,13 @@
         ${row.repeat(5)}</div></div>`;
   }
 
+  function renderAnalytics() {
+    return window.showIndia($("#view-root"), api, state.analyticsDays, days => {
+      state.analyticsDays = days;
+      rememberPeriod("india-period", days);
+    });
+  }
+
   function renderProfit() {
     const root = $("#view-root");
     root.innerHTML = `<section class="profit-view"><div class="report"><div class="row"><div><h1>Match profit</h1><p>Entry fees collected minus winnings credited</p></div><div id="periods" role="group" aria-label="Reporting period in IST"></div></div>
@@ -293,7 +330,11 @@
       const button = document.createElement("button");
       button.textContent = label;
       button.dataset.period = period;
-      button.onclick = () => load(period);
+      button.onclick = () => {
+        state.profitPeriod = period;
+        rememberPeriod("profit-period", period);
+        return load(period);
+      };
       periods.append(button);
     }
     async function load(period) {
@@ -352,7 +393,7 @@
         <span class="${color(profit)}">● ${profit<0?"Loss":"Profit"} <b>${rs(Math.abs(profit))}${share(Math.abs(profit))}</b></span></div></div>
         <div class="box"><h2>Match details</h2><div class="line head"><span>Tournament</span><span>Players</span><span>Entry fees</span><span>Winnings</span><span>Profit</span></div>${detail}</div>`;
     }
-    return load("last7");
+    return load(state.profitPeriod);
   }
 
   async function renderOverview() {
@@ -1530,6 +1571,11 @@
       const session = await api("/session");
       if (!["owner", "web_admin"].includes(session.admin.role)) throw new Error("Admin role is unavailable.");
       state.adminRole = session.admin.role;
+      periodKey = session.admin.id ? `gyro.admin.${session.admin.id}.` : null;
+      state.period = readPeriod("overview-period", state.period);
+      state.paymentPeriod = readPeriod("payment-period", state.paymentPeriod);
+      state.profitPeriod = readPeriod("profit-period", "last7");
+      state.analyticsDays = readPeriod("india-period", "30");
       const webAdmin = state.adminRole === "web_admin";
       $("#admin-name").textContent = session.admin.name;
       $("#admin-role-badge").textContent = webAdmin ? "Web Admin" : "Owner";

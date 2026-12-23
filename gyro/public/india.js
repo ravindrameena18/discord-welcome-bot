@@ -1,4 +1,4 @@
-window.showIndia=async function(root,api){
+window.showIndia=async function(root,api,days='30',onDaysChange){
 const view=document.createElement('div')
 view.className='india-view'
 root.replaceChildren(view)
@@ -37,7 +37,7 @@ async function load(){
  }catch{
   if(current!==request)return
   placeholder.innerHTML='<p>Could not load India analytics.</p><button>Retry</button>'
-  placeholder.querySelector('button').onclick=()=>window.showIndia(root,api)
+  placeholder.querySelector('button').onclick=()=>window.showIndia(root,api,$('period').value,onDaysChange)
  }
 }
 const codes={"Mizoram": "MZ", "Tamil Nadu": "TN", "Madhya Pradesh": "MP", "Maharashtra": "MH", "Chhattisgarh": "CT", "Gujarat": "GJ", "Odisha": "OR", "Andhra Pradesh": "AP", "Karnataka": "KA", "Goa": "GA", "Kerala": "KL", "Telangana": "TG", "West Bengal": "WB", "Dadra and Nagar Haveli and Daman and Diu": "DH", "Puducherry": "PY", "Lakshadweep": "LD", "Arunachal Pradesh": "AR", "Assam": "AS", "Nagaland": "NL", "Meghalaya": "ML", "Manipur": "MN", "Tripura": "TR", "Andaman and Nicobar Islands": "AN", "Uttar Pradesh": "UP", "Rajasthan": "RJ", "Delhi": "DL", "Haryana": "HR", "Sikkim": "SK", "Bihar": "BR", "Jharkhand": "JH", "Ladakh": "LA", "Jammu and Kashmir": "JK", "Himachal Pradesh": "HP", "Punjab": "PB", "Uttarakhand": "UT", "Chandigarh": "CH"}
@@ -76,6 +76,8 @@ function rank(){
  b.onclick=()=>choose(n);list.append(b)})
  if(!list.children.length)list.textContent='No matching state'
 }
-$('filter').oninput=rank;$('region').onchange=e=>choose(e.target.value);$('period').onchange=load;$('reset').onclick=()=>{$('filter').value='';choose('')};await load()
+$('period').value=days
+$('period').onchange=()=>{onDaysChange?.($('period').value);return load()}
+$('filter').oninput=rank;$('region').onchange=e=>choose(e.target.value);$('reset').onclick=()=>{$('filter').value='';choose('')};await load()
 
 }
