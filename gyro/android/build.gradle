@@ -2,8 +2,25 @@ plugins {
     id "com.android.application" version "8.7.3"
 }
 
+def buildConfigString = { String name ->
+    String value = (System.getenv(name) ?: "").replace("\\", "\\\\").replace("\"", "\\\"")
+    return "\"" + value + "\""
+}
+def origin = System.getenv("GYRO_PUBLIC_ORIGIN") ?: ""
+def parsedOrigin = new URI(origin)
+if (parsedOrigin.scheme != "https" || !parsedOrigin.host || parsedOrigin.userInfo ||
+    (parsedOrigin.path && parsedOrigin.path != "/") || parsedOrigin.query || parsedOrigin.fragment) {
+    throw new GradleException("GYRO_PUBLIC_ORIGIN must be an HTTPS origin without a path.")
+}
+def appUrl = parsedOrigin.toString().replaceFirst('/$', '') + "/gyro/app.html"
 def versionCodeValue = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger()
-def versionNameValue = System.getenv("GITHUB_REF_TYPE") == "tag" ? System.getenv("GITHUB_REF_NAME") : "gyro-v1.2.53"
+def versionNameValue = System.getenv("GITHUB_REF_TYPE") == "tag" ? System.getenv("GITHUB_REF_NAME") : "gyro-review-" + versionCodeValue
+
+def generatedAssets = layout.buildDirectory.dir("generated/gyroAssets")
+tasks.register("copyOfflinePage", Copy) {
+    from "../desktop/offline.html"
+    into generatedAssets
+}
 
 def generatedResources = layout.buildDirectory.dir("generated/gyroResources")
 tasks.register("copyGyroResources", Copy) {
@@ -11,6 +28,10 @@ tasks.register("copyGyroResources", Copy) {
     from("launcher-icon.png") {
         into "drawable-nodpi"
         rename { "gyro_icon.png" }
+    }
+    from("../public/audio") {
+        include "payment.mp3", "notification.mp3", "entry_approved.wav", "entry_cancelled.wav"
+        into "raw"
     }
 }
 
@@ -24,15 +45,23 @@ android {
         targetSdk 35
         versionCode versionCodeValue
         versionName versionNameValue
+        resValue "string", "gyro_url", appUrl
+        buildConfigField "String", "FIREBASE_API_KEY", buildConfigString("GYRO_FIREBASE_API_KEY")
+        buildConfigField "String", "FIREBASE_APP_ID", buildConfigString("GYRO_FIREBASE_APP_ID")
+        buildConfigField "String", "FIREBASE_PROJECT_ID", buildConfigString("GYRO_FIREBASE_PROJECT_ID")
+        buildConfigField "String", "FIREBASE_SENDER_ID", buildConfigString("GYRO_FIREBASE_SENDER_ID")
+    }
+
+    buildFeatures {
+        buildConfig true
     }
 
     sourceSets {
         main {
             manifest.srcFile "AndroidManifest.xml"
-            // Package only the local 404 screen. Keep the web client sources inactive.
-            java.srcDirs = ["src/offline/java"]
-            assets.srcDirs = []
+            java.srcDirs = ["src/main/java"]
             res.srcDir generatedResources
+            assets.srcDir generatedAssets
         }
     }
 
@@ -62,5 +91,10 @@ android {
 }
 
 tasks.named("preBuild") {
-    dependsOn "copyGyroResources"
+    dependsOn "copyOfflinePage", "copyGyroResources"
+}
+
+dependencies {
+    implementation "androidx.webkit:webkit:1.12.1"
+    implementation "com.google.firebase:firebase-messaging:25.1.0"
 }
