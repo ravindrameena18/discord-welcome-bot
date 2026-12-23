@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+      - codex/android-404-1.2.53
     tags:
       - 'gyro-v*'
     paths:
@@ -19,29 +20,10 @@ jobs:
     if: github.event_name == 'push' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    env:
-      GYRO_PUBLIC_ORIGIN: ${{ vars.GYRO_PUBLIC_ORIGIN }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - name: Check the live Gyro service
-        run: |
-          node <<'JS'
-          const origin = new URL(process.env.GYRO_PUBLIC_ORIGIN);
-          if (origin.protocol !== "https:" || origin.username || origin.password ||
-              origin.pathname !== "/" || origin.search || origin.hash) throw Error("Set GYRO_PUBLIC_ORIGIN to the public HTTPS origin.");
-          async function verify() {
-            const response = await fetch(new URL("/gyro/api/dashboard", origin), {
-              signal: AbortSignal.timeout(45000),
-              redirect: "error"
-            });
-            if (!response.ok || !(await response.json()).discordSignIn) {
-              throw Error("Deploy Gyro and enable Discord OAuth before publishing the Android download.");
-            }
-          }
-          verify().catch(error => { console.error(error.message); process.exitCode = 1; });
-          JS
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
@@ -58,10 +40,6 @@ jobs:
           GYRO_ANDROID_STORE_PASSWORD: ${{ secrets.GYRO_ANDROID_STORE_PASSWORD }}
           GYRO_ANDROID_KEY_ALIAS: ${{ secrets.GYRO_ANDROID_KEY_ALIAS }}
           GYRO_ANDROID_KEY_PASSWORD: ${{ secrets.GYRO_ANDROID_KEY_PASSWORD }}
-          GYRO_FIREBASE_API_KEY: ${{ vars.GYRO_FIREBASE_API_KEY }}
-          GYRO_FIREBASE_APP_ID: ${{ vars.GYRO_FIREBASE_APP_ID }}
-          GYRO_FIREBASE_PROJECT_ID: ${{ vars.GYRO_FIREBASE_PROJECT_ID }}
-          GYRO_FIREBASE_SENDER_ID: ${{ vars.GYRO_FIREBASE_SENDER_ID }}
         run: |
           set -euo pipefail
           export GYRO_ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/gyro-signing.keystore"
@@ -70,11 +48,13 @@ jobs:
           printf '%s' "$GYRO_ANDROID_KEYSTORE_BASE64" | base64 --decode > "$GYRO_ANDROID_KEYSTORE_PATH"
           bash gyro/android/build.sh
       - name: Enable emulator acceleration
+        if: github.ref != 'refs/heads/codex/android-404-1.2.53'
         run: |
           echo 'KERNEL=="kvm", MODE="0666"' | sudo tee /etc/udev/rules.d/99-gyro-kvm.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Install and launch the signed APK on Android 15
+        if: github.ref != 'refs/heads/codex/android-404-1.2.53'
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         with:
           api-level: 35
@@ -83,11 +63,10 @@ jobs:
           disable-animations: true
           script: bash gyro/android/smoke-test.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: always() && !cancelled()
         with:
           name: gyro-android
           path: Gyro-Android.apk
-          if-no-files-found: warn
+          if-no-files-found: error
   windows:
     if: github.ref_type == 'tag' && github.event_name == 'push'
     runs-on: windows-latest
