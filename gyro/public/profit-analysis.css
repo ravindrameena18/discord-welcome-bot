@@ -3,7 +3,7 @@
 #bonusToggle[aria-expanded=true]{border-color:#bf963f;box-shadow:0 0 0 3px #f7c75612}
 #bonusToggle[aria-expanded=true]:after{border-color:var(--gold);transform:translateY(2px) rotate(225deg)}
 #bonusList{position:fixed;inset:auto;margin:0;background:#111925;border:1px solid #354560;border-radius:14px;padding:6px;box-shadow:0 16px 42px #0009;overflow:auto;overscroll-behavior:contain}
-#bonusList button{display:flex;width:100%;align-items:center;gap:11px;border:0;background:transparent;text-align:left;padding:10px 12px;color:#dfE7f3;line-height:20px}
+#bonusList button{display:flex;width:100%;align-items:center;gap:11px;border:0;border-radius:8px;background:transparent;text-align:left;padding:10px 12px;color:#dfE7f3;line-height:20px}
 #bonusList button:hover,#bonusList button:focus-visible{background:#202e41;outline:none}
 #bonusList button[aria-checked=true]{background:#302715;color:var(--gold);box-shadow:inset 0 0 0 1px #785e28;font-weight:600}
 #bonusList button[aria-checked=true]:after{content:"✓";margin-left:auto}
