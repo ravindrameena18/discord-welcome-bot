@@ -111,7 +111,7 @@ function reportingDates({ start, end }) {
     return { $gte: start < reportingStart ? reportingStart : start, $lte: end };
 }
 
-function report(dateRange, guildId, client) {
+function report(dateRange, guildId, client, maskPhone) {
     return async (req, res) => {
         const { period, query = "", type = "", page = 1 } = req.body || {};
         const range = dateRange(period, req.body || {});
@@ -137,6 +137,10 @@ function report(dateRange, guildId, client) {
         ]);
         const ids = [...new Set(rows.map(r => r.userId))];
         const accounts = ids.length ? await Account.find({ _id: { $in: ids } }).select("_id displayName username phone").lean() : [];
+        // Mask before filtering so searches cannot reveal hidden digits.
+        if (req.gyroAdmin?.role !== "owner") {
+            for (const account of accounts) account.phone = maskPhone(account.phone);
+        }
         const known = new Set(accounts.map(a => a._id));
         const discordIds = ids.filter(id => /^\d{17,20}$/.test(id) && !known.has(id));
         const discord = await discordPlayers(discordIds, client, guildId);

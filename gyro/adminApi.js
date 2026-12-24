@@ -443,7 +443,7 @@ function mountAdminApi(api, guildId, client) {
         res.sendStatus(204);
     });
 
-    router.get("/india-analytics", ownerOnly, readLimit, async (req,res) => {
+    router.get("/india-analytics", authenticated, readLimit, async (req,res) => {
         const days = Number(req.query.days);
         if (![0,1,7,30,90].includes(days)) return res.status(400).json({error:"Invalid date range."});
         res.json(await require("./indiaAnalytics").report(guildId,days));
@@ -577,7 +577,7 @@ function mountAdminApi(api, guildId, client) {
         });
     });
 
-    router.post("/profit-analysis", ownerOnly, readLimit, profitAnalysis.report(dateRange, guildId, client));
+    router.post("/profit-analysis", authenticated, readLimit, profitAnalysis.report(dateRange, guildId, client, maskPhone));
     require("./staffDeduction").mount(router,guildId,ownerOnly,writeLimit,maskPhone);
     require("./ownerPassword").mount(router,ownerOnly,writeLimit,maskPhone);
     require("./deletions").mount(router,guildId,ownerOnly,readLimit,writeLimit);

@@ -56,8 +56,11 @@ test("match profit for both admin roles counts four squad players and one entry"
             participants: [{ status:"approved", teammates:[{},{},{}] }, {status:"pending"}, {status:"rejected"}]
         }] }) }) };
     });
+    t.mock.method(require("../models/GyroAccount").Account,"find",()=>({
+        select:()=>({lean:async()=>[{_id:"gyro_test",displayName:"Test",phone:"1234567890"}]})
+    }));
     t.mock.method(require("../models/WalletTransaction"), "aggregate", pipeline => {
-        if (!pipeline[0].$match.tournamentId) return {allowDiskUse: async () => []};
+        if (!pipeline[0].$match.tournamentId) return {allowDiskUse: async () => [{_id:"welcome:test",kind:"referral_reward",userId:"gyro_test",amount:2}]};
         if (pipeline[1].$group._id === "$kind") return Promise.resolve([
             {_id:"tournament_entry",amount:100}, {_id:"tournament_win",amount:50}
         ]);
@@ -66,24 +69,28 @@ test("match profit for both admin roles counts four squad players and one entry"
         ] });
         return [{_id:tournamentId, fees:100, paid:50}];
     });
+    t.mock.method(require("../gyro/indiaAnalytics"),"report",async () => []);
+    const india = host + "/admin/india-analytics?days=7";
+    assert.equal((await fetch(india)).status,401);
+    assert.equal((await fetch(host+"/admin/profit-analysis",{method:"POST"})).status,401);
     assert.equal((await fetch(route)).status, 401);
     for (const token of [ownerToken, webAdminToken]) {
         const headers = { Cookie: "gyro_admin_session=" + token };
+        assert.equal((await fetch(india,{headers})).status,200);
         assert.equal((await fetch(route+"?period=bad",{headers})).status,400);
         for (const period of ["today","last7","last30","last90","lifetime"]) {
             const result = await fetch(route+"?period="+period,{headers});
             assert.equal(result.status,200);
             const {matches:[row]} = await result.json();
             if (period === "lifetime") assert.equal(matchDates.$gte.toISOString(),"2026-12-16T18:30:00.000Z");
-            if (token === ownerToken) {
-                const analysis = await fetch(host+"/admin/profit-analysis",{
-                    method:"POST",headers:{...headers,"Content-Type":"application/json"},body:JSON.stringify({period})
-                });
-                assert.equal(analysis.status,200);
-                assert.equal((await analysis.json()).gross,row.fees-row.paid);
-            }
+            const analysis = await fetch(host+"/admin/profit-analysis",{
+                method:"POST",headers:{...headers,"Content-Type":"application/json"},body:JSON.stringify({period})
+            });
+            assert.equal(analysis.status,200);
+            const report = await analysis.json();
+            assert.equal(report.gross,row.fees-row.paid);
+            assert.equal(report.history[0].phone,token === ownerToken ? "1234567890" : "\u2022\u2022\u2022\u2022\u2022\u20227890");
             assert.deepEqual([row.players,row.bookings,row.fees,row.paid],[4,1,100,50]);
         }
     }
 });
-

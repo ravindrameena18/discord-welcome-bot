@@ -249,7 +249,7 @@
     try { await work(); }
     catch (error) { if (!$("#login-panel").hidden) return; showMessage(error.message || "The request could not be completed."); }
   }
-  const webAdminViews = new Set(["overview", "profit", "players", "roster", "security", "audit"]);
+  const webAdminViews = new Set(["overview", "analysis", "analytics", "profit", "players", "roster", "security", "audit"]);
   function setView(name) {
     if (!views[name]) return;
     if (state.adminRole === "web_admin" && !webAdminViews.has(name)) return;

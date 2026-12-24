@@ -47,7 +47,7 @@ test("analysis uses settled matches, approval date for deposits and credit date 
     });
     t.mock.method(Account,"find",()=>({select:()=>({lean:()=>accounts})}));
     const handler = report(dateRange,"g");
-    const result = await handler({body:{period:"custom",from:"2026-12-23",to:"2026-12-23"}},{json:x=>x});
+    const result = await handler({gyroAdmin:{role:"owner"},body:{period:"custom",from:"2026-12-23",to:"2026-12-23"}},{json:x=>x});
     assert.equal(result.gross,1000);
     assert.equal(result.history[0].phone,accounts[0].phone);
     for (const body of [{period:"bad"},{period:"today",query:{}},{period:"today",page:-1}]) {
