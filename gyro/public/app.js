@@ -1583,7 +1583,7 @@ function matchCard(match) {
     } else if (bucket === "closed") {
         article.append(element("p", "Tournament completed"));
     } else if (!joinable(match)) {
-        article.append(element("p", match.bookingSize > 1 ? "No full team slots left" : "All seats reserved"));
+        article.append(element("p", match.bookingSize > 1 ? "No full team slots left" : "All seats reserved", "match-full"));
     }
     return article;
 }

@@ -944,6 +944,7 @@ dialog.invite-options[open]{display:grid;grid-template-columns:1fr 1fr;gap:.7rem
 .match-card-compact .match-header,.match-card-compact .match-details,.match-card-compact .match-seat-progress,.match-card-compact .match-prizes,.match-card-compact .match-id-details,.match-card-compact>.entry-status,.match-card-compact>.room,.match-card-compact>.match-action{margin-inline:1rem}
 .match-card-compact .match-header{margin-top:.8rem}
 .match-card-compact>.match-action{margin-bottom:1rem}
+.match-card-compact>.match-full{margin:.25rem 1rem 1rem;color:var(--accent);font-weight:800;line-height:1.4}
 .match-card-compact>.entry-status{display:flex;align-items:center;gap:.55rem;margin-top:.25rem;margin-bottom:1rem;padding:.72rem .85rem;border:1px solid currentColor;border-radius:.75rem;font-weight:800;line-height:1.25}
 .match-card-compact>.entry-status::before{display:grid;flex:0 0 1.4rem;width:1.4rem;height:1.4rem;place-items:center;border-radius:50%;font-size:.9rem}
 .match-card-compact>.entry-approved{color:#85f5ae;border-color:#268853;background:linear-gradient(105deg,#103724,#092119)}
