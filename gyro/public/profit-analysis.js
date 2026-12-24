@@ -96,8 +96,18 @@ menu.onkeydown=e=>{
     clearTimeout(timer);
     if (!root.isConnected) return;
     const current = ++seq;
-    $("summary").textContent = "Loadingâ€¦";
-    $("historyRows").replaceChildren();
+    const shape = '<span aria-hidden="true" class="skeleton-shape"></span>';
+    const placeholder = id => { $(id).innerHTML = shape; };
+    const line = (cells, cls) => '<tr aria-hidden="true" class="analysis-loading">' +
+      Array.from({length:cells}, (_,i) => '<td' + (cls && i===1 ? ' class="share"' : '') + '>' + shape + '</td>').join("") + '</tr>';
+    if (!ready) {
+      for (const id of ["gross","expense","net","count","bonusToggle"]) placeholder(id);
+      $("bonusToggle").disabled = true;
+      $("breakdown").innerHTML = line(4,true).repeat(7);
+      $("total").innerHTML = line(4,true);
+    }
+    placeholder("summary");
+    $("historyRows").innerHTML = line(5,false).repeat(5);
     $("pages").replaceChildren();
     try {
       const data = await api("/profit-analysis", {method:"POST", body:{
@@ -106,11 +116,23 @@ menu.onkeydown=e=>{
       if (current !== seq || !root.isConnected) return;
       if (!ready) {
         setupMenu(data.groups.map(g=>g.label));
+        $("bonusToggle").disabled = false;
         ready = true;
       }
       display(data,page);
     } catch (error) {
-      if (current === seq && root.isConnected) $("summary").textContent = error.message;
+      if (current !== seq || !root.isConnected) return;
+      $("historyRows").replaceChildren();
+      $("summary").textContent = error.message;
+      if (!ready) {
+        for (const id of ["gross","expense","net","count","bonusToggle"]) $(id).textContent = "—";
+        $("total").replaceChildren();
+        $("breakdown").innerHTML = '<tr><td colspan="4">Could not load Profit Analysis.</td></tr>';
+      }
+      const retry = document.createElement("button");
+      retry.textContent = "Retry";
+      retry.onclick = () => load(page);
+      $("pages").replaceChildren(retry);
     }
   }
   $("search").oninput = () => {

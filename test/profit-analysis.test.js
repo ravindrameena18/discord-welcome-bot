@@ -73,15 +73,20 @@ test("Profit Analysis sends one JSON object through the shared admin client and 
     const read = file => fs.readFileSync(require.resolve("../gyro/public/"+file),"utf8");
     const admin = read("admin.js");
     const context = vm.createContext({
-        window:{}, clearTimeout,
+        window:{}, clearTimeout, document:{createElement:()=>({})},
         fetch:(path,opts)=>fetch("http://127.0.0.1:"+server.address().port+path,opts)
     });
     vm.runInContext(admin.slice(admin.indexOf("let sessionVersion"), admin.indexOf("const notificationTime")), context);
     vm.runInContext(read("profit-analysis.js"), context);
-    const root = {isConnected:true, querySelector:id=>({
+    const nodes = {};
+    const root = {isConnected:true, querySelector:id=>nodes[id] ||= ({
         value:id==="#search"?"Riya":"5", replaceChildren(){}
     })};
-    await context.window.showProfitAnalysis(root,context.api,String,{period:"lifetime"});
+    const loading = context.window.showProfitAnalysis(root,context.api,String,{period:"lifetime"});
+    assert.match(nodes["#gross"].innerHTML,/skeleton-shape/);
+    assert.equal(nodes["#breakdown"].innerHTML.match(/<tr/g).length,7);
+    assert.match(nodes["#historyRows"].innerHTML,/skeleton-shape/);
+    await loading;
     assert.deepEqual(received,{period:"lifetime",page:1,query:"Riya",type:"5"});
 });
 

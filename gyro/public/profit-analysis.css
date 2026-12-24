@@ -45,3 +45,13 @@
  #analysis-report .pad{padding:12px}
  #analysis-report :is(#search,.tools){width:100%}
 }
+
+#analysis-report .skeleton-shape{height:12px;width:100%;max-width:150px;margin:4px 0}
+#analysis-report .card strong .skeleton-shape{height:1em;width:40%;border-radius:6px;margin:.25em 0}
+#analysis-report .analysis-loading td:last-child .skeleton-shape{width:54px;margin-left:auto}
+#analysis-report .analysis-loading td:nth-child(3) .skeleton-shape{width:46%}
+#analysis-report .analysis-loading:nth-child(even) td:first-child .skeleton-shape{width:65%}
+#analysis-report .analysis-loading .share .skeleton-shape{height:6px;max-width:none}
+#analysis-report #summary .skeleton-shape{width:120px}
+#analysis-report #historyRows .analysis-loading td{height:58px}
+@media(prefers-reduced-motion:reduce){#analysis-report .skeleton-shape{animation:none}}
