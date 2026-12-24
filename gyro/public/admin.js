@@ -330,7 +330,7 @@
 
   function renderProfit() {
     const root = $("#view-root");
-    root.innerHTML = `<section class="profit-view"><div class="report"><div class="row"><div><h1>Match profit</h1><p>Entry fees collected minus winnings credited</p></div><div id="periods" role="group" aria-label="Reporting period in IST"></div></div>
+    root.innerHTML = `<section class="profit-view"><div class="report"><div class="row"><div><h1>Match profit</h1><p>Entry fees collected minus winnings credited · From 17 Dec 2026 onward · IST</p></div><div id="periods" role="group" aria-label="Reporting period in IST"></div></div>
 
       <div id="results" aria-live="polite"></div>
       <footer>Completed matches by finish date (IST). Approved entry fees include bonus funds. Winnings are wallet credits. Deposits, withdrawals and operating costs are excluded.</footer>

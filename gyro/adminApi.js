@@ -1,4 +1,5 @@
 const express = require("express");
+const profitAnalysis = require("./profitAnalysis");
 const { visitorCounts } = require("./visits");
 const { randomBytes, createHash } = require("node:crypto");
 const Account = require("../models/GyroAccount").Account;
@@ -453,8 +454,8 @@ function mountAdminApi(api, guildId, client) {
         if (!allowedPeriods.has(period) && period !== "lifetime") {
             return res.status(400).json({ error: "Invalid reporting period." });
         }
-        const { start, end } = dateRange(period, {});
-        const matches = await Tournament.find({ guildId, status: "closed", completedAt: { $gte: start, $lte: end } })
+        const completedAt = profitAnalysis.reportingDates(dateRange(period, {}));
+        const matches = await Tournament.find({ guildId, status: "closed", completedAt })
             .select("name completedAt cancelledAt participants.status participants.teammates.gameUid")
             .sort({ completedAt: -1 }).lean();
         const settledIds = matches.filter(m => !m.cancelledAt).map(m => m._id);
@@ -576,7 +577,7 @@ function mountAdminApi(api, guildId, client) {
         });
     });
 
-    router.post("/profit-analysis", ownerOnly, readLimit, require("./profitAnalysis").report(dateRange, guildId));
+    router.post("/profit-analysis", ownerOnly, readLimit, profitAnalysis.report(dateRange, guildId));
     require("./staffDeduction").mount(router,guildId,ownerOnly,writeLimit,maskPhone);
     require("./ownerPassword").mount(router,ownerOnly,writeLimit,maskPhone);
     require("./deletions").mount(router,guildId,ownerOnly,readLimit,writeLimit);

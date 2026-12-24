@@ -35,12 +35,20 @@ test("match profit for both admin roles counts four squad players and one entry"
         })
     }));
     const app = express();
+    app.use(express.json());
     mountAdminApi(app, guildId, { isReady: () => true, rest: {
         get: async path => path.endsWith("/members/" + webAdminId) ? { roles: [roleId] } : { owner_id: ownerId }
     } });
     const host = await serve(t, app);
     const route = host + "/admin/match-profit";
+    let matchDates;
+    t.mock.method(Tournament, "distinct", (_, filter) => {
+        assert.equal(filter.completedAt.$gte.getTime(), matchDates.$gte.getTime());
+        return [tournamentId];
+    });
     t.mock.method(Tournament, "find", filter => {
+        matchDates = filter.completedAt;
+        assert.ok(matchDates.$gte >= new Date("2026-12-17T00:00:00+05:30"));
         assert.equal(filter.guildId, guildId);
         assert.equal(filter.status, "closed");
         return { select: () => ({ sort: () => ({ lean: async () => [{
@@ -48,7 +56,11 @@ test("match profit for both admin roles counts four squad players and one entry"
             participants: [{ status:"approved", teammates:[{},{},{}] }, {status:"pending"}, {status:"rejected"}]
         }] }) }) };
     });
-    t.mock.method(require("../models/WalletTransaction"), "aggregate", async pipeline => {
+    t.mock.method(require("../models/WalletTransaction"), "aggregate", pipeline => {
+        if (!pipeline[0].$match.tournamentId) return {allowDiskUse: async () => []};
+        if (pipeline[1].$group._id === "$kind") return Promise.resolve([
+            {_id:"tournament_entry",amount:100}, {_id:"tournament_win",amount:50}
+        ]);
         assert.deepEqual(pipeline[0].$match, { guildId, tournamentId: { $in:[tournamentId] }, $or:[
             {kind:"tournament_entry",status:"approved"}, {kind:"tournament_win",status:"paid"}
         ] });
@@ -62,6 +74,14 @@ test("match profit for both admin roles counts four squad players and one entry"
             const result = await fetch(route+"?period="+period,{headers});
             assert.equal(result.status,200);
             const {matches:[row]} = await result.json();
+            if (period === "lifetime") assert.equal(matchDates.$gte.toISOString(),"2026-12-16T18:30:00.000Z");
+            if (token === ownerToken) {
+                const analysis = await fetch(host+"/admin/profit-analysis",{
+                    method:"POST",headers:{...headers,"Content-Type":"application/json"},body:JSON.stringify({period})
+                });
+                assert.equal(analysis.status,200);
+                assert.equal((await analysis.json()).gross,row.fees-row.paid);
+            }
             assert.deepEqual([row.players,row.bookings,row.fees,row.paid],[4,1,100,50]);
         }
     }

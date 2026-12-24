@@ -55,6 +55,10 @@ function summarize(rows, accounts, query, type, page) {
 
 const reportingStart = new Date("2026-12-17T00:00:00+05:30");
 
+function reportingDates({ start, end }) {
+    return { $gte: start < reportingStart ? reportingStart : start, $lte: end };
+}
+
 function report(dateRange, guildId) {
     return async (req, res) => {
         const { period, query = "", type = "", page = 1 } = req.body || {};
@@ -63,7 +67,7 @@ function report(dateRange, guildId) {
             typeof type !== "string" || !/^([0-6])?$/.test(type) || !Number.isSafeInteger(page) || page < 1) {
             return res.status(400).json({ error: "Invalid analysis filters." });
         }
-        const dates = { $gte: range.start < reportingStart ? reportingStart : range.start, $lte: range.end };
+        const dates = reportingDates(range);
         if (dates.$lte < dates.$gte) {
             return res.json({ gross: 0, ...summarize([], [], query, type, page) });
         }
@@ -85,4 +89,4 @@ function report(dateRange, guildId) {
     };
 }
 
-module.exports = { report, summarize };
+module.exports = { report, summarize, reportingDates };
