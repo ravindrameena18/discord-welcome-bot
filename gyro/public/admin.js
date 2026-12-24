@@ -4,8 +4,8 @@
   const state = { view: "overview", period: "today", kind: "all", paymentPeriod: "last90", paymentPage: 1, playersPage: 1, query: "", action: null, adminRole: null, campaignTab: "notify", campaignAudience: "all", campaignRecipients: new Map(), campaignSearchResults: [], campaignSearchQuery: "", campaignSearchTimer: null, campaignSearchSequence: 0, campaignSearchLoading: false };
   const notificationInbox = { items: [], unreadCount: 0, filter: "all", page: 1, hasMore: false, open: false, loading: false, pendingRefresh: null };
   let lastNotificationRefreshAt = 0;
-  const viewTitles = { overview: "Overview", profit: "Match profit", analytics: "India Analytics", players: "Players", forgot: "Forget Password", deletions: "Delete Requests", roster: "Tournament Roster", payments: "Payments", security: "Security & blocks", audit: "Audit log", campaigns: "Campaigns" };
-  const views = { overview: renderOverview, profit: renderProfit, analytics: renderAnalytics, players: renderPlayers, forgot: renderForgotPassword, deletions: renderDeletions, roster: renderRoster, payments: renderPayments, security: renderSecurity, audit: renderAudit, campaigns: renderCampaigns };
+  const viewTitles = { overview: "Overview", analysis: "Profit Analysis", profit: "Match profit", analytics: "India Analytics", players: "Players", forgot: "Forget Password", deletions: "Delete Requests", roster: "Tournament Roster", payments: "Payments", security: "Security & blocks", audit: "Audit log", campaigns: "Campaigns" };
+  const views = { overview: renderOverview, analysis: renderAnalysis, profit: renderProfit, analytics: renderAnalytics, players: renderPlayers, forgot: renderForgotPassword, deletions: renderDeletions, roster: renderRoster, payments: renderPayments, security: renderSecurity, audit: renderAudit, campaigns: renderCampaigns };
   let playerDialogScrollY = 0;
   const playerDialog = $("#player-dialog");
   playerDialog.addEventListener("close", () => {
@@ -47,7 +47,7 @@
       const { period, from, to } = saved;
       if (id === "india-period") return ["1", "7", "30", "90", "0"].includes(period) ? period : fallback;
       if (Object.hasOwn(standardPeriods, period)) return period;
-      if (period === "custom" && (id === "overview-period" || id === "payment-period")
+      if (period === "custom" && (id === "overview-period" || id === "payment-period" || id === "analysis-period")
           && validDate(from) && validDate(to) && from <= to) {
         customRanges[id] = { from, to };
         return period;
@@ -72,6 +72,10 @@
   }
   function applyPeriod(id, value) {
     rememberPeriod(id, value);
+    if (id === "analysis-period") {
+      state.analysisPeriod = value;
+      return safeLoad(renderAnalysis);
+    }
     if (id === "payment-period") {
       state.paymentPeriod = value;
       state.paymentPage = 1;
@@ -293,6 +297,14 @@
     const className = status === "approved" || status === "paid" || status === "closed" ? "green" : status === "rejected" ? "red" : status === "review" || status === "ongoing" ? "blue" : "";
     const label = { open: "Upcoming", ongoing: "Ongoing", closed: "Closed" }[status] || status || "unknown";
     return `<span class="pill ${className}">${escapeHtml(label)}</span>`;
+  }
+
+  function renderAnalysis() {
+    const id = "analysis-period";
+    const root = $("#view-root");
+    root.innerHTML = pageHead("Profit Analysis", "Bonuses credited in the selected period · IST", periodSelect(state.analysisPeriod, id)) +
+      '<div id="analysis-report"></div>';
+    return window.showProfitAnalysis($("#analysis-report"), api, escapeHtml, periodParams(id, state.analysisPeriod));
   }
 
   function profitSkeleton() {
@@ -1453,9 +1465,9 @@
   });
   document.addEventListener("change", event => {
     const { id, value } = event.target;
-    if (id === "overview-period" || id === "payment-period") {
+    if (id === "overview-period" || id === "payment-period" || id === "analysis-period") {
       if (value !== "custom") return applyPeriod(id, value);
-      event.target.value = id === "payment-period" ? state.paymentPeriod : state.period;
+      event.target.value = id === "analysis-period" ? state.analysisPeriod : id === "payment-period" ? state.paymentPeriod : state.period;
       return editDates(id);
     }
     if (event.target.id === "payment-kind") { state.kind = event.target.value; state.paymentPage = 1; safeLoad(renderPayments); }
@@ -1574,6 +1586,7 @@
       periodKey = session.admin.id ? `gyro.admin.${session.admin.id}.` : null;
       state.period = readPeriod("overview-period", state.period);
       state.paymentPeriod = readPeriod("payment-period", state.paymentPeriod);
+      state.analysisPeriod = readPeriod("analysis-period", "today");
       state.profitPeriod = readPeriod("profit-period", "last7");
       state.analyticsDays = readPeriod("india-period", "30");
       const webAdmin = state.adminRole === "web_admin";

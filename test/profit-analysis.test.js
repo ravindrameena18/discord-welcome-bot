@@ -1,0 +1,56 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { report, summarize } = require("../gyro/profitAnalysis");
+const { dateRange } = require("../gyro/adminApi");
+const Ledger = require("../models/WalletTransaction");
+const Tournament = require("../models/Tournament");
+const { Account } = require("../models/GyroAccount");
+
+const accounts = [{ _id:"a", displayName:"Riya", phone:"1000000001" }];
+const rows = ["referral-bonus","welcome","challenge","deposit-commission","deposit","campaign","roster-bonus"]
+    .map((id,i) => ({ _id:id+":g:x", userId:"a", kind:i<4?"referral_reward":i===4?"deposit":"campaign_reward",
+        amount:[30,25,40,9,80,10,10][i], bonusAmount:8, referralPlayerName:"Sam", tournamentName:"Redeem code DEMO" }));
+
+test("seven bonus types, only deposit bonus, filter-independent totals and paged contacts", () => {
+    const data = summarize(rows, accounts, "", "", 1);
+    assert.deepEqual(data.groups.map(g=>g.amount), [30,25,40,9,8,10,10]);
+    assert.equal(data.history[0].detail, "Invited Sam");
+    const result = summarize(rows, accounts, "00001", "5", 1);
+    assert.equal(result.amount, 10);
+    assert.deepEqual(result.groups, data.groups);
+    assert.equal(result.history[0].detail, "Redeem code DEMO");
+    assert.equal(summarize([...rows,...rows], accounts, "riya", "", 2).history.length, 4);
+    assert.equal(summarize(rows, [], "", "", 1).amount, 132);
+    assert.equal(summarize(rows, accounts, "unknown", "", 1).count, 0);
+});
+
+test("analysis uses settled matches, approval date for deposits and credit date for rewards", async t => {
+    t.mock.method(Tournament, "distinct", (field, filter) => {
+        assert.equal(filter.guildId,"g");
+        assert.equal(filter.cancelledAt,null);
+        assert.equal(filter.status,"closed");
+        return ["t"];
+    });
+    t.mock.method(Ledger, "aggregate", pipeline => {
+        const match = pipeline[0].$match;
+        assert.equal(match.guildId,"g");
+        if (match.tournamentId) {
+            assert.deepEqual(match.$or,[{kind:"tournament_entry",status:"approved"},{kind:"tournament_win",status:"paid"}]);
+            return [{_id:"tournament_entry",amount:1500},{_id:"tournament_win",amount:500}];
+        }
+        const [deposit,bonus] = match.$or;
+        assert.equal(deposit.reviewedAt.$gte.toISOString(),"2026-12-22T18:30:00.000Z");
+        assert.equal(deposit.status,"approved");
+        assert.equal(bonus.status,"paid");
+        assert.deepEqual(bonus.createdAt,deposit.reviewedAt);
+        return {allowDiskUse:()=>rows};
+    });
+    t.mock.method(Account,"find",()=>({select:()=>({lean:()=>accounts})}));
+    const handler = report(dateRange,"g");
+    const result = await handler({body:{period:"custom",from:"2026-12-23",to:"2026-12-23"}},{json:x=>x});
+    assert.equal(result.gross,1000);
+    assert.equal(result.history[0].phone,accounts[0].phone);
+    for (const body of [{period:"bad"},{period:"today",query:{}},{period:"today",page:-1}]) {
+        assert.equal(await handler({body},{status:n=>({json:()=>n})}),400);
+    }
+});
