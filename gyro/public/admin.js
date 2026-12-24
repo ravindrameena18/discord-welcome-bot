@@ -302,7 +302,7 @@
   function renderAnalysis() {
     const id = "analysis-period";
     const root = $("#view-root");
-    root.innerHTML = pageHead("Profit Analysis", "Bonuses credited in the selected period · IST", periodSelect(state.analysisPeriod, id)) +
+    root.innerHTML = pageHead("Profit Analysis", "Matches and bonuses from 17 Dec 2026 onward · IST", periodSelect(state.analysisPeriod, id)) +
       '<div id="analysis-report"></div>';
     return window.showProfitAnalysis($("#analysis-report"), api, escapeHtml, periodParams(id, state.analysisPeriod));
   }

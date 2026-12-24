@@ -84,3 +84,30 @@ test("Profit Analysis sends one JSON object through the shared admin client and 
     await context.window.showProfitAnalysis(root,context.api,String,{period:"lifetime"});
     assert.deepEqual(received,{period:"lifetime",page:1,query:"Riya",type:"5"});
 });
+
+test("Profit Analysis starts at 17 Dec 2026 IST for matches, bonuses and approved deposits", async t => {
+    const boundary = "2026-12-16T18:30:00.000Z";
+    let calls = 0;
+    t.mock.method(Tournament, "distinct", (_, filter) => {
+        assert.equal(filter.completedAt.$gte.toISOString(), boundary);
+        calls++;
+        return [];
+    });
+    t.mock.method(Ledger, "aggregate", pipeline => {
+        const [deposit, reward] = pipeline[0].$match.$or;
+        assert.equal(deposit.reviewedAt.$gte.toISOString(), boundary);
+        assert.equal(reward.createdAt.$gte.toISOString(), boundary);
+        return {allowDiskUse:()=>[]};
+    });
+    const handler = report((period, query) => dateRange(period, query, new Date("2026-12-20T08:00:00Z")), "g");
+    const run = body => handler({body}, {json:x=>x});
+    const old = await run({period:"custom", from:"2026-12-01", to:"2026-12-16"});
+    assert.equal(old.gross, 0);
+    assert.equal(old.count, 0);
+    assert.equal(calls, 0);
+    await run({period:"lifetime"});
+    await run({period:"last7"});
+    await run({period:"custom", from:"2026-12-01", to:"2026-12-17"});
+    await run({period:"custom", from:"2026-12-17", to:"2026-12-17"});
+    assert.equal(calls, 4);
+});
