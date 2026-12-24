@@ -1,7 +1,7 @@
 window.showProfitAnalysis = function(root, api, esc, range) {
   root.innerHTML = `<div class="cards"><div class="card">Match Profit<strong id="gross"></strong><small>Entry fees less prizes</small></div><div class="card">Total Bonus Expense<strong class="neg" id="expense"></strong><small id="count"></small></div><div class="card">Net Profit<strong id="net"></strong><small>Match profit less bonuses credited</small></div></div>
 <section><div class="row pad"><h2>Expense Breakdown</h2><p>All bonuses in selected period</p></div><div class="scroll"><table><thead><tr><th>Bonus type</th><th class="share">Share of expense</th><th>Transactions</th><th>Amount</th></tr></thead><tbody id="breakdown"></tbody><tfoot id="total"></tfoot></table></div></section>
-<section><div class="row pad"><h2>Bonus Transaction History</h2><div class="tools"><input maxlength="80" id="search" type="search" placeholder="Search by name or mobile number" aria-label="Search by name or mobile number"><button id="bonusToggle" aria-haspopup="menu" aria-controls="bonusList" aria-expanded="false"></button><div popover id="bonusList" role="menu" aria-label="Bonus type"></div><select hidden id="type" aria-label="Bonus type"><option value="">All Bonus Types</option></select></div></div>
+<section><div class="row pad"><h2>Bonus Transaction History</h2><div class="tools"><input maxlength="80" id="search" type="search" placeholder="Name, @username or mobile" aria-label="Name, @username or mobile"><button id="bonusToggle" aria-haspopup="menu" aria-controls="bonusList" aria-expanded="false"></button><div popover id="bonusList" role="menu" aria-label="Bonus type"></div><select hidden id="type" aria-label="Bonus type"><option value="">All Bonus Types</option></select></div></div>
 <div class="scroll"><table><thead><tr><th>Date & time (IST)</th><th>Player name</th><th>Mobile number</th><th>Bonus type</th><th>Amount</th></tr></thead><tbody id="historyRows"></tbody></table></div><footer class="row pad"><p id="summary"></p><div id="pages"></div></footer></section>
 `;
   const $ = id => root.querySelector("#" + id);
@@ -69,7 +69,7 @@ menu.onkeydown=e=>{
     });
     $("total").innerHTML = `<tr><th>Total expense</th><th class="share"></th><th>${transactions}</th><th class="neg">${money(-expense)}</th></tr>`;
     $("historyRows").innerHTML = history.map(r => `
-      <tr><td>${esc(time.format(new Date(r.date)))}</td><td><b>${esc(r.name)}</b></td>
+      <tr><td>${esc(time.format(new Date(r.date)))}</td><td><b>${esc(r.name)}</b>${r.discordUsername ? `<small>${esc(r.discordUsername)}</small>` : ""}</td>
       <td>${esc(r.phone || "—")}</td><td><span>${esc(groups[r.k].label)}</span><small>${esc(r.detail)}</small></td>
       <td class="neg">${money(-r.amount)}</td></tr>`).join("") || '<tr><td colspan="5">No matching bonus transactions</td></tr>';
     history.forEach((r,i) => $("historyRows").rows[i].querySelector("span").style.color = colors[r.k]);

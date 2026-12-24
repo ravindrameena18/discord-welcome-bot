@@ -116,3 +116,30 @@ test("Profit Analysis starts at 17 Dec 2026 IST for matches, bonuses and approve
     await run({period:"custom", from:"2026-12-17", to:"2026-12-17"});
     assert.equal(calls, 4);
 });
+
+test("Discord credits show a searchable handle and fall back to saved names when Discord fails", async t => {
+    const { discordPlayers } = require("../gyro/profitAnalysis");
+    const { Session } = require("../models/GyroAccount");
+    const { Profile } = require("../gyro/squads");
+    const ids = ["123456789012345678","223456789012345678","323456789012345678"];
+    t.mock.method(Session,"find",()=>({select:()=>({sort:()=>({lean:async()=>[
+        {userId:ids[1],discordName:"Saved name"}
+    ]})})}));
+    t.mock.method(Profile,"find",()=>({select:()=>({lean:async()=>[
+        {owner:ids[1],discordName:"Older name"}
+    ]})}));
+    const users = { cache:new Map([[ids[2],{username:"cached"}]]), fetch:async id=>{
+        if (id === ids[1]) throw new Error("offline");
+        return { globalName:"Test Player", username:"player_123" };
+    }};
+    const players = await discordPlayers(ids,{users},"g");
+    assert.deepEqual(players.map(p=>p.displayName),["Test Player","Saved name","cached"]);
+    const credits = ids.map(userId=>({...rows[5],userId}));
+    for (const q of ["@player_123","player_123","test player"]) {
+        const data = summarize(credits,players,q,"",1);
+        assert.equal(data.history.length,1);
+        assert.equal(data.history[0].discordUsername,"@player_123");
+        assert.equal(data.history[0].phone,"");
+        assert.equal(data.groups[5].count,3);
+    }
+});

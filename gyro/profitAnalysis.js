@@ -1,6 +1,6 @@
 const Ledger = require("../models/WalletTransaction");
 const Tournament = require("../models/Tournament");
-const { Account } = require("../models/GyroAccount");
+const { Account, Session } = require("../models/GyroAccount");
 
 const labels = ["Referral Bonus", "Welcome Bonus", "Referral Challenge", "Referral Commission",
     "Deposit Bonus", "Redeem Code", "Tournament Bonus"];
@@ -27,6 +27,57 @@ async function matchTotal(guildId, dates) {
     return totals.reduce((sum, row) => sum + (row._id === "tournament_win" ? -row.amount : row.amount), 0);
 }
 
+// Discord sign-ins use the Discord snowflake directly, without a GyroAccount.
+const pendingUsers = new Map();
+function fetchUser(client, id) {
+    if (!pendingUsers.has(id)) {
+        pendingUsers.set(id, Promise.resolve().then(() => client.users.fetch(id))
+            .catch(() => null).finally(() => pendingUsers.delete(id)));
+    }
+    return pendingUsers.get(id);
+}
+
+async function discordPlayers(ids, client, guildId) {
+    if (!ids.length) return [];
+    const [sessions, profiles] = await Promise.all([
+        Session.find({ userId: { $in: ids }, discordName: { $type: "string" } })
+            .select("userId discordName").sort({ lastSeenAt: -1, createdAt: -1 }).lean(),
+        require("./squads").Profile.find({ guild: guildId, owner: { $in: ids } })
+            .select("owner discordName").lean()
+    ]);
+    const saved = new Map(profiles.map(p => [p.owner, p.discordName]));
+    for (const s of sessions.reverse()) if (s.discordName) saved.set(s.userId, s.discordName);
+    const users = new Map();
+    const missing = [];
+    for (const id of ids) {
+        const user = client?.users?.cache?.get(id);
+        if (user?.username) users.set(id, user);
+        else if (client?.users?.fetch) missing.push(id);
+    }
+    // Bound cold-cache lookups so Discord outages cannot block the report.
+    if (missing.length) {
+        let timer;
+        const deadline = Date.now() + 1800;
+        async function worker() {
+            while (missing.length && Date.now() < deadline) {
+                const id = missing.shift();
+                const user = await fetchUser(client, id);
+                if (user) users.set(id, user);
+            }
+        }
+        await Promise.race([
+            Promise.all(Array.from({ length: Math.min(4, missing.length) }, worker)),
+            new Promise(resolve => { timer = setTimeout(resolve, 1800); })
+        ]);
+        clearTimeout(timer);
+    }
+    return ids.map(id => {
+        const user = users.get(id);
+        return { _id: id, displayName: user?.globalName || saved.get(id) || user?.username || "Discord user " + id,
+            discordUsername: user?.username ? "@" + user.username : "" };
+    });
+}
+
 function summarize(rows, accounts, query, type, page) {
     const players = new Map(accounts.map(a => [String(a._id), a]));
     const groups = labels.map(label => ({ label, amount: 0, count: 0 }));
@@ -40,15 +91,16 @@ function summarize(rows, accounts, query, type, page) {
         if (type !== "" && Number(type) !== k) continue;
         const player = players.get(row.userId);
         const name = player?.displayName || player?.username || "Unavailable";
+        const discordUsername = player?.discordUsername || "";
         const phone = player?.phone || "";
-        if (query && !name.toLowerCase().includes(query) && !String(phone).includes(query)) continue;
+        if (query && !name.toLowerCase().includes(query) && !discordUsername.toLowerCase().includes(query) && !String(phone).includes(query)) continue;
         amount += value;
         if (Math.floor(count++ / 10) !== page - 1) continue;
         let detail = "";
         if (k === 0 && row.referralPlayerName) detail = "Invited " + row.referralPlayerName;
         if (k === 4) detail = "₹" + row.amount + " deposit";
         if (k >= 5) detail = row.tournamentName || "";
-        history.push({ name, phone, k, detail, amount: value, date: row.date });
+        history.push({ name, discordUsername, phone, k, detail, amount: value, date: row.date });
     }
     return { groups, history, count, amount };
 }
@@ -59,7 +111,7 @@ function reportingDates({ start, end }) {
     return { $gte: start < reportingStart ? reportingStart : start, $lte: end };
 }
 
-function report(dateRange, guildId) {
+function report(dateRange, guildId, client) {
     return async (req, res) => {
         const { period, query = "", type = "", page = 1 } = req.body || {};
         const range = dateRange(period, req.body || {});
@@ -85,8 +137,11 @@ function report(dateRange, guildId) {
         ]);
         const ids = [...new Set(rows.map(r => r.userId))];
         const accounts = ids.length ? await Account.find({ _id: { $in: ids } }).select("_id displayName username phone").lean() : [];
-        return res.json({ gross, ...summarize(rows, accounts, query.trim().toLowerCase(), type, page) });
+        const known = new Set(accounts.map(a => a._id));
+        const discordIds = ids.filter(id => /^\d{17,20}$/.test(id) && !known.has(id));
+        const discord = await discordPlayers(discordIds, client, guildId);
+        return res.json({ gross, ...summarize(rows, accounts.concat(discord), query.trim().toLowerCase(), type, page) });
     };
 }
 
-module.exports = { report, summarize, reportingDates };
+module.exports = { report, summarize, reportingDates, discordPlayers };

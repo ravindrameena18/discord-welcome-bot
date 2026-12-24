@@ -577,7 +577,7 @@ function mountAdminApi(api, guildId, client) {
         });
     });
 
-    router.post("/profit-analysis", ownerOnly, readLimit, profitAnalysis.report(dateRange, guildId));
+    router.post("/profit-analysis", ownerOnly, readLimit, profitAnalysis.report(dateRange, guildId, client));
     require("./staffDeduction").mount(router,guildId,ownerOnly,writeLimit,maskPhone);
     require("./ownerPassword").mount(router,ownerOnly,writeLimit,maskPhone);
     require("./deletions").mount(router,guildId,ownerOnly,readLimit,writeLimit);
