@@ -1586,7 +1586,7 @@
       periodKey = session.admin.id ? `gyro.admin.${session.admin.id}.` : null;
       state.period = readPeriod("overview-period", state.period);
       state.paymentPeriod = readPeriod("payment-period", state.paymentPeriod);
-      state.analysisPeriod = readPeriod("analysis-period", "today");
+      state.analysisPeriod = readPeriod("analysis-period", state.adminRole === "web_admin" ? "lifetime" : "today");
       state.profitPeriod = readPeriod("profit-period", "last7");
       state.analyticsDays = readPeriod("india-period", "30");
       const webAdmin = state.adminRole === "web_admin";
