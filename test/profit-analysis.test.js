@@ -54,3 +54,33 @@ test("analysis uses settled matches, approval date for deposits and credit date 
         assert.equal(await handler({body},{status:n=>({json:()=>n})}),400);
     }
 });
+
+test("Profit Analysis sends one JSON object through the shared admin client and Express parser", async t => {
+    const fs = require("node:fs");
+    const vm = require("node:vm");
+    const express = require("express");
+    const app = express();
+    app.use(express.json({limit:"8kb"}));
+    let received;
+    app.post("/gyro/api/admin/profit-analysis", (req,res) => {
+        received = req.body;
+        res.json({});
+    });
+    app.use((err,req,res,next) => res.sendStatus(err.status || 500));
+    const server = app.listen(0,"127.0.0.1");
+    await require("node:events").once(server,"listening");
+    t.after(()=>server.close());
+    const read = file => fs.readFileSync(require.resolve("../gyro/public/"+file),"utf8");
+    const admin = read("admin.js");
+    const context = vm.createContext({
+        window:{}, clearTimeout,
+        fetch:(path,opts)=>fetch("http://127.0.0.1:"+server.address().port+path,opts)
+    });
+    vm.runInContext(admin.slice(admin.indexOf("let sessionVersion"), admin.indexOf("const notificationTime")), context);
+    vm.runInContext(read("profit-analysis.js"), context);
+    const root = {isConnected:true, querySelector:id=>({
+        value:id==="#search"?"Riya":"5", replaceChildren(){}
+    })};
+    await context.window.showProfitAnalysis(root,context.api,String,{period:"lifetime"});
+    assert.deepEqual(received,{period:"lifetime",page:1,query:"Riya",type:"5"});
+});

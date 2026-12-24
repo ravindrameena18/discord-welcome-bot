@@ -100,9 +100,9 @@ menu.onkeydown=e=>{
     $("historyRows").replaceChildren();
     $("pages").replaceChildren();
     try {
-      const data = await api("/profit-analysis", {method:"POST", body:JSON.stringify({
+      const data = await api("/profit-analysis", {method:"POST", body:{
         ...range, page, query:$("search").value, type:$("type").value
-      })});
+      }});
       if (current !== seq || !root.isConnected) return;
       if (!ready) {
         setupMenu(data.groups.map(g=>g.label));
