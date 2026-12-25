@@ -32,14 +32,13 @@
     }
     document.querySelectorAll("[data-dialog]").forEach(b => b.onclick = () => show(b));
     $("#close").onclick = () => dialog.close();
-    function animateFollowers(value) {
-        const el = $("#followers");
+    function animateCount(el, value, prefix = "") {
         const target = Number(String(value).replaceAll(",", ""));
-        if (!target || !Number.isSafeInteger(target) || matchMedia("(prefers-reduced-motion: reduce)").matches) {
-            el.textContent = value ?? "—";
+        if (!target || !Number.isFinite(target) || !window.IntersectionObserver || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            el.textContent = prefix + value;
             return;
         }
-        el.textContent = "0";
+        el.textContent = prefix + "0";
         const observer = new IntersectionObserver(entries => {
             if (!entries.some(entry => entry.isIntersecting)) return;
             observer.disconnect();
@@ -53,7 +52,7 @@
                 if (el.dataset.count !== String(value)) return;
                 const progress = Math.max(0, Math.min(1, (now - start) / 1750));
                 const eased = (1 - Math.cos(Math.PI * progress)) / 2;
-                const next = progress === 1 ? value : format.format(Math.floor(target * eased));
+                const next = prefix + (progress === 1 ? value : format.format(Math.floor(target * eased)));
                 if (el.textContent !== next) el.textContent = next;
                 if (progress < 1) requestAnimationFrame(frame);
             }
@@ -65,7 +64,11 @@
     function updatePaid(result) {
         const amount = result.paidRupees ?? (result.completedPayouts === 0 ? 0 : null);
         if (!Number.isFinite(amount) || amount < 0) return;
-        $("#paid").textContent = "₹" + amount.toLocaleString("en-IN", {maximumFractionDigits:2});
+        const paid = $("#paid");
+        const formatted = amount.toLocaleString("en-IN", {maximumFractionDigits:2});
+        if (!paid.dataset.count) animateCount(paid, formatted, "\u20b9");
+        else if (paid.dataset.count !== formatted) paid.textContent = "\u20b9" + formatted;
+        paid.dataset.count = formatted;
         $("#note").textContent = amount > 0
             ? "Total paid on withdrawals requested since 17 Dec 2026."
             : "No completed withdrawals since 17 Dec 2026.";
@@ -78,7 +81,7 @@
         function updateFollowers(result) {
             if (result.followers == null) return;
             const el = $("#followers");
-            if (!el.dataset.count) animateFollowers(result.followers);
+            if (!el.dataset.count) animateCount(el, result.followers);
             else if (el.dataset.count !== String(result.followers)) el.textContent = result.followers;
             el.dataset.count = result.followers;
             if (result.followersChecked) el.title = "Last verified " + new Date(result.followersChecked).toLocaleString();
