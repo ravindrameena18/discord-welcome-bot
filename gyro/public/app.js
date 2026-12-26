@@ -710,6 +710,88 @@ function mobileField() {
     country.onchange = update;
     update();
     picker.append(badge, country);
+    if ("showPopover" in HTMLElement.prototype) {
+        country.hidden = true;
+        const trigger = element("button", undefined, "dial-trigger");
+        trigger.type = "button";
+        trigger.append(badge);
+        const menu = element("div", undefined, "dial-menu");
+        menu.popover = "auto";
+        menu.setAttribute("role", "dialog");
+        menu.setAttribute("aria-label", "Choose country code");
+        trigger.popoverTargetElement = menu;
+        const search = element("input");
+        search.type = "search";
+        search.placeholder = "Search country or code";
+        search.setAttribute("aria-label", search.placeholder);
+        search.autocomplete = "off";
+        const list = element("div", undefined, "dial-list");
+        menu.append(search, list);
+        picker.append(trigger, menu);
+        function describe() {
+            trigger.setAttribute("aria-label", "Country code: " + country.selectedOptions[0].text);
+        }
+        describe();
+        function filter() {
+            const query = search.value.trim().toLowerCase();
+            const matches = options.filter(o => o.text.toLowerCase().includes(query) ||
+                o.dataset.region.toLowerCase() === query);
+            matches.sort((a, b) => Number(b.selected) - Number(a.selected));
+            list.replaceChildren();
+            for (const option of matches) {
+                const row = element("button");
+                row.type = "button";
+                row.setAttribute("aria-pressed", String(option.selected));
+                row.append(element("small", option.dataset.region), element("span", names.of(option.dataset.region)),
+                    element("b", option.value));
+                row.onclick = () => {
+                    option.selected = true;
+                    update();
+                    describe();
+                    menu.hidePopover();
+                    input.focus();
+                };
+                list.append(row);
+            }
+            if (!matches.length) list.append(element("div", "No countries found", "dial-empty"));
+            list.scrollTop = 0;
+        }
+        menu.onbeforetoggle = event => {
+            if (event.newState !== "open") return;
+            const box = picker.getBoundingClientRect();
+            const above = box.top > innerHeight - box.bottom;
+            const width = Math.min(340, innerWidth - 24);
+            Object.assign(menu.style, {
+                width: width + "px",
+                left: Math.max(12, Math.min(box.left, innerWidth - width - 12)) + "px",
+                top: above ? "auto" : box.bottom + 8 + "px",
+                bottom: above ? innerHeight - box.top + 8 + "px" : "auto",
+                height: Math.min(320, (above ? box.top : innerHeight - box.bottom) - 20) + "px"
+            });
+            search.value = "";
+            filter();
+        };
+        menu.ontoggle = event => {
+            if (event.newState === "open" && !matchMedia("(pointer: coarse)").matches) search.focus();
+        };
+        search.oninput = filter;
+        menu.onkeydown = event => {
+            const row = event.target;
+            if (event.key === "Enter" && row === search) {
+                event.preventDefault();
+                list.querySelector("button")?.click();
+            } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                event.preventDefault();
+                const next = row === search ? list.querySelector("button") :
+                    event.key === "ArrowDown" ? row.nextElementSibling : row.previousElementSibling || search;
+                next?.focus();
+            }
+        };
+        menu.onfocusout = event => {
+            if (event.relatedTarget && !menu.contains(event.relatedTarget) && event.relatedTarget !== trigger)
+                menu.hidePopover();
+        };
+    }
     control.append(picker, input);
     wrapper.append(label, control);
     return wrapper;
