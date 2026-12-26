@@ -1202,7 +1202,7 @@ body.locked {background:radial-gradient(ellipse at 28% 28%,#242433,transparent 6
 .locked .login-password {position:relative}
 .locked .login-password input {padding-right:70px}
 .locked .login-password .login-toggle {position:absolute;bottom:0;right:0;background:none;border:0;color:var(--accent);padding:0 14px}
-.locked #action-dialog.signup-dialog {grid-template-columns: .75fr 1fr}
+html:not(.gyro-windows) .locked #action-dialog.signup-dialog {grid-template-columns: .75fr 1fr}
 @media(min-width:761px) and (max-height:710px){
  .locked #dialog-body{padding:18px 32px}
  .locked .stack,.locked form{gap:9px}
@@ -1222,4 +1222,24 @@ body.locked {background:radial-gradient(ellipse at 28% 28%,#242433,transparent 6
  .locked .stack,.locked form{gap:9px}
  .locked #action-dialog:not(.signup-dialog) :is(.stack,form){gap:clamp(9px,4dvh - 21px,15px)}
  .locked .auth-account-note{margin:0;padding:6px 12px}
+}
+
+/* Keep the Windows artwork in the same grid track when switching accounts. */
+@media(min-width:761px){
+ .gyro-windows .locked .signup-dialog #dialog-body{padding:16px clamp(16px,4vw,48px)}
+ .gyro-windows .signup-dialog :is(.stack,form){gap:clamp(6px,4vh - 21px,13px)}
+ .gyro-windows .signup-dialog h1{margin:0;font-size:28px}
+ .gyro-windows .signup-dialog h1+p{display:none}
+ .gyro-windows .signup-dialog .auth-account-note{margin:0;padding:6px 12px}
+ .gyro-windows .signup-fields{gap:8px 12px}
+ .gyro-windows .signup-fields label{gap:3px;font-size:14px}
+ .gyro-windows .signup-dialog :is(input,.phone-country-code,.button){min-height:40px;padding-block:6px}
+ .gyro-windows .signup-fields .phone-control{grid-template-columns:46px minmax(0,1fr);gap:5px}
+ .gyro-windows .signup-fields .phone-control input{letter-spacing:0;font-size:14px}
+}
+@media(min-width:761px) and (max-height:680px){
+ .gyro-windows .locked .signup-dialog #dialog-body{padding-block:8px}
+ .gyro-windows .signup-dialog :is(input,.phone-country-code,.button){min-height:34px;padding-block:4px}
+ .gyro-windows .signup-fields{row-gap:5px}
+ .gyro-windows .signup-dialog .auth-account-note{font-size:13px;padding-block:3px}
 }
