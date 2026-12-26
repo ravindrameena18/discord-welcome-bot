@@ -634,7 +634,7 @@
         <div class="panel-head"><div><div class="panel-title">Wallet Deduction</div>
           <div class="panel-sub">Only the owner can deduct funds. Players see “Cut Staff” in wallet history.</div></div></div>
         <form id="deduct-lookup" class="campaign-form campaign-code-form">
-          <label class="field">Registered mobile number<input name="phone" type="tel" required maxlength="24" placeholder="10-digit number or +91" autocomplete="off"></label>
+          <label class="field">Registered mobile number<input name="phone" type="tel" required maxlength="24" placeholder="Number with country code" autocomplete="off"></label>
           <button class="button primary">Find wallet</button>
           <output id="deduct-status" aria-live="polite"></output>
         </form>
@@ -1023,7 +1023,7 @@
         <div class="panel-head"><div><div class="panel-title">Find a mobile account</div>
         <div class="panel-sub">Discord sign-in is managed by Discord.</div></div></div>
         <form id="reset-lookup" class="campaign-form campaign-code-form">
-          <label class="field">Registered mobile number<input type="tel" name="phone" autocomplete="off" required maxlength="24" placeholder="10-digit number or +91"></label>
+          <label class="field">Registered mobile number<input type="tel" name="phone" autocomplete="off" required maxlength="24" placeholder="Number with country code"></label>
           <button class="button primary">Find player</button>
         </form>
         <div id="reset-review" hidden>

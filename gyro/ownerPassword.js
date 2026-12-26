@@ -2,7 +2,7 @@ const { createHmac, randomBytes, timingSafeEqual } = require("node:crypto");
 const { Account, Session } = require("../models/GyroAccount");
 const Push = require("../models/GyroPushSubscription");
 const { withWalletTransaction } = require("../services/wallet");
-const { indianMobile, hashPassword, limitRequests } = require("./auth");
+const { parseMobile, hashPassword, limitRequests } = require("./auth");
 const { writeAdminAudit } = require("./adminAuth");
 
 // Bind the review to the exact account, credentials and owner session. A reset invalidates it.
@@ -15,8 +15,8 @@ function proof(admin, account, expires) {
 function mount(router, ownerOnly, writeLimit, maskPhone) {
     const resetLimit = limitRequests(6, 60000, req => req.gyroAdmin.id);
     async function lookup(req, res, next) {
-        const mobile = indianMobile(req.body?.phone);
-        if (!mobile) return res.status(400).json({error:"Enter a valid 10-digit Indian mobile number."});
+        const mobile = parseMobile(req.body?.phone);
+        if (!mobile) return res.status(400).json({error:"Enter a valid mobile number with country code."});
         const accounts = await Account.find({phone:{$in:mobile.phoneAliases}})
             .select("phone displayName username salt passwordHash").limit(2).lean();
         if (!accounts.length) return res.status(404).json({error:"No mobile account found for this number."});
@@ -38,7 +38,7 @@ function mount(router, ownerOnly, writeLimit, maskPhone) {
             typeof token !== "string" || !/^[a-f0-9]{64}$/.test(token) ||
             !timingSafeEqual(Buffer.from(token,"hex"),proof(req.gyroAdmin,player,expires))) return stale();
         if (typeof password !== "string" || password.trim().length < 10 || password.length > 128 ||
-            password !== confirm || indianMobile(password)?.phone === indianMobile(player.phone).phone)
+            password !== confirm || parseMobile(password)?.phone === parseMobile(player.phone).phone)
             return res.status(400).json({error:"Enter matching passwords of 10–128 characters. Do not use the mobile number."});
         const salt = randomBytes(16).toString("hex");
         const passwordHash = (await hashPassword(password,salt,64)).toString("hex");

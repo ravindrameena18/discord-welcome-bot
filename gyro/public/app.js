@@ -670,18 +670,57 @@ function showDialog(title, content, variant = "") {
     }
 }
 
+// Calling codes and regions from libphonenumber-js metadata.min.json.
+const callingRegions = "1:US,AG,AI,AS,BB,BM,BS,CA,DM,DO,GD,GU,JM,KN,KY,LC,MP,MS,PR,SX,TC,TT,VC,VG,VI 7:RU,KZ 20:EG 27:ZA 30:GR 31:NL 32:BE 33:FR 34:ES 36:HU 39:IT,VA 40:RO 41:CH 43:AT 44:GB,GG,IM,JE 45:DK 46:SE 47:NO,SJ 48:PL 49:DE 51:PE 52:MX 53:CU 54:AR 55:BR 56:CL 57:CO 58:VE 60:MY 61:AU,CC,CX 62:ID 63:PH 64:NZ 65:SG 66:TH 81:JP 82:KR 84:VN 86:CN 90:TR 91:IN 92:PK 93:AF 94:LK 95:MM 98:IR 211:SS 212:MA,EH 213:DZ 216:TN 218:LY 220:GM 221:SN 222:MR 223:ML 224:GN 225:CI 226:BF 227:NE 228:TG 229:BJ 230:MU 231:LR 232:SL 233:GH 234:NG 235:TD 236:CF 237:CM 238:CV 239:ST 240:GQ 241:GA 242:CG 243:CD 244:AO 245:GW 246:IO 247:AC 248:SC 249:SD 250:RW 251:ET 252:SO 253:DJ 254:KE 255:TZ 256:UG 257:BI 258:MZ 260:ZM 261:MG 262:RE,YT 263:ZW 264:NA 265:MW 266:LS 267:BW 268:SZ 269:KM 290:SH,TA 291:ER 297:AW 298:FO 299:GL 350:GI 351:PT 352:LU 353:IE 354:IS 355:AL 356:MT 357:CY 358:FI,AX 359:BG 370:LT 371:LV 372:EE 373:MD 374:AM 375:BY 376:AD 377:MC 378:SM 380:UA 381:RS 382:ME 383:XK 385:HR 386:SI 387:BA 389:MK 420:CZ 421:SK 423:LI 500:FK 501:BZ 502:GT 503:SV 504:HN 505:NI 506:CR 507:PA 508:PM 509:HT 590:GP,BL,MF 591:BO 592:GY 593:EC 594:GF 595:PY 596:MQ 597:SR 598:UY 599:CW,BQ 670:TL 672:NF 673:BN 674:NR 675:PG 676:TO 677:SB 678:VU 679:FJ 680:PW 681:WF 682:CK 683:NU 685:WS 686:KI 687:NC 688:TV 689:PF 690:TK 691:FM 692:MH 850:KP 852:HK 853:MO 855:KH 856:LA 880:BD 886:TW 960:MV 961:LB 962:JO 963:SY 964:IQ 965:KW 966:SA 967:YE 968:OM 970:PS 971:AE 972:IL 973:BH 974:QA 975:BT 976:MN 977:NP 992:TJ 993:TM 994:AZ 995:GE 996:KG 998:UZ";
+let selectedRegion = "IN";
+function mobileField() {
+    const wrapper = element("div", undefined, "mobile-field");
+    const label = element("label", "Mobile number");
+    label.htmlFor = "auth-mobile";
+    const control = element("div", undefined, "phone-control");
+    const picker = element("div", undefined, "phone-country-code");
+    const country = element("select");
+    country.setAttribute("aria-label", "Country code");
+    const names = new Intl.DisplayNames(["en"], { type: "region" });
+    const options = [];
+    for (const item of callingRegions.split(" ")) {
+        const [code, regions] = item.split(":");
+        for (const region of regions.split(",")) {
+            const option = new Option(names.of(region) + " (+" + code + ")", "+" + code);
+            option.dataset.region = region;
+            option.selected = region === selectedRegion;
+            options.push(option);
+        }
+    }
+    country.append(...options.sort((a, b) => a.text.localeCompare(b.text)));
+    const badge = element("span");
+    badge.setAttribute("aria-hidden", "true");
+    const input = element("input");
+    Object.assign(input, { id: label.htmlFor, name: "identifier", required: true,
+        type: "tel", inputMode: "numeric", autocomplete: "tel-national" });
+    function update() {
+        selectedRegion = country.selectedOptions[0].dataset.region;
+        const selectedDialCode = country.value;
+        badge.textContent = selectedDialCode + " ▾";
+        const india = selectedDialCode === "+91";
+        input.maxLength = india ? 10 : 16 - selectedDialCode.length;
+        input.pattern = india ? "[1-9][0-9]{9}" : "[0-9]{4," + input.maxLength + "}";
+        input.placeholder = india ? "10 digits" : "Number";
+    }
+    country.onchange = update;
+    update();
+    picker.append(badge, country);
+    control.append(picker, input);
+    wrapper.append(label, control);
+    return wrapper;
+}
+
 function field(label, name, options = {}) {
     const wrapper = element("label", label);
     const input = element("input");
-    const { hint, prefix, ...inputOptions } = options;
+    const { hint, ...inputOptions } = options;
     Object.assign(input, { name, required: true, ...inputOptions });
-    if (prefix) {
-        const control = element("div", undefined, "phone-control");
-        control.append(element("span", prefix, "phone-country-code"), input);
-        wrapper.append(control);
-    } else {
-        wrapper.append(input);
-    }
+    wrapper.append(input);
     if (hint) {
         const hintId = "field-hint-" + name;
         input.setAttribute("aria-describedby", hintId);
@@ -723,11 +762,7 @@ function authDialog(registering = false, afterSignIn) {
     const flow = element("div", undefined, "stack");
     content.append(flow);
     const accountSwitch = () => button(registering ? "Use an existing account" : "Create a Gyro account", () => authDialog(!registering, afterSignIn), "secondary");
-    const phoneField = field("Mobile number", "identifier", {
-        type: "tel", inputMode: "numeric", autocomplete: "tel-national", maxLength: 10, minLength: 10,
-        pattern: "[0-9]{10}", placeholder: "10-digit number", prefix: "+91",
-        ariaLabel: "10-digit mobile number without country code"
-    });
+    const phoneField = mobileField();
 
     if (registering) {
         let verification;
@@ -757,9 +792,8 @@ function authDialog(registering = false, afterSignIn) {
             const details = Object.fromEntries(data);
             details.displayName = details.displayName.trim();
             if (!details.displayName) throw new Error("Enter your name.");
-            if (!/^[1-9]\d{9}$/.test(details.identifier)) throw new Error("Enter exactly 10 digits after +91.");
             if (details.password !== details.confirmPassword) throw new Error("Passwords do not match.");
-            details.identifier = "+91" + details.identifier;
+            details.identifier = phoneField.querySelector("select").value + details.identifier;
             details.email = details.email.trim().toLowerCase();
             clearEmailError();
             fields.disabled = signInSwitch.disabled = true;
@@ -885,9 +919,7 @@ function authDialog(registering = false, afterSignIn) {
             field("Password", "password", { type: "password", minLength: 10, maxLength: 128, autocomplete: "current-password" })
         ], label, async data => {
             const details = Object.fromEntries(data);
-            const mobile = String(details.identifier || "").replace(/\D/g, "");
-            if (!/^[1-9]\d{9}$/.test(mobile)) throw new Error("Enter exactly 10 digits after +91.");
-            details.identifier = "+91" + mobile;
+            details.identifier = phoneField.querySelector("select").value + details.identifier;
             await api("/auth/login", { method: "POST", body: details });
             dialog.close();
             await refreshDashboard();

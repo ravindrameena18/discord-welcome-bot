@@ -17,16 +17,7 @@ const hashPassword = promisify(scrypt);
 const sessionAge = 7 * 24 * 60 * 60 * 1000;
 const digest = value => createHash("sha256").update(value).digest("hex");
 const normalizedEmail = value => typeof value === "string" ? value.trim().toLowerCase() : "";
-function indianMobile(value) {
-    const input = typeof value === "string" ? value.trim() : "";
-    const compact = input.replace(/[\s().-]/g, "");
-    if (input.length > 24 || !/^\+?\d{10,12}$/.test(compact)) return null;
-    const digits = compact.replace(/^\+/, "");
-    const local = digits.length === 12 && digits.startsWith("91") ? digits.slice(2) : digits;
-    if (!/^[1-9]\d{9}$/.test(local)) return null;
-    const phone = "+91" + local;
-    return { phone, phoneAliases: [phone, local, "91" + local] };
-}
+const parseMobile = require("./parseMobile");
 
 function emailVerificationDigest(email, value) {
     const secret = process.env.GYRO_EMAIL_OTP_SECRET?.trim();
@@ -149,9 +140,9 @@ function mountAuth(api, guildId) {
             return res.status(400).json({ code: "INVALID_EMAIL_ADDRESS", error: "Enter a valid email address, such as name@gmail.com." });
         }
         const identifier = req.body?.identifier;
-        const mobile = indianMobile(identifier);
+        const mobile = parseMobile(identifier);
         if (identifier != null && !mobile) {
-            return res.status(400).json({ error: "Enter a valid 10-digit Indian mobile number." });
+            return res.status(400).json({ error: "Enter a valid mobile number with country code." });
         }
         if (!emailVerificationDigest(email, "configuration-check") || !isGyroEmailConfigured()) {
             return res.status(503).json({ error: "Email verification is not configured yet. Please try again later." });
@@ -315,10 +306,10 @@ function mountAuth(api, guildId) {
     async function authenticate(req, res) {
         const registering = req.params.action === "register";
         if (!registering && req.params.action !== "login") return res.sendStatus(404);
-        const mobile = indianMobile(req.body?.identifier);
+        const mobile = parseMobile(req.body?.identifier);
         const password = req.body?.password;
         if (!mobile || typeof password !== "string" || password.length < 10 || password.length > 128) {
-            return res.status(400).json({ error: "Enter a valid 10-digit Indian mobile number and a password of 10–128 characters." });
+            return res.status(400).json({ error: "Enter a valid mobile number with country code and a password of 10–128 characters." });
         }
         const { phone, phoneAliases } = mobile;
 
@@ -436,4 +427,4 @@ function requireAccount(req, res, next) {
     next();
 }
 
-module.exports = { mountAuth, requireAccount, limitRequests, startSession, indianMobile, hashPassword };
+module.exports = { mountAuth, requireAccount, limitRequests, startSession, parseMobile, hashPassword };

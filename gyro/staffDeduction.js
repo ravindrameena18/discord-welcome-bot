@@ -2,7 +2,7 @@ const {createHmac, randomUUID, timingSafeEqual} = require("node:crypto");
 const {Account} = require("../models/GyroAccount");
 const Wallet = require("../models/Wallet");
 const Ledger = require("../models/WalletTransaction");
-const {indianMobile} = require("./auth");
+const {parseMobile} = require("./auth");
 const {writeAdminAudit} = require("./adminAuth");
 const {withWalletTransaction, debitTournamentEntryWallet} = require("../services/wallet");
 
@@ -27,8 +27,8 @@ function sign(admin, snapshot, nonce, expires) {
 function mount(router,guildId,ownerOnly,writeLimit,maskPhone) {
     const path = "/campaigns/wallet-deduction";
     router.post(path+"/lookup",ownerOnly,writeLimit,async(req,res)=>{
-        const mobile = indianMobile(req.body?.phone);
-        if (!mobile) return res.status(400).json({error:"Enter a valid Indian mobile number."});
+        const mobile = parseMobile(req.body?.phone);
+        if (!mobile) return res.status(400).json({error:"Enter a valid mobile number with country code."});
         const wallet = await lookup(guildId,mobile);
         if (!wallet) return res.status(404).json({error:"Could not identify one mobile wallet. Check the number."});
         const nonce=randomUUID(), expires=Date.now()+300000;
@@ -37,7 +37,7 @@ function mount(router,guildId,ownerOnly,writeLimit,maskPhone) {
     });
     router.post(path,ownerOnly,writeLimit,async(req,res)=>{
         const {phone,amount,nonce,expires,token,confirmed,reason}=req.body || {};
-        const mobile=indianMobile(phone);
+        const mobile=parseMobile(phone);
         if (!mobile || confirmed!==true || !Number.isSafeInteger(amount) || amount<=0 ||
             typeof nonce!=="string" || !/^[a-f0-9-]{36}$/.test(nonce) ||
             !Number.isSafeInteger(expires) || typeof token!=="string" || !/^[a-f0-9]{64}$/.test(token) ||
