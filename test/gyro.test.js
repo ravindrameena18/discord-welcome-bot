@@ -390,7 +390,7 @@ test("player shell compresses static files while keeping HTML fresh and asset ve
     const html = await (await fetch(host + "/gyro/app.html")).text();
     const worker = await (await fetch(host + "/gyro/sw.js")).text();
     const shell = await fetch(host + "/gyro/app.html", {headers: {"User-Agent": "Android GyroAndroid GyroExternalOAuth"}});
-    assert.equal(shell.headers.get("cache-control"), "private, max-age=300");
+    assert.equal(shell.headers.get("cache-control"), "no-store");
     assert.equal(await shell.text(), html);
     const assets = html.match(/\/gyro\/(?:app\.js|gyro\.css|settings\.js|settings\.css|chat\.js|chat\.css|dialog-back\.js)\?v=[\w-]+/g);
     assert.equal(assets.length, 7);
