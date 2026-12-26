@@ -1211,14 +1211,15 @@ body.locked {background:radial-gradient(ellipse at 28% 28%,#242433,transparent 6
 @media(max-width:760px){
  .locked #action-dialog[open],.locked #action-dialog.signup-dialog[open]{display:block}
  .locked #action-dialog::before{
-    height:clamp(128px,21vh,230px);height:clamp(128px,21dvh,230px);
+    height:clamp(128px,65vh - 321px,260px);height:clamp(128px,65dvh - 321px,260px);
     box-sizing:border-box;padding:16px 20px 24px;font-size:27px;
     background:linear-gradient(0deg,#181b26,transparent 43%),linear-gradient(90deg,#10121a99,transparent 72%),
-        url(/gyro/images/gyro-home-banner.jpg) 85% 32%/cover;
+        url(/gyro/images/gyro-home-banner.jpg) 85% top/cover;
  }
  .locked #action-dialog.signup-dialog::before{display:none}
  .locked #dialog-body{margin:auto;padding:20px 20px max(24px,env(safe-area-inset-bottom))}
  .locked h1{font-size:26px;margin:0}
  .locked .stack,.locked form{gap:9px}
+ .locked #action-dialog:not(.signup-dialog) :is(.stack,form){gap:clamp(9px,4dvh - 21px,15px)}
  .locked .auth-account-note{margin:0;padding:6px 12px}
 }
