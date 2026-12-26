@@ -114,7 +114,7 @@ function mountGyro(app, client) {
     app.use("/gyro/api", api);
     // Compress only public, fixed assets once per process. Never include account responses.
     const assetVersions = {
-        "app.js": "referrals-2", "gyro.css": "web-52",
+        "app.js": "login-1", "gyro.css": "web-53",
         "settings.js": "24", "settings.css": "4", "dialog-back.js": "3",
         "chat.js": "9", "chat.css": "6", "finder.css": "8"
     };
@@ -176,6 +176,7 @@ function mountGyro(app, client) {
     require("./squads").mount(api,guildId);
 
     api.get("/dashboard", async (req, res) => {
+        if (!req.gyroUser) return res.status(401).json({ error: "Sign in to continue.", discordSignIn });
         const user = req.gyroUser;
         const visibility = [{ startsAt: { $gte: new Date(Date.now() - 7 * 86400000) } }];
         visibility.push({ status: "ongoing" }, { status: "closed", completedAt: null });
@@ -265,7 +266,7 @@ function mountGyro(app, client) {
         res.type("png").send(qr);
     });
 
-    api.get("/referral/offer", async (req,res) => res.json(displayOffer(await getOffer(guildId))));
+    api.get("/referral/offer", requireAccount, async (req,res) => res.json(displayOffer(await getOffer(guildId))));
     api.post("/referral", requireAccount, limitRequests(60, 10 * 60 * 1000), async (req, res) => {
         res.json(await referralSummary(guildId, req.gyroUser._id));
     });
@@ -391,7 +392,7 @@ function mountGyro(app, client) {
         })));
     });
 
-    api.get("/payouts", async (req, res) => {
+    api.get("/payouts", requireAccount, async (req, res) => {
         const payouts = await WalletTransaction.aggregate([
             { $match: { guildId, kind: "tournament_win", status: "paid", proofPosted: true } },
             { $group: {

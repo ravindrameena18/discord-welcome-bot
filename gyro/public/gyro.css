@@ -1169,3 +1169,31 @@ dialog.invite-options[open]{display:grid;grid-template-columns:1fr 1fr;gap:.7rem
     #home-status-cards .home-status-count{grid-area:1/2;justify-self:start}
     #home-status-cards .home-status-title,#home-status-cards .home-status-description{grid-column:1/-1;justify-self:center;line-height:1.35}
 }
+
+/* Keep the player shell out of view until the session is verified. */
+body.locked > :not(#action-dialog) {display:none!important}
+body.locked {background:radial-gradient(ellipse at 28% 28%,#242433,transparent 60%),#0c0e15;min-height:100dvh}
+.locked.is-booting::before {content:"";display:block;position:fixed;inset:0;background:url(/gyro/gr-mark.png) center/90px auto no-repeat}
+.locked #action-dialog::backdrop {background:transparent}
+.locked #action-dialog[open] {width:min(980px,95vw);max-height:94dvh;padding:0;border-radius:23px;background:#181b26;box-shadow:0 30px 90px #0006;display:grid;grid-template-columns:1.1fr 1fr;overflow:auto}
+.locked #action-dialog::before {content:"PLAY.\A COMPETE.\A WIN.";white-space:pre;display:flex;align-items:end;padding:36px;font:italic 1000 clamp(32px,4vw,54px)/1 system-ui;letter-spacing:-2px;color:#ffda85;background:linear-gradient(0deg,#080a11,transparent 68%),url(/gyro/images/gyro-home-banner.jpg) 83% center/cover;grid-row:1/3}
+.locked .dialog-header {display:none}
+.locked #dialog-body {padding:clamp(24px,3vw,44px);min-width:0}
+.locked #dialog-error {grid-column:2;margin:0 24px 24px;color:#ffada8}
+.locked .login-brand {display:flex;align-items:center;gap:12px;font-weight:900;letter-spacing:2px;font-size:13px}
+.locked .login-brand img {width:60px}
+.locked h1 {font-size:32px;letter-spacing:-1px;margin:10px 0 0}
+.locked p {margin:0 0 6px}
+.locked input,.locked .button {min-height:46px;border-radius:10px}
+.locked .login-password {position:relative}
+.locked .login-password input {padding-right:70px}
+.locked .login-password .login-toggle {position:absolute;bottom:0;right:0;background:none;border:0;color:var(--accent);padding:0 14px}
+.locked #action-dialog.signup-dialog {grid-template-columns: .75fr 1fr}
+@media(max-width:760px){
+ .locked #action-dialog[open],.locked #action-dialog.signup-dialog[open]{display:block;width:min(440px,94vw)}
+ .locked #action-dialog::before{height:140px;box-sizing:border-box;padding:20px;background-position:85% 36%;font-size:27px}
+ .locked #action-dialog.signup-dialog::before{display:none}
+ .locked #dialog-body{padding:20px}
+ .locked h1{font-size:26px;margin:0}
+ .locked .stack{gap:10px}
+}

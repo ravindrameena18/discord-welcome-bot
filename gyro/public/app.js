@@ -196,14 +196,7 @@ select("home-explore-matches").addEventListener("click", event => {
 
 function showSection() {
     const route = location.hash || "#home";
-    if (!dashboard) {
-        const preview = route === "#home" || route === "#explore";
-        document.body.classList.toggle("loading-home", preview);
-        if (preview) {
-            renderHomeStatusCards([]);
-            renderHomeModes([]);
-        }
-    }
+    if (!dashboard?.username) return;
     const modeRoute = homeModeRoutes.has(route);
     const mode = modeRoute ? homeModeRoutes.get(route) : "";
     if (mode !== activeHomeMode) selectedHomeFormat = mode === "Full Map" ? "Solo" : "";
@@ -276,6 +269,7 @@ async function api(endpoint, options = {}, initialResponse = null) {
     if (!response) throw new Error("Could not load Gyro.");
     if (response.status === 204) return null;
     const data = await response.json().catch(() => null);
+    if (endpoint === "/dashboard" && response.status === 401) return { username: null, discordSignIn: data?.discordSignIn };
     if (!response.ok || !data) {
         if (dashboard?.username && ((response.status === 401 && !endpoint.startsWith("/auth/")) ||
             ["ACCOUNT_BLOCKED", "IP_BLOCKED"].includes(data?.code))) {
@@ -732,8 +726,7 @@ function authDialog(registering = false, afterSignIn) {
     const phoneField = field("Mobile number", "identifier", {
         type: "tel", inputMode: "numeric", autocomplete: "tel-national", maxLength: 10, minLength: 10,
         pattern: "[0-9]{10}", placeholder: "10-digit number", prefix: "+91",
-        ariaLabel: "10-digit mobile number without country code",
-        hint: registering ? undefined : "Enter 10 digits. +91 is added automatically. SMS verification is not available."
+        ariaLabel: "10-digit mobile number without country code"
     });
 
     if (registering) {
@@ -913,6 +906,24 @@ function authDialog(registering = false, afterSignIn) {
         content.prepend(discord);
         content.prepend(element("p", "Discord members use their existing server wallet and tournament entries. Gyro accounts have their own wallet.", "auth-account-note"));
     }
+    if (document.body.classList.contains("locked")) {
+        const brand = element("div", "GYRO ESPORTS", "login-brand");
+        const logo = element("img");
+        logo.src = "/gyro/gr-mark.png";
+        logo.alt = "";
+        brand.prepend(logo);
+        content.prepend(brand, element("h1", registering ? label : "Welcome back"),
+            element("p", registering ? "Set up your player account." : "Sign in to your player account."));
+        const password = flow.querySelector('input[name="password"]');
+        if (!registering && password) {
+            const toggle = button("Show", () => {
+                password.type = password.type === "password" ? "text" : "password";
+                toggle.textContent = password.type === "password" ? "Show" : "Hide";
+            }, "login-toggle");
+            password.parentElement.classList.add("login-password");
+            password.after(toggle);
+        }
+    }
     showDialog(label, content, registering ? "signup-dialog" : "");
 }
 
@@ -1083,7 +1094,7 @@ async function loadHomeOffer() {
         select("reward-pill").hidden = false;
     }
 }
-void loadHomeOffer();
+
 function giftButton(key, amount) {
     const open = button("🎁 Open surprise reward", () => {
         const result = element("strong",`🎉 You won ₹${amount} · Already credited!`,"gift-reveal");
@@ -1722,6 +1733,19 @@ function renderHome(tournaments) {
 }
 
 function renderDashboard(next) {
+    if (!next.username) {
+        if (dashboard?.username) return clearPlayerSession();
+        dashboard = { ...next, activity: [], tournaments: [] };
+        dashboardSnapshot = JSON.stringify(next);
+        document.body.classList.remove("is-booting", "loading-home");
+        if (!dialog.open) {
+            authDialog();
+            if (discordResult) message("dialog-error", select("feedback").textContent);
+        }
+        return;
+    }
+    const entering = document.body.classList.contains("locked");
+    if (entering && dialog.open) dialog.close();
     const accountChanged = next.username !== dashboard?.username || next.provider !== dashboard?.provider;
     const newReward = next.username && !accountChanged && next.activity.some(row =>
         row.kind === "referral_reward" && !dashboard.activity.some(old => old.id === row.id));
@@ -1764,6 +1788,11 @@ function renderDashboard(next) {
     startupRetryDelay = 2000;
     select("startup-skeleton")?.remove();
     document.body.classList.remove("is-booting", "loading-home");
+    document.body.classList.remove("locked");
+    if (entering) {
+        showSection();
+        void loadHomeOffer();
+    }
     select("nav-team-finder").disabled = false;
     select("account").hidden = Boolean(next.username);
     select("room-history").hidden = !next.username;
@@ -1856,7 +1885,8 @@ function clearPlayerSession() {
     if (dialog.open) dialog.close();
     select("dialog-body").replaceChildren();
     select("dialog-error").textContent = "";
-    renderDashboard({ username: null, balance: 0, payment: null, activity: [], tournaments: [] });
+    document.body.classList.add("locked");
+    location.reload();
 }
 
 function refreshDashboard({ reuse = false } = {}) {
@@ -1868,23 +1898,17 @@ function refreshDashboard({ reuse = false } = {}) {
     const controller = startup?.controller || new AbortController();
     const timeout = startup?.timeout ?? setTimeout(() => controller.abort(), 12000);
     dashboardRequest = api("/dashboard", { signal: controller.signal }, startup?.response).then(data => {
-        if (sequence === refreshSequence && JSON.stringify(data) !== dashboardSnapshot) {
+        if (sequence === refreshSequence && (!data.username || JSON.stringify(data) !== dashboardSnapshot)) {
             inspectDashboardSounds(data);
             renderDashboard(data);
         }
     }).catch(error => {
         if (sequence !== refreshSequence) return;
-        if (!dashboard) {
-            document.body.classList.remove("loading-home");
-            message("startup-status", "Unable to load Gyro. Retrying automatically…");
-            clearTimeout(startupRetryTimer);
-            startupRetryTimer = setTimeout(() => {
-                startupRetryTimer = null;
-                if (!dashboard && !document.hidden) refreshDashboard({ reuse: true });
-            }, startupRetryDelay);
-            startupRetryDelay = Math.min(15000, Math.round(startupRetryDelay * 1.5));
-        }
-        else message("feedback", error.message);
+        if (document.body.classList.contains("locked")) {
+            document.body.classList.remove("is-booting", "loading-home");
+            if (!dialog.open) authDialog();
+            message("dialog-error", error.message);
+        } else message("feedback", error.message);
     }).finally(() => {
         clearTimeout(timeout);
         if (sequence === refreshSequence) {
@@ -1903,7 +1927,7 @@ dialog.addEventListener("close", () => {
     window.scrollTo(0, dialogScroll);
 });
 dialog.addEventListener("cancel", event => {
-    if (select("close-dialog").disabled) event.preventDefault();
+    if (document.body.classList.contains("locked") || select("close-dialog").disabled) event.preventDefault();
 });
 select("add-funds").addEventListener("click", depositDialog);
 select("withdraw").addEventListener("click", withdrawalDialog);
@@ -1959,9 +1983,6 @@ select("sign-out").addEventListener("click", async () => {
     try {
         await api("/logout", { method: "POST" });
         clearPlayerSession();
-        select("account").focus();
-        message("feedback", "Signed out.");
-        await refreshDashboard();
     } catch (error) {
         message("feedback", error.message);
     } finally {
@@ -2163,7 +2184,7 @@ async function refreshPayouts() {
 }
 
 refreshDashboard();
-showSection();
+window.addEventListener("pageshow", e => { if (e.persisted) location.reload(); });
 if (navigator.userAgent.includes("GyroExternalOAuth")) finishMobileDiscord();
 window.addEventListener("hashchange", showSection);
 document.addEventListener("visibilitychange", () => {
@@ -2180,6 +2201,7 @@ window.addEventListener("focus", () => {
 setInterval(() => {
     if (document.hidden || dialog.open) return;
     const now = Date.now();
+    if (!dashboard?.username) return;
     if (dashboard && tournamentBucketSignature(dashboard.tournaments) !== lastTournamentBucketSignature) {
         renderHome(dashboard.tournaments);
         lastTournamentBucketSignature = tournamentBucketSignature(dashboard.tournaments);

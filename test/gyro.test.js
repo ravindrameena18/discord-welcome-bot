@@ -295,8 +295,10 @@ test("dashboard projection omits private guest fields and only returns current r
     mountGyro(app, {});
     const host = await serve(t, app);
     const read = async (cookie = "") => (await (await fetch(host + "/gyro/api/dashboard", { headers: { Cookie: cookie } })).json()).tournaments[0];
-    assert.equal((await read()).room, null);
-    assert.doesNotMatch(projections[0], /roomCredentials|participants\.userId/);
+    for (const route of ["dashboard","payouts","referral/offer","leaderboard/week"]) {
+        assert.equal((await fetch(host + "/gyro/api/" + route)).status, 401, route);
+    }
+    assert.equal(projections.length, 0);
     assert.equal((await read("gyro_session=" + "2".repeat(64))).room, null);
     assert.equal((await read("gyro_session=" + "1".repeat(64))).room.password, room.password);
     room.sentAt = new Date(Date.now() - 6 * 60 * 1000);
