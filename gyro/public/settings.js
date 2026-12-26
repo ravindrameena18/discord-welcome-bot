@@ -5,7 +5,7 @@ shadow.innerHTML=`<nav></nav><main></main>`
 // Keep styles attached when the dialog moves between screens.
 let finderStyles
 function prepareFinder(){
- return finderStyles??=fetch('/gyro/finder.css?v=7').then(async response=>{
+ return finderStyles??=fetch('/gyro/finder.css?v=8').then(async response=>{
   if(!response.ok||!response.headers.get('content-type')?.includes('text/css'))throw Error()
   const css=await response.text()
   if(!css.trim())throw Error()
@@ -203,6 +203,70 @@ function card(p,actions=''){
  return '<article class="row"><div class="grow"><b>'+esc(p.ign)+'</b> · <strong>'+esc(p.role)+'</strong><small>'+[p.uid?'UID '+p.uid:'',p.rank,p.lang,p.mic?'Mic on':'No mic'].filter(Boolean).map(esc).join(' · ')+'</small></div>'+actions+'</article>'
 }
 function hasMore(result){return current==='teams'?result.moreTeams:result.morePlayers}
+const pull=element('div',undefined,'finder-pull')
+pull.setAttribute('role','status')
+pull.hidden=true
+menu.before(pull)
+let gesture,refreshing=false
+function canRefresh(){
+ return dialog.open&&host.isConnected&&!menu.hidden&&!busy&&!refreshing&&
+  !view.querySelector('.team-confirm,.skeleton-block')&&!view.querySelector('[name=squad]')?.value
+}
+function cancelPull(){
+ gesture=null
+ if(!refreshing)pull.hidden=true
+}
+async function refreshFinder(){
+ if(!canRefresh())return
+ refreshing=true
+ pull.textContent='Refreshing…'
+ pull.classList.add('loading')
+ pull.hidden=false
+ dialog.scrollTop=0
+ const stamp=seq
+ try{
+  if(current==='players'||current==='teams'){
+   const wrap=page>0&&!hasMore(data)
+   page=hasMore(data)?page+1:0
+   await render(wrap?'You’ve seen all matching '+current+'. Starting again.':'',true)
+  }else{
+   await load()
+   if(stamp===seq&&dialog.open&&host.isConnected)await render()
+  }
+ }catch(e){if(stamp===seq&&host.isConnected)failed(e)}
+ finally{
+  refreshing=false
+  pull.classList.remove('loading')
+  cancelPull()
+ }
+}
+dialog.addEventListener('touchstart',e=>{
+ cancelPull()
+ if(e.touches.length!==1||dialog.scrollTop>0||!canRefresh()||
+    e.composedPath().some(node=>node.matches?.('input,select,textarea,label,form,.settings-back')))return
+ const {clientX:x,clientY:y}=e.touches[0]
+ gesture={x,y,stamp:seq}
+},{passive:true})
+dialog.addEventListener('touchmove',e=>{
+ if(!gesture)return
+ if(e.touches.length!==1||gesture.stamp!==seq||dialog.scrollTop>0)return cancelPull()
+ const dy=e.touches[0].clientY-gesture.y
+ const dx=Math.abs(e.touches[0].clientX-gesture.x)
+ if(dy<=0||dx>dy)return cancelPull()
+ if(e.cancelable)e.preventDefault()
+ gesture.ready=dy>=80
+ pull.hidden=false
+ pull.style.height=Math.min(60,dy*.6)+'px'
+ const label=gesture.ready?'Release to refresh':'Pull to refresh'
+ if(pull.textContent!==label)pull.textContent=label
+},{passive:false})
+dialog.addEventListener('touchend',()=>{
+ const ready=gesture?.ready&&gesture.stamp===seq&&dialog.scrollTop<=0
+ cancelPull()
+ if(ready)void refreshFinder()
+})
+dialog.addEventListener('touchcancel',cancelPull)
+dialog.addEventListener('close',cancelPull)
 async function render(msg='',rotate=false){
  const index=++seq
  menu.innerHTML=menu.hidden?'':Object.entries({players:'Players',teams:'Teams',mine:'My team',requests:'Requests'}).map(([k,v])=>btn(v,'tab',k,current===k?'on':'')).join('')
@@ -226,7 +290,7 @@ html+=`<form id="edit"><article>
  view.innerHTML=html
  return
  }
- skeleton(view)
+ if(!refreshing||!rotate)skeleton(view)
  try{
  if(!info.profile)await load()
  if(index!==seq)return
@@ -286,7 +350,7 @@ html+=`<form id="edit"><article>
  for(const p of mine.sent)html+=card(p,btn('Cancel','cancelInvite',p.id))
  }
  html+='<hr><div class="team-actions">'+btn('Team chat','chat','team:'+mine.id,'gold')
- html+=btn(mine.captain?'Disband team':'Leave team',mine.captain?'disband':'leave')+btn('Refresh','refresh')+'</div>'
+ html+=btn(mine.captain?'Disband team':'Leave team',mine.captain?'disband':'leave')+'</div>'
  }
  }
  if(current==='requests'){
@@ -295,11 +359,8 @@ html+=`<form id="edit"><article>
  if(incoming.length)html+='<h2>Team invitations</h2>'
  for(const t of incoming)html+='<article class=row><b class=grow>'+esc(t.name)+'</b>'+(mine?'Leave current team to accept':btn('Accept','accept',t.id,'gold'))+btn('Decline','decline',t.id)+'</article>'
  }
- if(current==='players'||current==='teams'){
- html+='<div class=row>'+btn('↻  Refresh','refresh','','gold grow')+'</div>'
- }else if(current!=='mine'||!mine)html+=btn('Refresh','refresh')
  view.innerHTML=html
- }catch(e){if(index===seq){view.textContent=e.message;view.insertAdjacentHTML('beforeend',btn('Retry','refresh'))}}
+ }catch(e){if(index===seq){view.textContent=e.message;view.insertAdjacentHTML('beforeend',btn('Retry','retry'))}}
 }
 async function mutate(body){
  await api('/squad',{method:'POST',body})
@@ -337,17 +398,12 @@ view.onsubmit=e=>{
 }
 shadow.addEventListener('click',e=>{
  const b=e.target.closest('[data-action]')
- if(!b||busy)return
+ if(!b||busy||refreshing)return
  let {action:op,target}=b.dataset
  if(op==='edit-now')return go('profile',true)
  if(op==='chat')return window.connectChat(target)
- if(op==='tab')return go(target)
- if(op==='refresh'&&(current==='players'||current==='teams')){
-  const wrap=page>0&&!hasMore(data)
-  page=hasMore(data)?page+1:0
-  return render(wrap?'You’ve seen all matching '+current+'. Starting again.':'',true)
- }
- if(op==='refresh')return run(async()=>{await load();await render()})
+ if(op==='tab')return target===current?refreshFinder():go(target)
+ if(op==='retry')return render()
  if(op==='invite'&&!data.mine){pending=target;return go('mine')}
  if(op==='stay'){
   b.closest('.team-confirm').remove()

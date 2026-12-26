@@ -115,8 +115,8 @@ function mountGyro(app, client) {
     // Compress only public, fixed assets once per process. Never include account responses.
     const assetVersions = {
         "app.js": "referrals-1", "gyro.css": "web-52",
-        "settings.js": "23", "settings.css": "4", "dialog-back.js": "3",
-        "chat.js": "9", "chat.css": "6", "finder.css": "7"
+        "settings.js": "24", "settings.css": "4", "dialog-back.js": "3",
+        "chat.js": "9", "chat.css": "6", "finder.css": "8"
     };
     for (const file of [...Object.keys(assetVersions), "app.html", "index.html"]) {
         const compressed = gzipSync(readFileSync(path.join(publicDir, file)));

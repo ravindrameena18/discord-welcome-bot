@@ -28,7 +28,14 @@ footer{padding:10px 0 0}
 }
 @keyframes finder-shimmer { to { background-position:-60% 0; } }
 
-.team-actions,.team-confirm div{display:grid;grid-template-columns:1fr 1.15fr .85fr;gap:10px}
+.team-actions,.team-confirm div{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.finder-pull:not([hidden]){display:flex;align-items:center;justify-content:center;gap:9px;overflow:hidden;color:#ffda83;font-size:13px;font-weight:600;pointer-events:none}
+.finder-pull::before{content:"";width:15px;height:15px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%}
+.finder-pull.loading{height:44px!important}
+@media(prefers-reduced-motion:no-preference){
+ .finder-pull.loading::before{animation:finder-spin .7s linear infinite}
+}
+@keyframes finder-spin{to{transform:rotate(360deg)}}
 .team-actions button,.team-confirm button{min-height:44px;padding:8px 3px;font-size:12px}
 .team-actions:has(+ .team-confirm){display:none}
 .team-confirm{padding:14px;background:#121621;border:1px solid #393f53;border-radius:14px}

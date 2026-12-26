@@ -10,6 +10,29 @@ const mail=require('../services/gyroEmail')
 mail.isGyroEmailConfigured=()=>true
 mail.sendGyroEmailVerificationCode=async(email,code)=>{otp=code}
 const {mountGyro}=require('../gyro/server')
+// Exercise native scrolling and touch cancellation, including the dialog's shadow DOM.
+async function swipe(page,{x=100,y=98,dx=0,dy=128,cancel=false,release}={}){
+ const client=await page.context().newCDPSession(page)
+ const send=(type,touchPoints=[])=>client.send('Input.dispatchTouchEvent',{type,touchPoints})
+ try{
+  await send('touchStart',[{x,y}])
+  for(let i=1;i<=8;i++)await send('touchMove',[{x:x+dx*i/8,y:y+dy*i/8}])
+  if(release)await release()
+  await send(cancel?'touchCancel':'touchEnd')
+ }finally{await client.detach()}
+}
+async function pullFinder(page,view,number=0){
+ const dialog=page.locator('#action-dialog')
+ await dialog.evaluate(d=>{d.scrollTop=0})
+ assert.equal(await dialog.locator('[data-action=refresh]').count(),0)
+ const query=r=>r.url().includes('/gyro/api/squad?')&&new URL(r.url()).searchParams.get('view')===view
+ const pending=page.waitForResponse(query)
+ await swipe(page,{release:async()=>assert.equal(await dialog.locator('.finder-pull').innerText(),'Release to refresh')})
+ const response=await pending
+ assert.equal(new URL(response.url()).searchParams.get('page'),String(number))
+ await dialog.locator('.finder-pull').waitFor({state:'hidden'})
+ assert.equal(await dialog.locator('nav button.on').getAttribute('data-target'),view)
+}
 ;(async()=>{
 const rs=await MongoMemoryReplSet.create({replSet:{count:1}})
 let server
@@ -122,7 +145,7 @@ try{
  console.log('API passed')
  const b=await require('playwright-core').chromium.launch({channel:'chrome'})
  try{
- const ctx=await b.newContext({viewport:{width:390,height:844},serviceWorkers:'block'})
+ const ctx=await b.newContext({viewport:{width:390,height:844},hasTouch:true,serviceWorkers:'block'})
  await ctx.addCookies([{name:'gyro_session',value:token(0),url:origin+'/'}])
  const page=await ctx.newPage()
  await page.route('https://**',r=>r.abort())
@@ -209,10 +232,10 @@ try{
  await checkFinder()
  await page.getByText('Test · 5/5').waitFor()
  const disband=await page.locator('dialog [data-action=disband]').boundingBox()
- const refresh=await page.locator('dialog [data-action=refresh]').boundingBox()
- assert(refresh.x-disband.x-disband.width>=9)
  const chatButton=await page.locator('.team-actions [data-action=chat]').boundingBox()
- assert.equal(chatButton.y,refresh.y)
+ assert.equal(chatButton.y,disband.y)
+ assert(disband.x-chatButton.x-chatButton.width>=9)
+ await pullFinder(page,'mine')
  const removeMember=page.locator('[data-action=remove][data-target="'+ids[1]+'"]')
  await removeMember.click()
  assert.match(await page.locator('.team-confirm').innerText(),/Player 1/)
@@ -529,7 +552,7 @@ try{
  assert.equal((await directory('.*')).length,0)
  assert.equal((await directory('9000000007')).length,0)
  assert.equal((await directory('Player 1'))[0].ign,'Player 1')
- const newcomer=await b.newContext({viewport:{width:360,height:780},serviceWorkers:'block'})
+ const newcomer=await b.newContext({viewport:{width:360,height:780},hasTouch:true,serviceWorkers:'block'})
  await newcomer.addCookies([{name:'gyro_session',value:token(7),url:origin+'/'}])
  const intro=await newcomer.newPage()
  intro.setDefaultTimeout(5000)
@@ -546,7 +569,18 @@ try{
  }
  await assertOrder()
  const original=await names()
- await intro.click('[data-action=refresh]')
+ let finderReads=0
+ intro.on('request',r=>{if(r.url().includes('/gyro/api/squad?'))finderReads++})
+ await swipe(intro,{dy:38})
+ await swipe(intro,{dx:150,dy:22})
+ await swipe(intro,{cancel:true})
+ await swipe(intro,{y:590,dy:-150})
+ const scroller=intro.locator('#action-dialog')
+ assert(await scroller.evaluate(d=>d.scrollTop>0))
+ await swipe(intro,{y:380,dy:110})
+ assert.equal(finderReads,0)
+ await pullFinder(intro,'players')
+ assert.equal(finderReads,1)
  await intro.waitForSelector('.player-result')
  assert.notEqual((await names())[0],original[0])
  await assertOrder()
@@ -559,18 +593,17 @@ try{
  await intro.fill('#player-search','Extra')
  await intro.locator('.player-result b').filter({hasText:'Extra'}).first().waitFor()
  assert.equal(await intro.locator('[data-action=next],[data-action=prev]').count(),0)
- assert.equal(await intro.locator('[data-action=refresh].gold').count(),1)
  const firstPage=await names()
  assert.equal(firstPage.length,24)
- await intro.click('[data-action=refresh]')
+ await pullFinder(intro,'players',1)
+ assert.equal(await intro.inputValue('#player-search'),'Extra')
  await intro.waitForSelector('.player-result')
  assert.equal(await intro.locator('[data-action=next],[data-action=prev]').count(),0)
  assert.equal((await names()).length,6)
  assert((await names()).every(n=>!firstPage.includes(n)))
- await intro.click('[data-action=refresh]')
+ await pullFinder(intro,'players')
  await intro.locator('.player-result b').filter({hasText:'Extra'}).first().waitFor()
  assert.equal(await intro.locator('[data-action=next],[data-action=prev]').count(),0)
- assert.equal(await intro.locator('[data-action=refresh].gold').count(),1)
  assert.deepEqual(await names(),firstPage)
  await require('../gyro/squads').Team.insertMany(Array.from({length:30},(_,i)=>({
   guild:'123',name:'Demo squad '+i,captain:'demo'+i,members:['demo'+i]
@@ -581,13 +614,22 @@ try{
  const batch=await squads.allTextContents()
  assert.equal(batch.length,24)
  assert.equal(await intro.locator('[data-action=next],[data-action=prev]').count(),0)
- await intro.click('[data-action=refresh].gold')
+ await pullFinder(intro,'teams',1)
  await squads.first().waitFor()
  assert((await squads.allTextContents()).every(n=>!batch.includes(n)))
  assert.equal(await intro.locator('[data-action=next],[data-action=prev]').count(),0)
- await intro.click('[data-action=refresh].gold')
+ await pullFinder(intro,'teams')
  await squads.first().waitFor()
  assert.deepEqual(await squads.allTextContents(),batch)
+ await intro.click('[data-action=tab][data-target=requests]')
+ await intro.getByText('No pending requests').waitFor()
+ await pullFinder(intro,'requests')
+ await intro.click('[data-action=tab][data-target=mine]')
+ await intro.fill('input[name=squad]','My draft squad')
+ const beforeDraft=finderReads
+ await swipe(intro)
+ assert.equal(finderReads,beforeDraft)
+ assert.equal(await intro.inputValue('input[name=squad]'),'My draft squad')
  await intro.click('[data-action=tab][data-target=players]')
  await intro.fill('#player-search','Discord Ace')
  await intro.locator('.player-result').filter({hasText:'Discord Ace'}).getByText('Profile incomplete',{exact:true}).waitFor()
