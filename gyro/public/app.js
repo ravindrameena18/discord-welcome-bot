@@ -1059,18 +1059,17 @@ select("invite-now").onclick = select("reward-pill").onclick = referralDialog;
 select("deposit-offer-open").onclick = depositDialog;
 
 function rules(o) {
-    return o.enabled ? `You earn ₹${o.rewardMin}–${o.reward} per successful referral. Each new friend gets ₹${o.welcome} once. Both amounts are drawn separately. ${o.repeat?"Every":"The first"} ${o.target} successful referrals earn you an extra ₹${o.min}–${o.max} at random. You also earn 2% of each approved deposit of ₹100 or more by a referred friend. Enter one code at signup or immediately after your first Discord sign-in. No deposit required to join. Tournament entry only, no direct withdrawals.` : "New referrals are paused.";
+    return o.enabled ? `You earn ₹110 per successful referral. Each new friend gets ₹110 once. ${o.repeat?"Every":"The first"} ${o.target} successful referrals earn you a ₹200 super reward. You also earn 2% of each approved deposit of ₹100 or more by a referred friend. Enter one code at signup or immediately after your first Discord sign-in. No deposit required to join. Tournament entry only, no direct withdrawals.` : "New referrals are paused.";
 }
 select("reward-help").onclick = async () => {
     try { showDialog("How it works", element("p",rules(await api("/referral/offer")),"referral-rules")); }
     catch (e) { message("feedback",e.message); }
 };
 function displayOffer(o) {
-    const amount = `₹${o.rewardMin}–${o.reward}`;
     select("reward-copy").textContent = o.enabled
-        ? `${amount} each. Earn ₹${o.min}–${o.max} extra for ${o.repeat ? "every" : "your first"} ${o.target} referrals.`
+        ? "₹110 each. Earn a ₹200 super reward for every 5 referrals."
         : "View your tournament rewards.";
-    select("pill-label").textContent = o.enabled ? `Refer ${amount}` : "Rewards →";
+    select("pill-label").textContent = o.enabled ? "Refer ₹110" : "Rewards →";
 }
 async function loadHomeOffer() {
     const controller = new AbortController();
@@ -1141,7 +1140,7 @@ async function referralDialog() {
         const text = `Join me on GYRO Esports! Use code ${o.code} at signup or immediately after your first Discord sign-in for ₹${o.welcome} tournament bonus. Tournament entry only.`;
         const hero = element("div",undefined,"round-art");
         hero.append(element("small","GYRO REWARDS","home-eyebrow"),
-            element("h2",o.enabled ? `₹${o.min}–${o.max} extra` : "Paused"),
+            element("h2",o.enabled ? "₹200 extra" : "Paused"),
             element("strong",`${progress} / ${o.target} friends`));
         const track = element("div",undefined,"round-track");
         track.setAttribute("role","progressbar");
