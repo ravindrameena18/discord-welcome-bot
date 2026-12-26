@@ -73,6 +73,32 @@
             ? "Total paid on withdrawals requested since 17 Dec 2026."
             : "No completed withdrawals since 17 Dec 2026.";
     }
+    const emptyResults = $(".result");
+    function updatePayouts(payouts) {
+        if (!Array.isArray(payouts)) return;
+        const current = $(".payouts") || emptyResults;
+        if (!payouts.length) {
+            if (current !== emptyResults) current.replaceWith(emptyResults);
+            return;
+        }
+        const list = document.createElement("ul");
+        list.className = "payouts card";
+        list.setAttribute("aria-label", "Recent winners and payment proof");
+        for (const p of payouts.slice(0, 12)) {
+            const row = document.createElement("li");
+            const player = document.createElement("strong");
+            player.textContent = p.name || "Winner";
+            const match = document.createElement("span");
+            match.textContent = p.tournamentName;
+            const amount = document.createElement("b");
+            amount.textContent = "₹" + p.amount + " credited";
+            const date = document.createElement("time");
+            date.textContent = time.format(new Date(p.reviewedAt)) + " IST";
+            row.append(player, match, amount, date);
+            list.append(row);
+        }
+        current.replaceWith(list);
+    }
     records().then(r => {
         if (!r.ok) throw Error();
         return r.json();
@@ -89,6 +115,7 @@
         updateFollowers(data);
         $("#matches").textContent = data.upcomingMatches ?? "—";
         updatePaid(data);
+        updatePayouts(data.payouts);
         setInterval(async () => {
             if (document.hidden) return;
             try {
@@ -97,28 +124,10 @@
                     const latest = await response.json();
                     updatePaid(latest);
                     updateFollowers(latest);
+                    updatePayouts(latest.payouts);
                 }
             } catch { /* Keep last confirmed amount. */ }
         }, 65000);
-
-        if (!data.payouts.length) return;
-        const list = document.createElement("ul");
-        list.className = "payouts card";
-        list.setAttribute("aria-label", "Recent winners and payment proof");
-        for (const p of data.payouts) {
-            const row = document.createElement("li");
-            const player = document.createElement("strong");
-            player.textContent = p.name || "Winner";
-            const match = document.createElement("span");
-            match.textContent = p.tournamentName;
-            const amount = document.createElement("b");
-            amount.textContent = "₹" + p.amount + " credited";
-            const date = document.createElement("time");
-            date.textContent = time.format(new Date(p.reviewedAt)) + " IST";
-            row.append(player, match, amount, date);
-            list.append(row);
-        }
-        $(".result").replaceWith(list);
     }).catch(() => {
         $("#note").textContent = $("#winners").textContent = $("#proofs").textContent = "Records temporarily unavailable.";
     });

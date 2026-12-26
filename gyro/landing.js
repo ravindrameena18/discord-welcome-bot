@@ -55,7 +55,7 @@ async function publicRecords(guildId) {
                 player: { $first: { $filter: { input: "$event.participants", as: "p", cond: { $and: [
                     { $eq: ["$$p.userId", "$userId"] }, { $eq: ["$$p.status", "approved"] }
                 ] } } } } } },
-            { $sort: { reviewedAt: -1 } },
+            { $sort: { reviewedAt: -1, _id: -1 } },
             { $facet: {
                 recent: [{ $limit: 12 }, { $project: { _id: 0, amount: 1, reviewedAt: 1, tournamentName: 1, name: "$player.gameName" } }]
             } }
