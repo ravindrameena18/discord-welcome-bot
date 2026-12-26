@@ -485,7 +485,7 @@ try{
  // The offer can arrive later than the account. Only its placeholder should remain.
  let allowOffer
  const pendingOffer=new Promise(resolve=>{allowOffer=resolve})
- const delayOffer=async route=>{await pendingOffer;await route.fulfill({json:{enabled:true,target:5,welcome:10,min:15,max:25,repeat:true}})}
+ const delayOffer=async route=>{await pendingOffer;await route.continue()}
  await page.route('**/gyro/api/referral/offer',delayOffer)
  await page.goto(origin+'/gyro/app.html#home')
  try {
@@ -495,7 +495,8 @@ try{
   assert.equal(await page.locator('.header-placeholder:visible').count(),0)
  } finally { allowOffer() }
  await page.locator('#reward-pill').waitFor()
- assert.equal(await page.locator('#pill-label').textContent(),'Refer ₹110')
+ assert.equal(await page.locator('#pill-label').textContent(),'Refer ₹1–5')
+ assert.match(await page.locator('#reward-copy').textContent(),/₹1–5.*₹5–10/)
  assert(!await page.locator('.reward-placeholder').isVisible())
  await page.unroute('**/gyro/api/referral/offer',delayOffer)
  await page.evaluate(()=>{

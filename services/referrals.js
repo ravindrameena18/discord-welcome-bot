@@ -16,7 +16,7 @@ const Profile = mongoose.models.ReferralProfile || mongoose.model("ReferralProfi
 const marker = "GYRO_REFERRALS_V1";
 const REFERRAL_REWARD = 5;
 const referralAmounts = { rewardMin: 1, reward: REFERRAL_REWARD, welcome: REFERRAL_REWARD };
-const defaults = { target: 5, min: 15, max: 25, repeat: true, enabled: true };
+const defaults = { target: 5, min: 5, max: 10, repeat: true, enabled: true };
 async function getOffer() {
     return { ...referralAmounts, ...defaults };
 }

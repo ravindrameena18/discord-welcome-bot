@@ -429,7 +429,7 @@ test("player preloads the four game cards and caches only public startup assets"
     assert.equal(api.headers.get("cache-control"), "no-store");
 });
 
-test("five new referrals unlock one locked gift each round, including round two", async t => {
+test("every fifth referral adds a separate 5-10 rupee gift to the 1-5 rupee bonuses", async t => {
     const profile = model("ReferralProfile");
     let count = 0;
     t.mock.method(profile, "findOneAndUpdate", async () => ({challengeCount: ++count}));
@@ -446,7 +446,10 @@ test("five new referrals unlock one locked gift each round, including round two"
         await settleSignupReferral({}, "g", "player"+i, "host", "ABC1");
         const gifts = rows.filter(row => row._id.startsWith("challenge:"));
         assert.equal(gifts.length, Math.floor(i/5));
-        assert.ok(gifts.every(row => row.amount >= 15 && row.amount <= 25 && row.userId === "host"));
+        assert.ok(gifts.every(row => Number.isInteger(row.amount) && row.amount >= 5 && row.amount <= 10 && row.userId === "host"));
+        const welcomes = rows.filter(row => row._id.startsWith("welcome:"));
+        assert.equal(welcomes.length, i);
+        assert.ok(welcomes.every(row => Number.isInteger(row.amount) && row.amount >= 1 && row.amount <= 5));
         const invites = rows.filter(row => row._id.startsWith("referral-bonus:"));
         assert.equal(invites.length, i);
         assert.ok(invites.every(row => Number.isInteger(row.amount) && row.amount >= 1 && row.amount <= 5));
@@ -467,8 +470,10 @@ test("2% deposit commission preserves paise across repeated deposits", () => {
 test("referral rewards always use the fixed repeatable five-friend offer", async () => {
     const referrals = require("../services/referrals");
     assert.equal(referrals.saveOffer, undefined);
-    assert.deepEqual(await referrals.getOffer(), { rewardMin: 1, reward: 5, welcome: 5,
-        target: 5, min: 15, max: 25, repeat: true, enabled: true });
+    const offer = await referrals.getOffer();
+    assert.deepEqual(offer, { rewardMin: 1, reward: 5, welcome: 5,
+        target: 5, min: 5, max: 10, repeat: true, enabled: true });
+    assert.equal(referrals.displayOffer(offer).welcome, "1–5");
 });
 
 test("Gyro pages provide a cross-platform install manifest without iPhone-only setup", async t => {
