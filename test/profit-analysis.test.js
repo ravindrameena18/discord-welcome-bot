@@ -25,18 +25,20 @@ test("seven bonus types, only deposit bonus, filter-independent totals and paged
 });
 
 test("analysis uses settled matches, approval date for deposits and credit date for rewards", async t => {
-    t.mock.method(Tournament, "distinct", (field, filter) => {
+    t.mock.method(Tournament, "find", filter => {
         assert.equal(filter.guildId,"g");
-        assert.equal(filter.cancelledAt,null);
         assert.equal(filter.status,"closed");
-        return ["t"];
+        return {select:()=>({lean:()=>[{_id:"t"}]})};
     });
     t.mock.method(Ledger, "aggregate", pipeline => {
         const match = pipeline[0].$match;
         assert.equal(match.guildId,"g");
-        if (match.tournamentId) {
-            assert.deepEqual(match.$or,[{kind:"tournament_entry",status:"approved"},{kind:"tournament_win",status:"paid"}]);
-            return [{_id:"tournament_entry",amount:1500},{_id:"tournament_win",amount:500}];
+        if (pipeline[1].$group) {
+            const [settled, cancelled] = match.$or;
+            assert.deepEqual(settled.tournamentId.$in, ["t"]);
+            assert.deepEqual(cancelled.tournamentId.$in, []);
+            assert.deepEqual(settled.$or,[{kind:"tournament_entry",status:"approved"},{kind:"tournament_win",status:"paid"}]);
+            return [{_id:"t",fees:1500,paid:500}];
         }
         const [deposit,bonus] = match.$or;
         assert.equal(deposit.reviewedAt.$gte.toISOString(),"2026-12-22T18:30:00.000Z");
@@ -93,10 +95,10 @@ test("Profit Analysis sends one JSON object through the shared admin client and 
 test("Profit Analysis starts at 17 Dec 2026 IST for matches, bonuses and approved deposits", async t => {
     const boundary = "2026-12-16T18:30:00.000Z";
     let calls = 0;
-    t.mock.method(Tournament, "distinct", (_, filter) => {
+    t.mock.method(Tournament, "find", filter => {
         assert.equal(filter.completedAt.$gte.toISOString(), boundary);
         calls++;
-        return [];
+        return {select:()=>({lean:()=>[]})};
     });
     t.mock.method(Ledger, "aggregate", pipeline => {
         const [deposit, reward] = pipeline[0].$match.$or;

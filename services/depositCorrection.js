@@ -29,7 +29,8 @@ async function correctDeposit(admin, id, input) {
         check(Number.isSafeInteger(deduction) && principal + reversal === deduction, "Deduction changed. Refresh payments.");
 
         // Pool balances are shared. Do not reclaim later credits to cover a spent deposit.
-        const entries = await Ledger.find({ guildId, userId, kind:"tournament_entry", status:{$ne:"rejected"},
+        const entries = await Ledger.find({ guildId, userId, kind:"tournament_entry",
+            $or:[{status:{$ne:"rejected"}},{cancellationRetained:true}],
             createdAt:{$gte:original.reviewedAt} }).select("amount lockedDepositAmount bonusAmount").session(session).lean();
         let spent = 0, spentBonus = 0;
         for (const entry of entries) {

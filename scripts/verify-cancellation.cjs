@@ -10,7 +10,10 @@ const Wallet = require("../models/Wallet");
 const Ledger = require("../models/WalletTransaction");
 const Session = require("../models/GyroAdminSession");
 const Audit = require("../models/GyroAdminAudit");
+const Notification = require("../models/GyroNotification");
 const { mountAdminApi } = require("../gyro/adminApi");
+const { cancelTournament } = require("../services/tournamentCancellation");
+const { writeAdminAudit } = require("../gyro/adminAuth");
 
 (async () => {
     const rs = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
@@ -87,7 +90,79 @@ const { mountAdminApi } = require("../gyro/adminApi");
         await Tournament.create({...match,_id:paid,status:"ongoing",participants:[]});
         await Ledger.create({_id:randomUUID(),guildId,userId:"gyro_0",tournamentId:paid,kind:"tournament_win",amount:20,status:"paid"});
         assert.equal((await post(paid)).status,409);
-        console.log("Cancellation API, refund rollback, concurrency, owner UI and profit passed");
+        const duelId = randomUUID();
+        const duel = ["Aarav", "Kabir"].map((gameName, i) => ({
+            gameName, userId: "test_" + i, gameUid: "8035621" + i, slotNumber: i+1,
+            joinedAt: new Date(), status: "approved", walletTransactionId: randomUUID()
+        }));
+        await Tournament.create({...match, _id:duelId, name:"Lone Wolf · 1v1", capacity:2, entryFee:50, participants:duel});
+        await Ledger.insertMany(duel.map(p => ({ _id:p.walletTransactionId, userId:p.userId,
+            guildId, tournamentId:duelId, kind:"tournament_entry", amount:50, status:p.status,
+            cashAmount:20, lockedDepositAmount:20, bonusAmount:10 })));
+        const select = (selection, confirmation) => cancelTournament({guildId,id:ownerId}, duelId,
+            confirmation, writeAdminAudit, selection);
+        const list = await select({});
+        assert.equal(list.confirmation, undefined);
+        const choice = {rosterVersion:list.rosterVersion, refundUserIds:["test_0"]};
+        const plan = await select(choice);
+        assert.deepEqual([plan.total, plan.retainedTotal],[50,50]);
+        assert.equal((await select({...choice,refundUserIds:[]})).retainedTotal,100);
+        for (const ids of [null, ["test_2"], ["test_0","test_0"], [{}]]) {
+            assert.ok((await select({...choice,refundUserIds:ids})).error);
+        }
+        assert.ok((await select({...choice,refundUserIds:["test_1"]},plan.confirmation)).error);
+        assert.ok((await select(null,plan.confirmation)).error);
+        await assert.rejects(select(choice,plan.confirmation), /Incomplete wallet credit/);
+        assert.equal(await Ledger.countDocuments({tournamentId:duelId,status:"approved"}),2);
+        assert.equal(await Audit.countDocuments({targetId:duelId}),0);
+        await Tournament.updateOne({_id:duelId},{$set:{"participants.1.gameUid":"91402365"}});
+        assert.match((await select(choice)).error,/changed/);
+        assert.match((await select(choice,plan.confirmation)).error,/changed/);
+        await Wallet.insertMany(duel.map(p => wallet(p.userId)));
+        await page.click('[data-view="campaigns"]');
+        await page.click('[data-campaign-tab="selective"]');
+        const picker = page.locator("#selective-refund");
+        await picker.locator("form input").fill(duelId);
+        await picker.locator("form button").click();
+        await picker.getByText(/91402365/).waitFor();
+        const rows = picker.locator(".refund-row");
+        await rows.nth(0).getByRole("radio",{name:"Refund",exact:true}).check();
+        assert.ok(await page.isDisabled("#refund-preview"));
+        await rows.nth(1).getByRole("radio",{name:"No refund"}).check();
+        assert.match(await page.innerText("#refund-totals"),/Withdrawable\s+₹0[\s\S]*Match profit\s+₹50/);
+        for (const [width,height] of [[375,812],[844,390],[1024,768],[1365,820]]) {
+            await page.setViewportSize({width,height});
+            assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "Overflow at "+width);
+        }
+        await page.click("#refund-preview");
+        await page.waitForSelector("#refund-edit");
+        assert.ok(await page.isDisabled("#refund-confirm"));
+        await page.click("#refund-edit");
+        await page.click("#refund-preview");
+        await page.check("#refund-verified");
+        assert.equal((await Wallet.findOne({userId:"test_0"})).bonusBalance,5);
+        await page.click("#refund-confirm");
+        await picker.getByText("Tournament cancelled",{exact:true}).waitFor();
+        assert.equal((await post(duelId)).status,409);
+        assert.equal(await Audit.countDocuments({targetId:duelId}),1);
+        const audit = await Audit.findOne({targetId:duelId});
+        assert.equal(audit.details.refunds[0].userId,"test_0");
+        assert.equal(audit.details.retained[0].userId,"test_1");
+        for (const [i,p] of duel.entries()) {
+            const w = await Wallet.findOne({userId:p.userId});
+            assert.deepEqual([w.balance,w.lockedBalance,w.bonusBalance],[40,12,i===0?55:5]);
+            const row = await Ledger.findById(p.walletTransactionId);
+            assert.deepEqual([row.status,row.cancellationRefund,row.cancellationRetained],["rejected",i===0,i===1]);
+        }
+        await page.click('[data-view="profit"]');
+        await page.locator("#results").filter({hasText:"Fees retained"}).waitFor();
+        assert.match(await page.innerText("#results .cards"),/Match profit\s+₹80/);
+        const report = await fetch(url+"/gyro/api/admin/profit-analysis",{method:"POST",
+            headers:{"Content-Type":"application/json",Cookie:"gyro_admin_session="+token},body:JSON.stringify({period:"today"})});
+        assert.equal((await report.json()).gross,80);
+        const alerts = await Notification.find({recipientId:{$in:duel.map(p=>p.userId)},type:"tournament_refund_paid"});
+        assert.deepEqual(alerts.map(n=>n.recipientId),["test_0"]);
+        console.log("Full and selective cancellation, locked refunds, rollback, stale entries, owner UI and both profit reports passed");
     } finally {
         await browser?.close();
         server?.close();

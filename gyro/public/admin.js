@@ -333,7 +333,7 @@
     root.innerHTML = `<section class="profit-view"><div class="report"><div class="row"><div><h1>Match profit</h1><p>Entry fees collected minus winnings credited · From 17 Dec 2026 onward · IST</p></div><div id="periods" role="group" aria-label="Reporting period in IST"></div></div>
 
       <div id="results" aria-live="polite"></div>
-      <footer>Completed matches by finish date (IST). Approved entry fees include bonus funds. Winnings are wallet credits. Deposits, withdrawals and operating costs are excluded.</footer>
+      <footer>Reported by finish or cancellation date (IST). Entry fees include bonus funds and fees retained on cancellation. Cancelled matches do not add players or matches to the count. Winnings are wallet credits. Deposits, withdrawals and operating costs are excluded.</footer>
     </div></section>`;
     const output = $("#results");
     const periods = $("#periods");
@@ -370,15 +370,16 @@
       let players = 0, fees = 0, paid = 0;
       const matchCount = matches.filter(m => !m.cancelled).length;
       const detail = matches.map(({name, completedAt, bookings, players: count, fees: income, paid: win, cancelled}) => {
+        const date = new Date(completedAt).toLocaleDateString("en-GB", {day:"numeric",month:"short",year:"numeric",timeZone:"Asia/Kolkata"});
+        fees += income;
         if (cancelled) {
-          const date = new Date(completedAt).toLocaleDateString("en-GB", {day:"numeric",month:"short",year:"numeric",timeZone:"Asia/Kolkata"});
-          return `<div class="line"><b>${escapeHtml(name)}<small>${date} · Tournament cancelled</small></b>
-            <span>—</span><b data-label="Entry fees">—</b><b data-label="Winnings">—</b><b data-label="Profit">—</b></div>`;
+          const retained = income ? rs(income) : "—";
+          return `<div class="line"><b>${escapeHtml(name)}<small>${date} · Tournament cancelled${income ? " · Fees retained" : ""}</small></b>
+            <span>—</span><b data-label="Entry fees">${retained}</b><b data-label="Winnings">—</b>
+            <b data-label="Profit" class="${income ? "green" : ""}">${retained}</b></div>`;
         }
         players += count;
-        fees += income;
         paid += win;
-        const date = new Date(completedAt).toLocaleDateString("en-GB", {day:"numeric",month:"short",year:"numeric",timeZone:"Asia/Kolkata"});
         return `<div class="line"><b>${escapeHtml(name)}<small>${date} · ${bookings} bookings</small></b>
           <span>${count} players</span><b data-label="Entry fees">${rs(income)}</b>
           <b data-label="Winnings" class="gold">${rs(win)}</b>
@@ -620,14 +621,16 @@
     const root = $("#view-root");
     const deductActive = state.campaignTab === "deduct";
     const closeActive = state.campaignTab === "close";
+    const selectiveActive = state.campaignTab === "selective";
     const codesActive = state.campaignTab === "codes", bonusActive = state.campaignTab === "bonus";
     const notifyActive = state.campaignTab === "notify";
-    root.innerHTML = pageHead("Campaigns", "Send updates, manage redeem codes and award tournament bonuses.") + `
+    root.innerHTML = pageHead("Campaigns", "Manage notifications, rewards, tournament cancellations and refunds.") + `
       <div class="campaign-tabs" role="tablist" aria-label="Campaign tools">
         <button class="campaign-tab ${notifyActive ? "active" : ""}" type="button" role="tab" aria-selected="${notifyActive}" data-campaign-tab="notify">Send notification</button>
         <button class="campaign-tab ${codesActive ? "active" : ""}" type="button" role="tab" aria-selected="${codesActive}" data-campaign-tab="codes">Redeem codes</button>
         <button class="campaign-tab ${bonusActive ? "active" : ""}" type="button" role="tab" aria-selected="${bonusActive}" data-campaign-tab="bonus">Tournament Bonus</button>
         <button class="campaign-tab ${closeActive ? "active" : ""}" type="button" role="tab" aria-selected="${closeActive}" data-campaign-tab="close">Tournament Close</button>
+        <button class="campaign-tab ${selectiveActive ? "active" : ""}" type="button" role="tab" aria-selected="${selectiveActive}" data-campaign-tab="selective">Selective Refund</button>
         <button class="campaign-tab ${deductActive ? "active" : ""}" type="button" role="tab" aria-selected="${deductActive}" data-campaign-tab="deduct">Wallet Deduction</button>
       </div>
       <section class="panel campaign-panel" ${deductActive ? "" : "hidden"}>
@@ -648,7 +651,7 @@
       </section>
       <div class="panel campaign-panel" ${closeActive ? "" : "hidden"}>
         <div class="panel-head"><div><div class="panel-title">Tournament Close</div>
-          <div class="panel-sub">Return paid entry fees as locked tournament credit. Players can only spend it on entries.</div></div></div>
+          <div class="panel-sub">Refund all paid entries as locked tournament credit. To choose who gets a refund, use Selective Refund.</div></div></div>
         <form id="close-form" class="campaign-form campaign-code-form">
           <label class="field">Tournament ID<input name="tournamentId" required maxlength="64" placeholder="Paste tournament ID"></label>
           <button class="button primary" type="submit">Preview refunds</button>
@@ -656,6 +659,7 @@
           <button class="button primary" type="button" hidden>Confirm cancellation</button>
         </form>
       </div>
+      <section id="selective-refund" ${selectiveActive ? "" : "hidden"}></section>
       <div class="panel campaign-panel" ${bonusActive ? "" : "hidden"}>
         <div class="panel-head"><div><div class="panel-title">Tournament Bonus</div>
           <div class="panel-sub">Each approved player gets one locked bonus per tournament. Players can spend it on entry fees only. Pending and rejected entries are excluded.</div></div></div>
@@ -711,6 +715,7 @@
         </section>
       </section>`;
     if (deductActive) return setupDeduction();
+    if (selectiveActive) return window.setupSelectiveRefund($("#selective-refund"), api, escapeHtml);
     if (closeActive) {
       const form = $("#close-form"), output = form.querySelector("output");
       const [preview, confirm] = form.querySelectorAll("button");

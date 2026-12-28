@@ -82,7 +82,7 @@ test("real admin page is sample-free and its data APIs deny anonymous requests",
     }
 });
 
-test("tournament roster allows the owner and web admin, but denies other members", async t => {
+test("owners and web admins can read the roster but only owners can cancel and refund", async t => {
     const express = require("express");
     const { mountAdminApi } = require("../gyro/adminApi");
     const Tournament = require("../models/Tournament");
@@ -149,6 +149,12 @@ test("tournament roster allows the owner and web admin, but denies other members
     const host = await serve(t, app);
     const route = host + "/admin/tournaments/" + tournamentId.toUpperCase() + "/roster";
     const headers = token => ({ Cookie: "gyro_admin_session=" + token });
+    for (const action of ["tournament-close", "selective-refund"]) {
+        const endpoint = host + "/admin/campaigns/" + action;
+        assert.equal((await fetch(endpoint, { method: "POST" })).status, 401);
+        assert.equal((await fetch(endpoint, { method: "POST", headers: headers(webAdminToken) })).status, 403);
+        assert.equal((await fetch(endpoint, { method: "POST", headers: headers(ownerToken) })).status, 400);
+    }
     assert.equal((await fetch(route)).status, 401);
     assert.equal((await fetch(route, { headers: headers(memberToken) })).status, 403);
     assert.equal(revoked.mock.callCount(), 1);

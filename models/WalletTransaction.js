@@ -33,6 +33,7 @@ const walletTransactionSchema = new mongoose.Schema({
     reviewedBy: { type: String, default: null },
     reviewedAt: { type: Date, default: null },
     cancellationRefund: Boolean,
+    cancellationRetained: Boolean,
     reviewReason: { type: String, default: null, maxlength: 300 }
 }, { timestamps: true });
 

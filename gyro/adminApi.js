@@ -143,14 +143,21 @@ function mountAdminApi(api, guildId, client) {
         res.sendStatus(204);
     });
 
-    router.post("/campaigns/tournament-close", ownerOnly, writeLimit, async (req, res) => {
+    router.post("/campaigns/tournament-close", ownerOnly, writeLimit, (req, res) => closeTournament(req, res, false));
+    router.post("/campaigns/selective-refund", ownerOnly, writeLimit, (req, res) => closeTournament(req, res, true));
+    async function closeTournament(req, res, selective) {
         const id = String(req.body?.tournamentId || "").trim().toLowerCase();
         if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(id)) {
             return res.status(400).json({ error: "Enter a valid tournament ID." });
         }
+        const { rosterVersion, refundUserIds, confirmation } = req.body;
+        if (!selective && (rosterVersion !== undefined || refundUserIds !== undefined)) {
+            return res.status(400).json({ error: "Use Selective Refund to choose recipients." });
+        }
         try {
             const { cancelTournament } = require("../services/tournamentCancellation");
-            const { closed, ...result } = await cancelTournament(req.gyroAdmin, id, req.body.confirmation, writeAdminAudit);
+            const selection = selective ? { rosterVersion, refundUserIds } : null;
+            const { closed, ...result } = await cancelTournament(req.gyroAdmin, id, confirmation, writeAdminAudit, selection);
             if (result.error) return res.status(409).json(result);
             if (closed) {
                 const entries = new Map(closed.participants.map(p => [p.userId, p.walletTransactionId]));
@@ -167,7 +174,7 @@ function mountAdminApi(api, guildId, client) {
             console.error("Tournament cancellation failed", id, error.code || error.name);
             res.status(500).json({ error: "Could not confirm cancellation. Check the tournament and preview again." });
         }
-    });
+    }
 
     router.post("/campaigns/tournament-bonus", ownerOnly, writeLimit, async (req, res) => {
         const { amount, confirmation } = req.body || {};
@@ -458,22 +465,12 @@ function mountAdminApi(api, guildId, client) {
         const matches = await Tournament.find({ guildId, status: "closed", completedAt })
             .select("name completedAt cancelledAt participants.status participants.teammates.gameUid")
             .sort({ completedAt: -1 }).lean();
-        const settledIds = matches.filter(m => !m.cancelledAt).map(m => m._id);
-        const totals = settledIds.length ? await WalletTransaction.aggregate([
-            { $match: { guildId, tournamentId: { $in: settledIds }, $or: [
-                { kind: "tournament_entry", status: "approved" },
-                { kind: "tournament_win", status: "paid" }
-            ] } },
-            { $group: { _id: "$tournamentId",
-                fees: { $sum: { $cond: [{ $eq: ["$kind", "tournament_entry"] }, "$amount", 0] } },
-                paid: { $sum: { $cond: [{ $eq: ["$kind", "tournament_win"] }, "$amount", 0] } }
-            } }
-        ]) : [];
+        const totals = await profitAnalysis.matchTotals(guildId, matches);
         const ledger = new Map(totals.map(row => [row._id, row]));
         res.set("Cache-Control", "no-store").json({ matches: matches.map(match => {
-            if (match.cancelledAt) return { name: match.name, completedAt: match.completedAt, cancelled: true, players: 0, bookings: 0, fees: 0, paid: 0 };
-            const entries = match.participants.filter(p => p.status === "approved");
             const { fees = 0, paid = 0 } = ledger.get(match._id) || {};
+            if (match.cancelledAt) return { name: match.name, completedAt: match.completedAt, cancelled: true, players: 0, bookings: 0, fees, paid: 0 };
+            const entries = match.participants.filter(p => p.status === "approved");
             return { name: match.name, completedAt: match.completedAt, fees, paid,
                 bookings: entries.length,
                 players: entries.reduce((n, p) => n + 1 + (p.teammates?.length || 0), 0) };
@@ -710,7 +707,7 @@ function mountAdminApi(api, guildId, client) {
         const [account, wallet, transactions, session, ipSession, latestIp, tournament, playerBlock] = await Promise.all([
             Account.findById(userId).select("_id displayName username handle email phone emailVerifiedAt createdAt").lean(),
             Wallet.findOne({ guildId, userId }).select("balance lockedBalance bonusBalance").lean(),
-            WalletTransaction.find({ guildId, userId, ...(req.gyroAdmin.role === "owner" ? {} : { kind: { $in: ["tournament_entry", "tournament_win", "referral_reward"] } }) }).select("kind status amount bonusAmount paymentReference upiId referralPlayerName createdAt reviewedAt").sort({ createdAt: -1 }).limit(20).lean(),
+            WalletTransaction.find({ guildId, userId, ...(req.gyroAdmin.role === "owner" ? {} : { kind: { $in: ["tournament_entry", "tournament_win", "referral_reward"] } }) }).select("kind status amount bonusAmount paymentReference upiId referralPlayerName createdAt reviewedAt cancellationRefund cancellationRetained").sort({ createdAt: -1 }).limit(20).lean(),
             Session.findOne({ userId, expiresAt: { $gt: new Date() } }).select("ip createdAt lastSeenAt").sort({ lastSeenAt: -1, createdAt: -1 }).lean(),
             Session.findOne({ userId, expiresAt: { $gt: new Date() }, ip: { $type: "string" } }).select("ip").sort({ lastSeenAt: -1, createdAt: -1 }).lean(),
             GyroPlayerIp.findOne({ guildId, userId }).select("ip").lean(),
@@ -755,7 +752,8 @@ function mountAdminApi(api, guildId, client) {
             },
             activity: transactions.map(transaction => ({
                 kind: transaction.kind,
-                status: transaction.status,
+                status: transaction.cancellationRetained ? "No refund" :
+                    transaction.cancellationRefund ? "Locked refund" : transaction.status,
                 amount: transaction.amount,
                 bonusAmount: transaction.bonusAmount || 0,
                 reference: transaction.kind === "deposit" ? transaction.paymentReference

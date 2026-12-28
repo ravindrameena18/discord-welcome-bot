@@ -14,17 +14,31 @@ function category(row) {
     return 0;
 }
 
-async function matchTotal(guildId, dates) {
-    const ids = await Tournament.distinct("_id", { guildId, status: "closed", cancelledAt: null, completedAt: dates });
-    if (!ids.length) return 0;
-    const totals = await Ledger.aggregate([
-        { $match: { guildId, tournamentId: { $in: ids.map(String) }, $or: [
-            { kind: "tournament_entry", status: "approved" },
-            { kind: "tournament_win", status: "paid" }
+// Both profit reports use the same fee rules. A rejected entry alone is never income.
+async function matchTotals(guildId, matches) {
+    if (!matches.length) return [];
+    const settled = [], cancelled = [];
+    for (const match of matches) (match.cancelledAt ? cancelled : settled).push(match._id);
+    return Ledger.aggregate([
+        { $match: { guildId, $or: [
+            { tournamentId: { $in: settled }, $or: [
+                { kind: "tournament_entry", status: "approved" },
+                { kind: "tournament_win", status: "paid" }
+            ] },
+            { tournamentId: { $in: cancelled }, kind: "tournament_entry", status: "rejected",
+                cancellationRetained: true, cancellationRefund: false, amount: { $gt: 0 } }
         ] } },
-        { $group: { _id: "$kind", amount: { $sum: "$amount" } } }
+        { $group: { _id: "$tournamentId",
+            fees: { $sum: { $cond: [{ $eq: ["$kind", "tournament_entry"] }, "$amount", 0] } },
+            paid: { $sum: { $cond: [{ $eq: ["$kind", "tournament_win"] }, "$amount", 0] } }
+        } }
     ]);
-    return totals.reduce((sum, row) => sum + (row._id === "tournament_win" ? -row.amount : row.amount), 0);
+}
+
+async function grossMatchProfit(guildId, dates) {
+    const matches = await Tournament.find({ guildId, status: "closed", completedAt: dates }).select("_id cancelledAt").lean();
+    const totals = await matchTotals(guildId, matches);
+    return totals.reduce((sum, row) => sum + row.fees - row.paid, 0);
 }
 
 // Discord sign-ins use the Discord snowflake directly, without a GyroAccount.
@@ -124,7 +138,7 @@ function report(dateRange, guildId, client, maskPhone) {
             return res.json({ gross: 0, ...summarize([], [], query, type, page) });
         }
         const [gross, rows] = await Promise.all([
-            matchTotal(guildId, dates),
+            grossMatchProfit(guildId, dates),
             Ledger.aggregate([
                 { $match: { guildId, $or: [
                     { kind: "deposit", status: "approved", bonusAmount: { $gt: 0 }, reviewedAt: dates },
@@ -148,4 +162,4 @@ function report(dateRange, guildId, client, maskPhone) {
     };
 }
 
-module.exports = { report, summarize, reportingDates, discordPlayers };
+module.exports = { report, summarize, reportingDates, discordPlayers, matchTotals };

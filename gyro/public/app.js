@@ -127,6 +127,12 @@ function rememberSoundEvent(set, key, limit = 500) {
     return true;
 }
 
+function entryCancellation(item) {
+    if (item.kind !== "tournament_entry" || item.status !== "rejected" || !(item.amount > 0)) return null;
+    if (item.cancellationRetained && item.cancellationRefund === false) return "retained";
+    return item.cancellationRefund ? "refunded" : null;
+}
+
 function inspectDashboardSounds(next) {
     const userKey = next.username ? `${next.provider || "account"}:${next.username}` : "anonymous";
     const activity = Array.isArray(next.activity) ? next.activity : [];
@@ -145,6 +151,7 @@ function inspectDashboardSounds(next) {
         const previousStatus = observedActivity.get(item.id);
         if (previousStatus !== item.status) {
             const type = item.kind + "_" + item.status;
+            const cancellation = entryCancellation(item);
             if (type === "tournament_win_paid") {
                 const source = item.tournamentName ? " from " + item.tournamentName : "";
                 showGyroPush({
@@ -152,8 +159,9 @@ function inspectDashboardSounds(next) {
                     id: "tournament_win:" + item.id,
                     body: `${money.format(item.amount)} winnings${source} were added to your Gyro wallet.`
                 });
-            } else if (type === "tournament_entry_rejected" && item.cancellationRefund && item.amount > 0) {
-                showGyroPush({ type: "tournament_refund_paid", id: "tournament_refund_paid:" + item.id });
+            } else if (cancellation) {
+                const event = cancellation === "retained" ? "tournament_fee_retained" : "tournament_refund_paid";
+                showGyroPush({ type: event, id: event + ":" + item.id });
             } else if (type === "campaign_reward_paid" && item.id.startsWith("roster-bonus:")) {
                 showGyroPush({ type: "tournament_bonus_paid", id: "tournament_bonus_paid:" + item.tournamentId });
             } else if (Object.hasOwn(pushMessages, type)) {
@@ -291,6 +299,7 @@ const pushMessages = {
     campaign_reward_paid: ["Reward code redeemed", "A locked tournament bonus was added to your Gyro wallet."],
     tournament_bonus_paid: ["Tournament bonus received", "A tournament bonus was added to your wallet."],
     tournament_refund_paid: ["Entry fee refunded", "Your entry fee was returned as locked tournament credit."],
+    tournament_fee_retained: ["Tournament cancelled", "No refund was issued for your entry. View the details in your wallet."],
     tournament_win: ["Tournament winnings credited", "Your tournament winnings were added to your Gyro wallet."],
     room_ready: ["Gyro room is ready", "Tap to open your private room details."],
     tournament_created: ["New Gyro tournament", "A new tournament is open to join."],
@@ -332,7 +341,7 @@ function showGyroPush(notification) {
     clearTimeout(pushToastTimer);
     pushToastTimer = setTimeout(() => { toast.hidden = true; }, 9000);
     const sound = type === "tournament_entry_approved" ? "entryApproved"
-        : type === "tournament_entry_rejected" ? "entryCancelled"
+        : type === "tournament_entry_rejected" || type === "tournament_fee_retained" ? "entryCancelled"
             : paymentSuccess.has(type) ? "payment" : "notification";
     playDashboardSound(sound);
     void refreshPlayerNotifications({ countOnly: true });
@@ -2058,7 +2067,10 @@ function walletRecord(item) {
     const title = item.id?.startsWith("deposit-commission:") ? "Locked deposit commission" : item.tournamentName || titles[item.kind];
     const debit = ["withdrawal","tournament_entry","staff_deduction"].includes(item.kind);
     const settled = ["approved","paid"].includes(item.status);
-    const tone = settled ? "success" : item.status === "rejected" ? "declined" : "waiting";
+    const cancellation = entryCancellation(item);
+    const status = cancellation === "retained" ? "No refund" : cancellation === "refunded" ? "Refunded"
+        : item.status === "pending" ? "Waiting" : item.status;
+    const tone = settled || cancellation === "refunded" ? "success" : item.status === "rejected" ? "declined" : "waiting";
     const row = element("article", undefined, "cash-row " + tone);
     const icon = element("span");
     const key = item.kind === "tournament_win" ? "crown" : item.kind === "staff_deduction" ? "withdrawal" : item.kind;
@@ -2067,9 +2079,11 @@ function walletRecord(item) {
     copy.append(element("strong",title));
     if (item.createdAt && Number.isFinite(Date.parse(item.createdAt))) copy.append(element("small",date.format(new Date(item.createdAt))+" IST"));
     if (item.kind === "deposit" && item.bonusAmount > 0) copy.append(element("small",money.format(item.bonusAmount)+" locked bonus"));
+    if (cancellation) copy.append(element("small", cancellation === "refunded"
+        ? "Cancelled · Locked credit for entries only" : "Cancelled · Entry fee retained"));
     const sign = settled && item.amount > 0 ? (debit ? "−" : "+") : "";
     row.append(icon,copy,element("b",sign+money.format(item.amount),sign === "−" ? "outgoing" : sign ? "" : "neutral"),
-        element("small",item.status === "pending" ? "Waiting" : item.status,"cash-status"));
+        element("small",status,"cash-status"));
     return row;
 }
 select("wallet-view-all").addEventListener("click", () => {

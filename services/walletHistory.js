@@ -3,6 +3,16 @@ const Ledger=require("../models/WalletTransaction");
 const Wallet = require("../models/Wallet");
 const Tournament=require("../models/Tournament");
 const { withWalletTransaction, ensureWallet } = require("./wallet");
+
+function historyStatus(row) {
+    if (row.status !== "rejected" || !["withdrawal", "tournament_entry"].includes(row.kind)) return row.status;
+    if (row.kind === "tournament_entry" && row.amount > 0) {
+        if (row.cancellationRetained && row.cancellationRefund === false) return "cancelled / no refund";
+        if (row.cancellationRefund) return "cancelled / refunded as locked entry credit";
+    }
+    return "rejected / returned";
+}
+
 module.exports=async function history(i) {
     const page=Number(i.customId.split(":")[2] || 0);
     if(i.customId==="wallet:history") await i.deferReply({flags:MessageFlags.Ephemeral});
@@ -14,7 +24,11 @@ module.exports=async function history(i) {
         Ledger.aggregate([
             { $match: filter },
             { $group: {
-                _id: { kind: "$kind", status: "$status" },
+                _id: { kind: "$kind", status: { $cond: [
+                    { $and: [{ $eq: ["$kind", "tournament_entry"] }, { $eq: ["$status", "rejected"] },
+                        { $eq: ["$cancellationRetained", true] }, { $eq: ["$cancellationRefund", false] },
+                        { $gt: ["$amount", 0] }] }, "retained", "$status"
+                ] } },
                 sum: { $sum: "$amount" },
                 bonus: { $sum: "$bonusAmount" }
             } }
@@ -27,7 +41,7 @@ module.exports=async function history(i) {
     const lines=rows.slice(0,8).map(r=>{
         const name=r.tournamentName||games.find(g=>g._id===r.tournamentId)?.name||r.tournamentId;
         const label={referral_reward:"Locked referral bonus",deposit:"Deposit",withdrawal:"Withdrawal",tournament_win:"Winnings",tournament_entry:"Match entry fee"}[r.kind];
-        const status=r.status==="rejected" && ["withdrawal","tournament_entry"].includes(r.kind) ? "rejected / returned" : r.status;
+        const status=historyStatus(r);
         const bonus = r.kind === "deposit" && r.bonusAmount > 0 ? " · +₹"+r.bonusAmount+" locked offer bonus" : "";
         return "<t:"+Math.floor(new Date(r.createdAt)/1000)+":f> · "+label+(name?" · "+name:"")+" · ₹"+r.amount+bonus+" · "+status;
     });
@@ -37,9 +51,9 @@ module.exports=async function history(i) {
     const summary = [
         "**My History**",
         `Deposited ₹${sum("deposit", "approved")} · Deposit bonuses ₹${depositBonuses} · Withdrawn ₹${sum("withdrawal", "paid")} · Won ₹${sum("tournament_win", "paid")}`,
-        `Match fees paid ₹${sum("tournament_entry", "approved")} · Match fees on hold ₹${sum("tournament_entry", "pending")}`,
+        `Match fees paid ₹${sum("tournament_entry", "approved") + sum("tournament_entry", "retained")} · Match fees on hold ₹${sum("tournament_entry", "pending")}`,
         ...(lines.length ? lines : ["No activity yet."]),
-        `**Withdrawable winnings: ₹${wallet?.balance ?? 0}** · Locked deposits: ₹${wallet?.lockedBalance ?? 0} · Locked referral bonus: ₹${wallet?.bonusBalance ?? 0}`
+        `**Withdrawable winnings: ₹${wallet?.balance ?? 0}** · Locked deposits: ₹${wallet?.lockedBalance ?? 0} · Locked tournament credit: ₹${wallet?.bonusBalance ?? 0}`
     ];
     return i.editReply({content:summary.join("\n"),components:buttons.length?[new ActionRowBuilder().addComponents(buttons)]:[],allowedMentions:{parse:[]}});
 };

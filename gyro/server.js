@@ -114,7 +114,7 @@ function mountGyro(app, client) {
     app.use("/gyro/api", api);
     // Compress only public, fixed assets once per process. Never include account responses.
     const assetVersions = {
-        "app.js": "login-3", "gyro.css": "web-59",
+        "app.js": "refund-1", "gyro.css": "web-59",
         "settings.js": "24", "settings.css": "4", "dialog-back.js": "3",
         "chat.js": "9", "chat.css": "6", "finder.css": "8"
     };
@@ -189,7 +189,7 @@ function mountGyro(app, client) {
                 .sort({ startsAt: -1 }).limit(100).lean(),
             user ? Wallet.findOne({ guildId, userId: user._id }).select("balance lockedBalance bonusBalance").lean() : null,
             user ? WalletTransaction.find({ guildId, userId: user._id })
-                .select("_id kind status amount bonusAmount tournamentName tournamentId cancellationRefund createdAt").sort({ createdAt: -1 }).limit(30).lean() : [],
+                .select("_id kind status amount bonusAmount tournamentName tournamentId cancellationRefund cancellationRetained createdAt").sort({ createdAt: -1 }).limit(30).lean() : [],
             user ? Tournament.find({
                 guildId,
                 participants: { $elemMatch: { userId: user._id } }

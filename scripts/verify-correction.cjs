@@ -65,6 +65,8 @@ const {correctDeposit,CorrectionError} = require("../services/depositCorrection"
   await Ledger.create({...base,_id:"payment3",paymentReference:"123456789014"});
   await Ledger.create({_id:"entry",guildId:"demo",userId:"a",kind:"tournament_entry",amount:50,lockedDepositAmount:50,bonusAmount:0});
   await assert.rejects(correctDeposit(admin,"payment3",body),CorrectionError);
+  await Ledger.updateOne({_id:"entry"},{$set:{status:"rejected",cancellationRefund:false,cancellationRetained:true}});
+  await assert.rejects(correctDeposit(admin,"payment3",body),/Entry spending/);
   console.log("Owner payment correction checks passed");
  } finally {
   await browser?.close();
