@@ -2,6 +2,8 @@ const mongoose = require("mongoose");
 
 const staff = new mongoose.Schema({
     userId: { type: String, required: true },
+    source: { type: String, enum: ["gyro", "discord"], default: "gyro" },
+    name: { type: String, maxlength: 100 },
     role: { type: String, maxlength: 32 },
     salary: { type: Number, min: 0, required: true }
 }, { _id: false });

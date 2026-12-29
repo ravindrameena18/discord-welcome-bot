@@ -103,7 +103,7 @@
         </div>
         <section class="panel">
           <div class="sd-row sd-heading"><h2>Staff members <span class="sd-count"></span></h2>
-            <label class="sd-search">${icon("search")}<input type="search" aria-label="Search staff by name or mobile" placeholder="Search name or mobile" autocomplete="off"></label>
+            <label class="sd-search">${icon("search")}<input type="search" aria-label="Search staff by name, mobile or Discord ID" placeholder="Search name, mobile or Discord ID" autocomplete="off"></label>
           </div>
           <div class="sd-list"></div>
           <div class="sd-row sd-foot">${button("Refresh", "refresh", "sd-link", "reset")}${button("Payment history " + icon("arrow"), "history", "sd-link")}</div>
@@ -129,20 +129,20 @@
     function staffRows(query) {
       const q = query.trim().toLowerCase();
       const digits = q.replace(/[\s()+.-]/g, "");
-      const rows = data.staff.filter(p => !q || [p.name, p.role].some(s => s?.toLowerCase().includes(q)) ||
+      const rows = data.staff.filter(p => !q || [p.name, p.role, p.userId].some(s => s?.toLowerCase().includes(q)) ||
         (digits && p.phone?.includes(digits)));
       page.querySelector(".sd-count").textContent = rows.length;
       page.querySelector(".sd-list").innerHTML = rows.length ? `<table class="sd-roster"><thead>
         <tr><th>Staff member</th><th>Mobile number</th><th>Usual salary</th><th>Last paid</th><th>Action</th></tr></thead>
         <tbody>${rows.map(p => `<tr data-id="${esc(p.userId)}">
-          <td><button class="sd-profile" type="button" data-sd="profile">${person(p, p.unavailable ? "Account unavailable" : p.role || "Staff")}</button></td>
-          <td>${esc(phone(p.phone) || "—")}</td>
+          <td><button class="sd-profile" type="button" data-sd="profile">${person(p, p.unavailable ? "Account unavailable" : (p.source === "discord" ? "Discord player · " : "") + (p.role || "Staff"))}</button></td>
+          <td>${esc(p.source === "discord" ? "Discord player" : phone(p.phone) || "—")}</td>
           <td><b>${p.salary ? money(p.salary) : "—"}</b></td>
           <td>${p.lastPaid ? `<span class="sd-date">${when(p.lastPaid.at)}</span>` : "Not paid yet"}</td>
           <td><div class="sd-actions">${p.unavailable ? "" : button("Pay salary", "pay", "sd-pay", "pay")}
             <button type="button" class="sd-mini" aria-label="Manage ${esc(p.name)}" data-sd="profile">${icon("more")}</button></div></td>
         </tr>`).join("")}</tbody></table>` :
-        `<p class="empty">${data.staff.length ? "No matching staff. Try another name or number." : "No saved staff yet. Use Add staff to save a registered Gyro account."}</p>`;
+        `<p class="empty">${data.staff.length ? "No matching staff. Try another name, number or Discord ID." : "No saved staff yet. Use Add staff to save a Gyro account or Discord player."}</p>`;
     }
 
     function historyRows() {
@@ -234,6 +234,7 @@
       show(add ? "Add staff" : "Pay by number", `<label class="field">Registered Gyro mobile number
         <input name="phone" type="tel" maxlength="24" placeholder="Mobile number"></label>
         <small>Use + and the country code for numbers outside India.</small>
+        ${add ? `<div class="sd-alt">${button("Find Discord player", "discord-find", "sd-ghost")}</div>` : ""}
         ${actions("Find account")}`, async form => {
           const phone = form.elements.phone.value.trim();
           if (!phone) throw new Error("Enter a registered mobile number.");
@@ -248,6 +249,30 @@
         });
     }
 
+    function discordFind() {
+      show("Find Discord player", `<label class="field">Discord name or user ID
+        <input name="query" type="search" maxlength="80" placeholder="Name, username or Discord ID"></label>
+        <small>Searches members of the tournament Discord server. Bots are not listed.</small>
+        <div class="sd-discord-results" aria-live="polite"></div>
+        ${actions("Search players")}`, async form => {
+          const query = form.elements.query.value.trim();
+          if (query.length < 2) throw new Error("Enter at least two characters or paste the Discord ID.");
+          const result = await api("/salary/discord-players?q=" + encodeURIComponent(query));
+          const container = form.querySelector(".sd-discord-results");
+          if (!result.players?.length) {
+            container.innerHTML = '<p class="sd-picker-empty">No Discord players found. Check the name or ID and try again.</p>';
+            return;
+          }
+          container.innerHTML = result.players.map(player => {
+            const saved = data.staff.some(row => row.userId === player.userId);
+            return `<button class="sd-discord-choice" type="button" data-sd="discord-choose"
+              data-id="${esc(player.userId)}" data-name="${esc(player.name)}" data-username="${esc(player.username || "")}" ${saved ? "disabled" : ""}>
+              <span><b>${esc(player.name)}</b><small>${esc(player.username ? "@" + player.username : "Discord player")} · ID ${esc(player.userId)}</small></span>
+              <strong>${saved ? "Already saved" : "Select"}</strong></button>`;
+          }).join("");
+        });
+    }
+
     function editStaff(p, edit) {
       show(edit ? "Edit staff member" : "Save staff member", person(p) +
         `<label class="field">Role or responsibility<input name="role" maxlength="32" value="${esc(p.role)}" placeholder="e.g. Match host"></label>
@@ -259,14 +284,14 @@
           const salary = amount(value);
           if (value && !salary) throw new Error("Enter a positive whole-rupee amount or leave it blank.");
           const role = form.elements.role.value.trim();
-          await post("staff", {userId: p.userId, phone: p.phone, role, salary, edit});
+          await post("staff", {userId: p.userId, phone: p.phone, source: p.source || "gyro", role, salary, edit});
           dialog.close();
           await load(p.name + (edit ? " updated." : " added to Staff members."));
         });
     }
 
     function profile(p) {
-      show("Staff details", person(p, p.phone ? phone(p.phone) : "Account unavailable") +
+      show("Staff details", person(p, p.source === "discord" ? "Discord player · ID " + p.userId : p.phone ? phone(p.phone) : "Account unavailable") +
         `<dl>${line("Role", esc(p.role || "Staff"))}${line("Usual salary", p.salary ? money(p.salary) : "Not set")}
         ${line("Salary paid to date", money(p.paid), "sd-sum")}</dl>
         <div class="sd-tools" data-id="${esc(p.userId)}">
@@ -276,7 +301,7 @@
     }
 
     function remove(p) {
-      show("Remove from staff?", person(p, phone(p.phone) || p.userId) +
+      show("Remove from staff?", person(p, p.source === "discord" ? "Discord ID " + p.userId : phone(p.phone) || p.userId) +
         "<p>Only the saved shortcut will be removed. Payment records, wallet balances and profit stay unchanged.</p>" +
         actions("Remove staff", "danger"), async () => {
           await post("remove", {userId: p.userId});
@@ -301,7 +326,8 @@
           if (value > data.net) throw new Error("Amount exceeds the available net profit.");
           const note = form.elements.note.value.trim();
           const preview = await post("preview", {
-            kind: ads ? "ad_fund" : "staff_salary", amount: value, note, ...(ads ? {} : {userId: p.userId})
+            kind: ads ? "ad_fund" : "staff_salary", amount: value, note,
+            ...(ads ? {} : {userId: p.userId, source: p.source || "gyro"})
           });
           if (preview.amount !== value || preview.userId !== p.userId || preview.kind !== (ads ? "ad_fund" : "staff_salary")) {
             throw new Error("Account or amount changed. Close and refresh before paying.");
@@ -366,6 +392,13 @@
         case "wallet": return myWallet();
         case "quick": return lookup(false);
         case "add": return lookup(true);
+        case "discord-find": return discordFind();
+        case "discord-choose": {
+          const player = {userId: target.dataset.id, name: target.dataset.name,
+            username: target.dataset.username, source: "discord", phone: "", role: "Staff", salary: 0};
+          if (data.staff.some(row => row.userId === player.userId)) return;
+          return editStaff(player, false);
+        }
         case "profile": return profile(p);
         case "edit": return editStaff(p, true);
         case "remove": return remove(p);

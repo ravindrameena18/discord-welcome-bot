@@ -578,7 +578,7 @@ function mountAdminApi(api, guildId, client) {
 
     router.post("/profit-analysis", authenticated, readLimit, profitAnalysis.report(dateRange, guildId, client, maskPhone));
     require("./staffDeduction").mount(router,guildId,ownerOnly,writeLimit,maskPhone);
-    require("./salary").mount(router, guildId, ownerOnly, readLimit, writeLimit);
+    require("./salary").mount(router, guildId, ownerOnly, readLimit, writeLimit, client);
     require("./ownerPassword").mount(router,ownerOnly,writeLimit,maskPhone);
     require("./deletions").mount(router,guildId,ownerOnly,readLimit,writeLimit);
 

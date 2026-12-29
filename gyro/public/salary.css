@@ -103,6 +103,16 @@ body:has(.salary-desk dialog[open]) { overflow: hidden; }
 .sd-info { border-radius: 11px; background: #0c131f; padding: 14px; margin-top: 14px; border: 1px solid var(--line); }
 .salary-desk .sd-info p { color: #a4e0ca; font-size: 12px; }
 .salary-desk form .sd-actions { margin-top: 20px; }
+.salary-desk .sd-alt { display: flex; margin-top: 12px; }
+.salary-desk .sd-discord-results { display: grid; max-height: 240px; overflow: auto; margin-top: 12px; border: 1px solid #35445a; border-radius: 10px; background: #0c131f; }
+.salary-desk .sd-discord-choice { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-width: 0; padding: 11px 12px; border: 0; border-bottom: 1px solid #253145; background: transparent; color: var(--text); text-align: left; }
+.salary-desk .sd-discord-choice:last-child { border-bottom: 0; }
+.salary-desk .sd-discord-choice:hover:not(:disabled), .salary-desk .sd-discord-choice:focus-visible { background: #1b2533; }
+.salary-desk .sd-discord-choice > span { display: grid; gap: 2px; min-width: 0; }
+.salary-desk .sd-discord-choice b, .salary-desk .sd-discord-choice small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.salary-desk .sd-discord-choice strong { flex: none; color: var(--gold); font-size: 11px; }
+.salary-desk .sd-discord-choice:disabled { opacity: .6; cursor: default; }
+.salary-desk .sd-picker-empty { padding: 12px; }
 .salary-desk form .button { flex: 1; }
 .salary-desk form .button.primary { flex: 1.5; }
 .sd-tools { display: grid; gap: 10px; margin-top: 15px; }

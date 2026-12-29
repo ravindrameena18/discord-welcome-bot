@@ -14,6 +14,7 @@ const walletTransactionSchema = new mongoose.Schema({
     referrerId: String,
     referralPlayerName: { type: String, default: null },
     payerName: { type: String, default: null },
+    recipientName: { type: String, default: null },
     paymentReference: String,
     upiId: { type: String, default: null },
     proofUrl: { type: String, default: null },
