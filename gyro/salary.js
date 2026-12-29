@@ -122,7 +122,7 @@ async function staffList(guildId) {
         const account = accounts.get(p.userId);
         const source = p.source || "gyro";
         return { ...p, source,
-            name: source === "discord" ? p.name || "Discord player" : account?.displayName || account?.username || "Unavailable account",
+            name: source === "discord" ? p.name || "Discord player" : account?.name || "Unavailable account",
             phone: source === "discord" ? "" : account?.phone || "",
             ...(totals.get(p.userId) || unpaid),
             unavailable: blocked.has(p.userId) || (source !== "discord" && !account?.phone) };
