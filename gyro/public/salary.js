@@ -72,8 +72,20 @@
         <span><b>${esc(p.name)}</b><small>${esc(detail ?? (p.phone ? phone(p.phone) : "Discord ID " + p.userId))}</small></span></span>`;
     };
 
+    const loadingRow = '<div class="sd-placeholder-row"><i class="skeleton-shape"></i><i class="skeleton-line"></i><i class="skeleton-line"></i><i class="skeleton-line"></i></div>';
+    const loading = `<header class="page-head"><div><h1>Staff salary</h1>
+      <p role="status">Loading staff, profit and payment history…</p></div></header>
+      <div class="sd-overview sd-loading" aria-hidden="true">
+        <div class="panel sd-profit"><b>Net profit left</b><i class="skeleton-line"></i>
+          <i class="skeleton-line"></i><div class="sd-legend">${'<i class="skeleton-line"></i>'.repeat(3)}</div></div>
+        <div class="panel sd-ad"><h2>Ad Fund</h2><i class="skeleton-line"></i>
+          <i class="skeleton-line"></i><i class="skeleton-line"></i></div>
+      </div>
+      <div class="panel" aria-hidden="true"><div class="sd-heading"><h2>Staff members</h2></div>
+        ${loadingRow.repeat(4)}</div>`;
+
     async function load(message = "") {
-      page.innerHTML = '<p role="status">Loading staff and net profit…</p>';
+      page.innerHTML = loading;
       try {
         data = await api("/salary");
         if (!desk.isConnected) return;

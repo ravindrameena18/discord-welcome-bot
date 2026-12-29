@@ -1,3 +1,17 @@
+.sd-loading .panel { display: flex; flex-direction: column; justify-content: center; gap: 20px; min-height: 244px; }
+.sd-loading .panel > .skeleton-line { width: 64%; }
+.sd-loading .sd-profit > .skeleton-line:first-of-type,
+.sd-loading .sd-ad > .skeleton-line:nth-of-type(2) { width: min(50%, 155px); height: 42px; border-radius: 9px; }
+.sd-loading .sd-legend { margin-top: 20px; }
+.sd-loading .sd-legend i { width: 24%; height: 26px; border-radius: 6px; }
+.sd-placeholder-row { display: grid; grid-template-columns: 40px 2fr 2fr 1fr; align-items: center; gap: 6%; padding: 18px 22px; border-top: 1px solid var(--line); }
+.sd-placeholder-row .skeleton-shape { height: 40px; }
+.sd-placeholder-row i:last-child { height: 32px; border-radius: 8px; }
+@container (max-width: 740px) {
+  .sd-loading .panel { min-height: 190px; gap: 14px; }
+  .sd-placeholder-row { grid-template-columns: 40px 2fr 1fr; padding: 16px; }
+  .sd-placeholder-row i:nth-child(3) { display: none; }
+}
 .salary-desk {
   --muted: #a0b0c7;
   --mint: #60e2b1;
