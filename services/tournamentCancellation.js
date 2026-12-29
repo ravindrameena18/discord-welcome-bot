@@ -103,7 +103,8 @@ async function cancelTournament(admin, tournamentId, confirmation, audit, select
         const reason = selection === null ? null :
             `Selective refund · ${refunds.length} refunded (₹${total} locked) · ${retained.length} without refund (₹${summary.retainedTotal} retained)`;
         await audit(admin, "campaign.tournament.cancel", tournamentId, reason, summary, session);
-        return { ...summary, closed };
+        // Only active debits belong to this cancellation, even if a player previously re-entered.
+        return { ...summary, closed, entryIds: new Map(entries.map(e => [e.userId, e._id])) };
     });
 }
 module.exports = { cancelTournament };

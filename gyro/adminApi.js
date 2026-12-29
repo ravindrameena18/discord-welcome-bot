@@ -157,12 +157,14 @@ function mountAdminApi(api, guildId, client) {
         try {
             const { cancelTournament } = require("../services/tournamentCancellation");
             const selection = selective ? { rosterVersion, refundUserIds } : null;
-            const { closed, ...result } = await cancelTournament(req.gyroAdmin, id, confirmation, writeAdminAudit, selection);
+            const { closed, entryIds, ...result } = await cancelTournament(req.gyroAdmin, id, confirmation, writeAdminAudit, selection);
             if (result.error) return res.status(409).json(result);
             if (closed) {
-                const entries = new Map(closed.participants.map(p => [p.userId, p.walletTransactionId]));
-                for (const refund of result.refunds) {
-                    void notifyUser(refund.userId, "tournament_refund_paid", { guildId, id: entries.get(refund.userId) });
+                for (const { userId } of result.refunds) {
+                    void notifyUser(userId, "tournament_refund_paid", { guildId, id: entryIds.get(userId) });
+                }
+                for (const { userId } of result.retained || []) {
+                    void notifyUser(userId, "tournament_fee_retained", { guildId, id: entryIds.get(userId) });
                 }
             }
             if (closed?.messageId) {

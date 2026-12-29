@@ -42,8 +42,11 @@ test("wallet refresh and push play one payment sound per successful transaction"
     }
     assert.deepEqual(played, Array(8).fill("payment"));
     Object.assign(activity[3], { status: "rejected", amount: 10, cancellationRetained: true, cancellationRefund: false });
+    // Existing Android builds deliver this through the entry cancellation channel.
+    assert.equal(context.showGyroPush({ type: "tournament_entry_rejected", id: "tournament_fee_retained:join" }), true);
     poll();
     poll();
+    context.showGyroPush({ type: "tournament_fee_retained", id: "tournament_fee_retained:join" });
     assert.equal(nodes["gyro-push-title"].textContent, "Tournament cancelled");
     assert.match(nodes["gyro-push-body"].textContent, /no refund/i);
     assert.equal(nodes["gyro-push-open"].href, "#wallet");

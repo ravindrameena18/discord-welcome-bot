@@ -326,7 +326,11 @@ function showGyroPush(notification) {
     if (dashboard?.popupEnabled === false) return;
     if (!notification) return false;
     const id = String(notification.id || "");
-    const type = id.startsWith("chat_message:") ? "chat_message" : notification.type === "tournament_created" && id.startsWith("room_ready:") ? "room_ready" : notification.type;
+    // Installed Android builds deliver newer events through channels they already support.
+    let type = notification.type;
+    if (id.startsWith("chat_message:")) type = "chat_message";
+    else if (type === "tournament_created" && id.startsWith("room_ready:")) type = "room_ready";
+    else if (type === "tournament_entry_rejected" && id.startsWith("tournament_fee_retained:")) type = "tournament_fee_retained";
     if (!Object.hasOwn(pushMessages, type)) return false;
     if (!dashboard?.username && type !== "tournament_created") return false;
     if (id && !rememberSoundEvent(seenPushEvents, id, 100)) return true;
@@ -377,12 +381,13 @@ function renderPlayerNotifications() {
             button.dataset.notificationId = item.id;
             button.dataset.notificationTarget = ["wallet", "rooms", "messages"].includes(item.target) ? item.target : "explore";
             button.setAttribute("role", "listitem");
+            const warning = item.type.includes("rejected") || item.type === "tournament_fee_retained";
             const icon = item.type.includes("deposit") || item.type.includes("referral_reward") || item.type.includes("campaign_reward") || item.type.includes("tournament_win") ? "₹"
                 : item.type.includes("withdrawal") ? "↗"
                     : item.type.includes("approved") ? "✓"
-                        : item.type.includes("rejected") ? "×" : "★";
+                        : warning ? "×" : "★";
             const iconClass = item.type.includes("approved") || item.type.includes("paid") ? "notification-mark--success"
-                : item.type.includes("rejected") ? "notification-mark--warning"
+                : warning ? "notification-mark--warning"
                     : item.type.includes("tournament") ? "notification-mark--event" : "";
             const mark = element("span", icon, "notification-mark " + iconClass);
             mark.setAttribute("aria-hidden", "true");

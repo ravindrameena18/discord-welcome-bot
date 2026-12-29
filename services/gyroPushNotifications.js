@@ -92,6 +92,11 @@ function notificationEvent(type, details = {}) {
             body: "Your entry fee was returned as locked tournament credit.",
             target: "wallet", sound: "payment", androidType: "campaign_reward_paid"
         },
+        tournament_fee_retained: {
+            title: "Tournament cancelled",
+            body: "No refund was issued for your entry. View the details in your wallet.",
+            target: "wallet", sound: "entryCancelled", androidType: "tournament_entry_rejected"
+        },
         referral_reward_paid: {
             title: "Referral bonus received",
             body: "Tournament bonus funds were added to your Gyro wallet.",
