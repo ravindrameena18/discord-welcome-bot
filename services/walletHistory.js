@@ -40,7 +40,11 @@ module.exports=async function history(i) {
     const games=await Tournament.find({_id:{$in:rows.filter(r=>r.tournamentId&&!r.tournamentName).map(r=>r.tournamentId)},guildId:i.guildId}).select("name").lean();
     const lines=rows.slice(0,8).map(r=>{
         const name=r.tournamentName||games.find(g=>g._id===r.tournamentId)?.name||r.tournamentId;
-        const label={referral_reward:"Locked referral bonus",deposit:"Deposit",withdrawal:"Withdrawal",tournament_win:"Winnings",tournament_entry:"Match entry fee"}[r.kind];
+        const label = {
+            referral_reward: "Locked referral bonus", campaign_reward: "Campaign bonus",
+            deposit: "Deposit", withdrawal: "Withdrawal", tournament_win: "Winnings", tournament_entry: "Match entry fee",
+            staff_deduction: "Cut Staff", staff_salary: "Staff salary (withdrawable)", ad_fund: "Ad Fund (withdrawable)"
+        }[r.kind] || "Wallet activity";
         const status=historyStatus(r);
         const bonus = r.kind === "deposit" && r.bonusAmount > 0 ? " · +₹"+r.bonusAmount+" locked offer bonus" : "";
         return "<t:"+Math.floor(new Date(r.createdAt)/1000)+":f> · "+label+(name?" · "+name:"")+" · ₹"+r.amount+bonus+" · "+status;
@@ -53,7 +57,7 @@ module.exports=async function history(i) {
         `Deposited ₹${sum("deposit", "approved")} · Deposit bonuses ₹${depositBonuses} · Withdrawn ₹${sum("withdrawal", "paid")} · Won ₹${sum("tournament_win", "paid")}`,
         `Match fees paid ₹${sum("tournament_entry", "approved") + sum("tournament_entry", "retained")} · Match fees on hold ₹${sum("tournament_entry", "pending")}`,
         ...(lines.length ? lines : ["No activity yet."]),
-        `**Withdrawable winnings: ₹${wallet?.balance ?? 0}** · Locked deposits: ₹${wallet?.lockedBalance ?? 0} · Locked tournament credit: ₹${wallet?.bonusBalance ?? 0}`
+        `**Withdrawable balance: ₹${wallet?.balance ?? 0}** · Locked deposits: ₹${wallet?.lockedBalance ?? 0} · Locked tournament credit: ₹${wallet?.bonusBalance ?? 0}`
     ];
     return i.editReply({content:summary.join("\n"),components:buttons.length?[new ActionRowBuilder().addComponents(buttons)]:[],allowedMentions:{parse:[]}});
 };

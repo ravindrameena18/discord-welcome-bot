@@ -55,9 +55,17 @@ test("wallet refresh and push play one payment sound per successful transaction"
         context.showGyroPush({ type, id: type });
     }
     assert.equal(played.filter(s => s === "payment").length, 8);
+    for (const [kind, title] of [["staff_salary", "Salary credited"], ["ad_fund", "Ad Fund credited"]]) {
+        activity.push({ id: kind + ":1", kind, status: "paid", amount: 500 });
+        poll();
+        poll();
+        assert.equal(nodes["gyro-push-title"].textContent, title);
+        assert.equal(nodes["gyro-push-open"].href, "#wallet");
+    }
+    assert.equal(played.filter(s => s === "payment").length, 10);
 });
 
-test("wallet displays retained fees, locked refunds and ordinary declined entries separately", () => {
+test("wallet distinguishes retained fees, locked refunds, declined entries and withdrawable credits", () => {
     const source = readFileSync(join(__dirname, "../gyro/public/app.js"), "utf8");
     const context = {
         element: (tag, text, className) => ({ tag, text, className, children: [], append(...nodes) { this.children.push(...nodes); } }),
@@ -76,4 +84,12 @@ test("wallet displays retained fees, locked refunds and ordinary declined entrie
     assert.match(refunded.children[1].children.at(-1).text, /entries only/i);
     assert.equal(context.walletRecord(entry).children[3].text, "rejected");
     assert.equal(context.walletRecord({ ...entry, status: "approved" }).children[2].text, "−₹50");
+    for (const [kind, label] of [["staff_salary", "Staff salary"], ["ad_fund", "Ad Fund"]]) {
+        const credit = context.walletRecord({ kind, status: "paid", amount: 500 });
+        assert.match(credit.children[0].innerHTML, /#cash-wallet/);
+        assert.equal(credit.children[1].children[0].text, label);
+        assert.equal(credit.children[1].children.at(-1).text, "Withdrawable credit");
+        assert.equal(credit.children[2].text, "+₹500");
+        assert.equal(credit.children[3].text, "paid");
+    }
 });

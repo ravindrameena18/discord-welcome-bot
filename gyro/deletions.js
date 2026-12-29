@@ -4,6 +4,7 @@ const { Profile, Team } = require("./squads");
 const { Room, Message, Report, Preferences } = require("./chat");
 const Wallet = require("../models/Wallet");
 const Ledger = require("../models/WalletTransaction");
+const SalaryBook = require("../models/GyroSalaryBook");
 const Tournament = require("../models/Tournament");
 const Notification = require("../models/GyroNotification");
 const { withWalletTransaction } = require("../services/wallet");
@@ -60,6 +61,11 @@ function approve(guildId, id, confirmation) {
         if (!profile || !profile.owner || (await review(guildId,profile,session)).confirmation !== confirmation) return false;
         const userId = profile.owner;
         const filter = {guildId,userId};
+        const book = await SalaryBook.claim(guildId, session);
+        if (book.staff.some(member => member.userId === userId)) {
+            book.staff = book.staff.filter(member => member.userId !== userId);
+            await book.save({session});
+        }
         const account = await Account.findById(userId).select("email").session(session).lean();
         // Claim the pending request in this transaction. Cancellation or repeat approval loses the race.
         const claim = await Profile.deleteOne({_id:id,guild:guildId,owner:userId,deletionRequested:profile.deletionRequested},options);
@@ -95,6 +101,28 @@ function approve(guildId, id, confirmation) {
         const transactions = await Ledger.distinct("_id",filter).session(session);
         await Notification.deleteMany({guildId,audience:"admin",eventKey:{$in:transactions.flatMap(tx=>
             ["payment_request:"+tx,"payment_reviewed:"+tx,"tournament_entry_request:"+tx])}},options);
+        // Preserve anonymous financial figures without retaining IDs that expose the account.
+        const financeFilter = {...filter,$or:[
+            {kind:{$in:["staff_salary","ad_fund"]},status:"paid"},
+            {kind:"tournament_entry",status:"approved"},
+            {kind:"tournament_entry",status:"rejected",cancellationRetained:true,cancellationRefund:false},
+            {kind:"tournament_win",status:"paid"},
+            {kind:{$in:["campaign_reward","referral_reward"]},status:"paid"},
+            {kind:"deposit",status:"approved",bonusAmount:{$gt:0}}
+        ]};
+        const financeRows = await Ledger.find(financeFilter).session(session).lean();
+        if (financeRows.length) {
+            await Ledger.create(financeRows.map(row => ({
+                _id:"anonymous-finance:"+randomUUID(), guildId, userId:"deleted-payee",
+                kind:row.kind, status:row.status, amount:row.kind === "deposit" ? 0 : row.amount,
+                createdAt:row.createdAt, reviewedAt:row.kind === "deposit" ? row.reviewedAt : undefined,
+                bonusAmount:row.kind === "deposit" ? row.bonusAmount : undefined,
+                tournamentId:row.tournamentId,
+                cancellationRefund:row.cancellationRefund,
+                cancellationRetained:row.cancellationRetained
+            })),{...options,ordered:true});
+            await Ledger.deleteMany(financeFilter,options);
+        }
         await Ledger.deleteMany(filter,options);
         await Wallet.deleteMany(filter,options);
         await require("../models/GyroAdminAudit").updateMany({guildId,$or:[{targetId:{$in:[userId,...transactions]}},{"details.userId":userId}]},

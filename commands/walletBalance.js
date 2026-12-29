@@ -101,7 +101,7 @@ module.exports = {
                 .setTitle("💰 Player wallet balance")
                 .addFields(
                     { name: "Player", value: label, inline: false },
-                    { name: "Withdrawable winnings", value: formattedBalance, inline: true },
+                    { name: "Withdrawable balance", value: formattedBalance, inline: true },
                     { name: "Locked deposits", value: "₹" + lockedBalance.toLocaleString("en-IN"), inline: true },
                     { name: "Locked referral bonus", value: "₹" + bonusBalance.toLocaleString("en-IN"), inline: true }
                 )

@@ -15,11 +15,11 @@ function category(row) {
 }
 
 // Both profit reports use the same fee rules. A rejected entry alone is never income.
-async function matchTotals(guildId, matches) {
+async function matchTotals(guildId, matches, session) {
     if (!matches.length) return [];
     const settled = [], cancelled = [];
     for (const match of matches) (match.cancelledAt ? cancelled : settled).push(match._id);
-    return Ledger.aggregate([
+    const totals = Ledger.aggregate([
         { $match: { guildId, $or: [
             { tournamentId: { $in: settled }, $or: [
                 { kind: "tournament_entry", status: "approved" },
@@ -33,11 +33,13 @@ async function matchTotals(guildId, matches) {
             paid: { $sum: { $cond: [{ $eq: ["$kind", "tournament_win"] }, "$amount", 0] } }
         } }
     ]);
+    return session ? totals.session(session) : totals;
 }
 
-async function grossMatchProfit(guildId, dates) {
-    const matches = await Tournament.find({ guildId, status: "closed", completedAt: dates }).select("_id cancelledAt").lean();
-    const totals = await matchTotals(guildId, matches);
+async function grossMatchProfit(guildId, dates, session) {
+    const query = Tournament.find({ guildId, status: "closed", completedAt: dates }).select("_id cancelledAt");
+    if (session) query.session(session);
+    const totals = await matchTotals(guildId, await query.lean(), session);
     return totals.reduce((sum, row) => sum + row.fees - row.paid, 0);
 }
 
@@ -125,6 +127,38 @@ function reportingDates({ start, end }) {
     return { $gte: start < reportingStart ? reportingStart : start, $lte: end };
 }
 
+// Salary and ad money are expenses at wallet credit. Later withdrawals never count again.
+const payoutLabels = { staff_salary: "Staff salaries", ad_fund: "Ad Fund" };
+function expenseFilter(guildId, dates, payoutDates) {
+    const events = [
+        { kind: "deposit", status: "approved", bonusAmount: { $gt: 0 }, reviewedAt: dates },
+        { kind: { $in: ["campaign_reward", "referral_reward"] }, status: "paid", createdAt: dates }
+    ];
+    if (payoutDates) events.push({ kind: { $in: Object.keys(payoutLabels) }, status: "paid", createdAt: payoutDates });
+    return { guildId, $or: events };
+}
+
+async function financeTotals(guildId, session) {
+    const dates = reportingDates({ start: reportingStart, end: new Date() });
+    const gross = await grossMatchProfit(guildId, dates, session);
+    const query = Ledger.aggregate([
+        // A committed payout must still count if another server's clock was slightly ahead.
+        { $match: expenseFilter(guildId, dates, { $gte: dates.$gte }) },
+        { $group: {
+            _id: "$kind",
+            amount: { $sum: { $cond: [{ $eq: ["$kind", "deposit"] }, "$bonusAmount", "$amount"] } }
+        } }
+    ]);
+    const costs = await (session ? query.session(session) : query);
+    let bonuses = 0, salaries = 0, adFund = 0;
+    for (const row of costs) {
+        if (row._id === "staff_salary") salaries += row.amount;
+        else if (row._id === "ad_fund") adFund += row.amount;
+        else bonuses += row.amount;
+    }
+    return { gross, bonuses, salaries, adFund, net: gross - bonuses - salaries - adFund };
+}
+
 function report(dateRange, guildId, client, maskPhone) {
     return async (req, res) => {
         const { period, query = "", type = "", page = 1 } = req.body || {};
@@ -134,32 +168,38 @@ function report(dateRange, guildId, client, maskPhone) {
             return res.status(400).json({ error: "Invalid analysis filters." });
         }
         const dates = reportingDates(range);
-        if (dates.$lte < dates.$gte) {
-            return res.json({ gross: 0, ...summarize([], [], query, type, page) });
-        }
-        const [gross, rows] = await Promise.all([
+        const owner = req.gyroAdmin?.role === "owner";
+        const [gross, expenses] = dates.$lte < dates.$gte ? [0, []] : await Promise.all([
             grossMatchProfit(guildId, dates),
             Ledger.aggregate([
-                { $match: { guildId, $or: [
-                    { kind: "deposit", status: "approved", bonusAmount: { $gt: 0 }, reviewedAt: dates },
-                    { kind: { $in: ["campaign_reward", "referral_reward"] }, status: "paid", createdAt: dates }
-                ] } },
+                { $match: expenseFilter(guildId, dates, owner && dates) },
                 { $project: { userId: 1, kind: 1, amount: 1, bonusAmount: 1, tournamentName: 1,
                     referralPlayerName: 1, date: { $cond: [{ $eq: ["$kind", "deposit"] }, "$reviewedAt", "$createdAt"] } } },
                 { $sort: { date: -1, _id: -1 } }
             ]).allowDiskUse(true)
         ]);
+        // Only aggregate payout totals belong here. Keep recipients out of bonus searches and history.
+        const payouts = new Map(Object.entries(payoutLabels).map(([kind, label]) => [kind, { label, amount: 0, count: 0 }]));
+        const rows = [];
+        for (const row of expenses) {
+            const group = payouts.get(row.kind);
+            if (group) {
+                group.amount += row.amount;
+                group.count++;
+            } else rows.push(row);
+        }
         const ids = [...new Set(rows.map(r => r.userId))];
         const accounts = ids.length ? await Account.find({ _id: { $in: ids } }).select("_id displayName username phone").lean() : [];
         // Mask before filtering so searches cannot reveal hidden digits.
-        if (req.gyroAdmin?.role !== "owner") {
+        if (!owner) {
             for (const account of accounts) account.phone = maskPhone(account.phone);
         }
         const known = new Set(accounts.map(a => a._id));
         const discordIds = ids.filter(id => /^\d{17,20}$/.test(id) && !known.has(id));
         const discord = await discordPlayers(discordIds, client, guildId);
-        return res.json({ gross, ...summarize(rows, accounts.concat(discord), query.trim().toLowerCase(), type, page) });
+        return res.json({ gross, ...(owner ? { payoutGroups: [...payouts.values()] } : {}),
+            ...summarize(rows, accounts.concat(discord), query.trim().toLowerCase(), type, page) });
     };
 }
 
-module.exports = { report, summarize, reportingDates, discordPlayers, matchTotals };
+module.exports = { report, summarize, reportingDates, discordPlayers, matchTotals, financeTotals };

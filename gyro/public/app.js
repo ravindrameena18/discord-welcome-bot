@@ -294,6 +294,8 @@ const pushMessages = {
     deposit_rejected: ["Deposit declined", "Open Gyro to see the reason your deposit was declined."],
     withdrawal_paid: ["Withdrawal sent", "Your withdrawal was marked as paid."],
     withdrawal_rejected: ["Withdrawal declined", "Open Gyro to see the reason your withdrawal was declined."],
+    staff_salary_paid: ["Salary credited", "Your salary was added to your withdrawable balance."],
+    ad_fund_paid: ["Ad Fund credited", "Your Ad Fund transfer was added to your withdrawable balance."],
     referral_reward_paid: ["Referral bonus received", "Tournament bonus funds were added to your Gyro wallet."],
     campaign_announcement: ["Gyro update", "Open Gyro to see the latest update."],
     campaign_reward_paid: ["Reward code redeemed", "A locked tournament bonus was added to your Gyro wallet."],
@@ -319,7 +321,7 @@ function chatDestination(key) {
     return /^chat_message:((?:team:)?[a-f0-9]{24}):[a-f0-9]{24}$/.exec(key)?.[1] || "";
 }
 
-const paymentSuccess = new Set(["deposit_approved", "withdrawal_paid", "referral_reward_paid",
+const paymentSuccess = new Set(["deposit_approved", "withdrawal_paid", "staff_salary_paid", "ad_fund_paid", "referral_reward_paid",
     "campaign_reward_paid", "tournament_win", "tournament_bonus_paid", "tournament_refund_paid"]);
 
 function showGyroPush(notification) {
@@ -1482,7 +1484,7 @@ async function depositDialog() {
     instructions.append(minimum);
     instructions.append(element("p", payment.demo
         ? "Demo only: submitting this form will not transfer money or add funds."
-        : "Send your receipt after paying. Staff will verify it and add your deposit to locked tournament funds. Only match winnings can be withdrawn."));
+        : "Send your receipt after paying. Staff will verify it and add your deposit to locked tournament funds. Deposits cannot be withdrawn."));
     method.append(instructions);
     if (payment.qr) method.append(preparePaymentImage(dashboard));
     const status = element("p", "Loading deposit form…");
@@ -1550,7 +1552,7 @@ function joinable(match) {
 function withdrawalDialog() {
     if (!dashboard?.username) return authDialog(false, withdrawalDialog);
     const content = element("div", undefined, "stack");
-    content.append(element("p", "Only match winnings are withdrawable. Deposits and referral bonuses stay locked until used for tournament entry. Staff will review your request and send the payout to your UPI ID."));
+    content.append(element("p", "Available to withdraw: " + money.format(dashboard.balance || 0) + ". Locked deposits and bonuses are for tournament entries. Staff will review your request and send the payout to your UPI ID."));
     content.append(form([
         field("Amount in rupees (minimum ₹40)", "amount", { type: "number", min: 40, max: 100000, step: 1 }),
         field("UPI account holder name", "accountName", { maxLength: 80, autocomplete: "name" }),
@@ -2068,7 +2070,7 @@ select("profile-redeem").addEventListener("click", () => select("redeem-campaign
 select("wallet-redeem").addEventListener("click", () => select("redeem-campaign-code").click());
 select("wallet-referral").addEventListener("click", referralDialog);
 function walletRecord(item) {
-    const titles = {deposit:"Deposit", withdrawal:"Withdrawal", tournament_entry:"Tournament entry", tournament_win:"Prize", referral_reward:"Locked referral bonus", campaign_reward:"Campaign bonus", staff_deduction:"Cut Staff"};
+    const titles = {deposit:"Deposit", withdrawal:"Withdrawal", tournament_entry:"Tournament entry", tournament_win:"Prize", referral_reward:"Locked referral bonus", campaign_reward:"Campaign bonus", staff_deduction:"Cut Staff", staff_salary:"Staff salary", ad_fund:"Ad Fund"};
     const title = item.id?.startsWith("deposit-commission:") ? "Locked deposit commission" : item.tournamentName || titles[item.kind];
     const debit = ["withdrawal","tournament_entry","staff_deduction"].includes(item.kind);
     const settled = ["approved","paid"].includes(item.status);
@@ -2078,12 +2080,14 @@ function walletRecord(item) {
     const tone = settled || cancellation === "refunded" ? "success" : item.status === "rejected" ? "declined" : "waiting";
     const row = element("article", undefined, "cash-row " + tone);
     const icon = element("span");
-    const key = item.kind === "tournament_win" ? "crown" : item.kind === "staff_deduction" ? "withdrawal" : item.kind;
+    const walletCredit = item.kind === "staff_salary" || item.kind === "ad_fund";
+    const key = walletCredit ? "wallet" : item.kind === "tournament_win" ? "crown" : item.kind === "staff_deduction" ? "withdrawal" : item.kind;
     if (Object.hasOwn(titles,item.kind)) icon.innerHTML = '<svg aria-hidden="true"><use href="#cash-'+key+'"/></svg>';
     const copy = element("div");
     copy.append(element("strong",title));
     if (item.createdAt && Number.isFinite(Date.parse(item.createdAt))) copy.append(element("small",date.format(new Date(item.createdAt))+" IST"));
     if (item.kind === "deposit" && item.bonusAmount > 0) copy.append(element("small",money.format(item.bonusAmount)+" locked bonus"));
+    if (walletCredit && settled) copy.append(element("small", "Withdrawable credit"));
     if (cancellation) copy.append(element("small", cancellation === "refunded"
         ? "Cancelled · Locked credit for entries only" : "Cancelled · Entry fee retained"));
     const sign = settled && item.amount > 0 ? (debit ? "−" : "+") : "";

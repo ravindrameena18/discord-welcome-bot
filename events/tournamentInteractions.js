@@ -450,7 +450,7 @@ async function submitTournamentJoin(client, tournament, userId, gameName, gameUi
             const wallet = await Wallet.findOne({ guildId, userId });
             return reply(
                 "Insufficient wallet balance. This tournament costs ₹" + tournament.entryFee +
-                ". Withdrawable winnings: ₹" + (wallet?.balance || 0) +
+                ". Withdrawable balance: ₹" + (wallet?.balance || 0) +
                 "; locked deposits: ₹" + (wallet?.lockedBalance || 0) +
                 "; locked referral bonus: ₹" + (wallet?.bonusBalance || 0) + ". Add funds or earn a referral bonus before joining."
             );

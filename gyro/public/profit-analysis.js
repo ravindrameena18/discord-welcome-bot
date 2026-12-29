@@ -1,11 +1,11 @@
 window.showProfitAnalysis = function(root, api, esc, range) {
-  root.innerHTML = `<div class="cards"><div class="card">Match Profit<strong id="gross"></strong><small>Entry fees less prizes</small></div><div class="card">Total Bonus Expense<strong class="neg" id="expense"></strong><small id="count"></small></div><div class="card">Net Profit<strong id="net"></strong><small>Match profit less bonuses credited</small></div></div>
-<section><div class="row pad"><h2>Expense Breakdown</h2><p>All bonuses in selected period</p></div><div class="scroll"><table><thead><tr><th>Bonus type</th><th class="share">Share of expense</th><th>Transactions</th><th>Amount</th></tr></thead><tbody id="breakdown"></tbody><tfoot id="total"></tfoot></table></div></section>
+  root.innerHTML = `<div class="cards"><div class="card">Match Profit<strong id="gross"></strong><small>Entry fees less prizes</small></div><div class="card"><span id="expenseTitle">Expenses</span><strong class="neg" id="expense"></strong><small id="count"></small></div><div class="card"><span id="netTitle">Profit</span><strong id="net"></strong><small id="netDetail"></small></div></div>
+<section><div class="row pad"><h2>Expense Breakdown</h2><p id="expenseDetail"></p></div><div class="scroll"><table><thead><tr><th>Expense type</th><th class="share">Share of expense</th><th>Transactions</th><th>Amount</th></tr></thead><tbody id="breakdown"></tbody><tfoot id="total"></tfoot></table></div></section>
 <section><div class="row pad"><h2>Bonus Transaction History</h2><div class="tools"><input maxlength="80" id="search" type="search" placeholder="Name, @username or mobile" aria-label="Name, @username or mobile"><button id="bonusToggle" aria-haspopup="menu" aria-controls="bonusList" aria-expanded="false"></button><div popover id="bonusList" role="menu" aria-label="Bonus type"></div><select hidden id="type" aria-label="Bonus type"><option value="">All Bonus Types</option></select></div></div>
 <div class="scroll"><table><thead><tr><th>Date & time (IST)</th><th>Player name</th><th>Mobile number</th><th>Bonus type</th><th>Amount</th></tr></thead><tbody id="historyRows"></tbody></table></div><footer class="row pad"><p id="summary"></p><div id="pages"></div></footer></section>
 `;
   const $ = id => root.querySelector("#" + id);
-  const colors = ["#f7c756","#79afff","#b794ff","#4ed09a","#ff9668","#61d2e4","#fa85ac"];
+  const colors = ["#f7c756","#79afff","#b794ff","#4ed09a","#ff9668","#61d2e4","#fa85ac","#f4ba70","#cbb6ff"];
   const money = value => (value < 0 ? "−" : "") + "₹" + Math.abs(value).toLocaleString("en-IN");
   const time = new Intl.DateTimeFormat("en-IN", {timeZone:"Asia/Kolkata", dateStyle:"medium", timeStyle:"short"});
   function setupMenu(types) {
@@ -50,16 +50,21 @@ menu.onkeydown=e=>{
     });
   }
 
-  function display({gross, groups, history, count, amount}, page) {
-    const expense = groups.reduce((n,g) => n + g.amount, 0);
-    const transactions = groups.reduce((n,g) => n + g.count, 0);
+  function display({gross, groups, payoutGroups, history, count, amount}, page) {
+    const expenses = groups.concat(payoutGroups || []);
+    const expense = expenses.reduce((n,g) => n + g.amount, 0);
+    const transactions = expenses.reduce((n,g) => n + g.count, 0);
+    $("expenseTitle").textContent = payoutGroups ? "Total Expenses" : "Total Bonus Expense";
+    $("expenseDetail").textContent = payoutGroups ? "Bonuses, salaries and Ad Fund in selected period" : "All bonuses in selected period";
+    $("netTitle").textContent = payoutGroups ? "Net Profit" : "Profit After Bonuses";
+    $("netDetail").textContent = payoutGroups ? "After bonuses, salaries and Ad Fund" : "Match profit less bonuses credited";
     for (const [id,n] of [["gross",gross],["net",gross-expense]]) {
       $(id).textContent = money(n);
       $(id).className = n < 0 ? "neg" : "pos";
     }
     $("expense").textContent = money(-expense);
-    $("count").textContent = transactions + " bonus transactions";
-    $("breakdown").innerHTML = groups.map((g,i) => `
+    $("count").textContent = transactions + (payoutGroups ? " transactions" : " bonus transactions");
+    $("breakdown").innerHTML = expenses.map((g,i) => `
       <tr><td><i class="bar"></i>${esc(g.label)}</td>
       <td class="share"><progress max="${expense || 1}" value="${g.amount}"></progress></td>
       <td>${g.count}</td><td class="neg">${money(-g.amount)}</td></tr>`).join("");
@@ -125,7 +130,7 @@ menu.onkeydown=e=>{
       $("historyRows").replaceChildren();
       $("summary").textContent = error.message;
       if (!ready) {
-        for (const id of ["gross","expense","net","count","bonusToggle"]) $(id).textContent = "�";
+        for (const id of ["gross","expense","net","count","bonusToggle"]) $(id).textContent = "—";
         $("total").replaceChildren();
         $("breakdown").innerHTML = '<tr><td colspan="4">Could not load Profit Analysis.</td></tr>';
       }

@@ -502,7 +502,7 @@ function mountAdminApi(api, guildId, client) {
             ]),
             Account.distinct("_id"),
             Wallet.distinct("userId", { guildId }),
-            WalletTransaction.distinct("userId", { guildId }),
+            WalletTransaction.distinct("userId", { guildId, userId: { $ne: "deleted-payee" } }),
             Tournament.distinct("participants.userId", { guildId }),
             Account.countDocuments({ emailVerifiedAt: { $type: "date" } }),
             Account.countDocuments({ createdAt: { $gte: start, $lte: end } }),
@@ -578,6 +578,7 @@ function mountAdminApi(api, guildId, client) {
 
     router.post("/profit-analysis", authenticated, readLimit, profitAnalysis.report(dateRange, guildId, client, maskPhone));
     require("./staffDeduction").mount(router,guildId,ownerOnly,writeLimit,maskPhone);
+    require("./salary").mount(router, guildId, ownerOnly, readLimit, writeLimit);
     require("./ownerPassword").mount(router,ownerOnly,writeLimit,maskPhone);
     require("./deletions").mount(router,guildId,ownerOnly,readLimit,writeLimit);
 
@@ -593,7 +594,7 @@ function mountAdminApi(api, guildId, client) {
             Account.find(accountFilter).select("_id displayName username handle email phone emailVerifiedAt createdAt").sort({ createdAt: -1 }).limit(10000).lean(),
             Wallet.find({ guildId }).select("userId balance lockedBalance bonusBalance").lean(),
             WalletTransaction.aggregate([
-                { $match: { guildId } },
+                { $match: { guildId, userId: { $ne: "deleted-payee" } } },
                 { $group: {
                     _id: "$userId",
                     firstActivityAt: { $min: "$createdAt" },

@@ -4,8 +4,8 @@
   const state = { view: "overview", period: "today", kind: "all", paymentPeriod: "last90", paymentPage: 1, playersPage: 1, query: "", action: null, adminRole: null, campaignTab: "notify", campaignAudience: "all", campaignRecipients: new Map(), campaignSearchResults: [], campaignSearchQuery: "", campaignSearchTimer: null, campaignSearchSequence: 0, campaignSearchLoading: false };
   const notificationInbox = { items: [], unreadCount: 0, filter: "all", page: 1, hasMore: false, open: false, loading: false, pendingRefresh: null };
   let lastNotificationRefreshAt = 0;
-  const viewTitles = { overview: "Overview", analysis: "Profit Analysis", profit: "Match profit", analytics: "India Analytics", players: "Players", forgot: "Forget Password", deletions: "Delete Requests", roster: "Tournament Roster", payments: "Payments", security: "Security & blocks", audit: "Audit log", campaigns: "Campaigns" };
-  const views = { overview: renderOverview, analysis: renderAnalysis, profit: renderProfit, analytics: renderAnalytics, players: renderPlayers, forgot: renderForgotPassword, deletions: renderDeletions, roster: renderRoster, payments: renderPayments, security: renderSecurity, audit: renderAudit, campaigns: renderCampaigns };
+  const viewTitles = { overview: "Overview", analysis: "Profit Analysis", salary: "Salary & Ad Fund", profit: "Match profit", analytics: "India Analytics", players: "Players", forgot: "Forget Password", deletions: "Delete Requests", roster: "Tournament Roster", payments: "Payments", security: "Security & blocks", audit: "Audit log", campaigns: "Campaigns" };
+  const views = { overview: renderOverview, analysis: renderAnalysis, salary: renderSalary, profit: renderProfit, analytics: renderAnalytics, players: renderPlayers, forgot: renderForgotPassword, deletions: renderDeletions, roster: renderRoster, payments: renderPayments, security: renderSecurity, audit: renderAudit, campaigns: renderCampaigns };
   let playerDialogScrollY = 0;
   const playerDialog = $("#player-dialog");
   playerDialog.addEventListener("close", () => {
@@ -299,10 +299,19 @@
     return `<span class="pill ${className}">${escapeHtml(label)}</span>`;
   }
 
+  function renderSalary() {
+    if (state.adminRole !== "owner") return;
+    const root = document.createElement("div");
+    $("#view-root").replaceChildren(root);
+    return window.renderSalary({ root, api, esc: escapeHtml, openAnalysis: () => {
+      state.analysisPeriod = "lifetime";
+      setView("analysis");
+    } });
+  }
   function renderAnalysis() {
     const id = "analysis-period";
     const root = $("#view-root");
-    root.innerHTML = pageHead("Profit Analysis", "Matches and bonuses from 17 Dec 2026 onward · IST", periodSelect(state.analysisPeriod, id)) +
+    root.innerHTML = pageHead("Profit Analysis", "Reporting from 17 Dec 2026 onward · IST", periodSelect(state.analysisPeriod, id)) +
       '<div id="analysis-report"></div>';
     return window.showProfitAnalysis($("#analysis-report"), api, escapeHtml, periodParams(id, state.analysisPeriod));
   }
@@ -1601,7 +1610,7 @@
       document.querySelectorAll(".nav-item").forEach(button => { button.hidden = webAdmin && !webAdminViews.has(button.dataset.view); });
       $("#login-panel").hidden = true;
       $("#admin-app").hidden = false;
-      setView("overview");
+      setView(!webAdmin && window.location.hash === "#salary" ? "salary" : "overview");
       updateNotificationBadge();
       void refreshNotifications({ countOnly: true });
     } catch {
