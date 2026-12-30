@@ -9,7 +9,7 @@ const shell = [
     "/gyro/gyro.css?v=web-59", "/gyro/audio/entry_approved.wav", "/gyro/audio/entry_cancelled.wav",
     "/gyro/icon-192.png?v=silver-gr-clear", "/gyro/icon-512.png?v=silver-gr-clear", "/gyro/icon-maskable-512.png?v=silver-gr-clear"
 ];
-const cacheName = "gyro-shell-v128";
+const cacheName = "gyro-shell-v130";
 
 function safeNotification(data) {
     const allowed = new Set(["chat_message", "deposit_approved", "withdrawal_paid", "deposit_rejected", "withdrawal_rejected", "referral_reward_paid", "campaign_announcement", "campaign_reward_paid", "tournament_created", "tournament_entry_approved", "tournament_entry_rejected", "room_ready", "tournament_win", "tournament_bonus_paid", "tournament_refund_paid", "tournament_fee_retained"]);
