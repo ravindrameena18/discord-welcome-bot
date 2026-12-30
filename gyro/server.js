@@ -114,7 +114,7 @@ function mountGyro(app, client) {
     app.use("/gyro/api", api);
     // Compress only public, fixed assets once per process. Never include account responses.
     const assetVersions = {
-        "app.js": "salary-1", "gyro.css": "web-59",
+        "app.js": "gift-2", "gyro.css": "web-59",
         "settings.js": "24", "settings.css": "4", "dialog-back.js": "3",
         "chat.js": "9", "chat.css": "6", "finder.css": "8"
     };
@@ -189,7 +189,7 @@ function mountGyro(app, client) {
                 .sort({ startsAt: -1 }).limit(100).lean(),
             user ? Wallet.findOne({ guildId, userId: user._id }).select("balance lockedBalance bonusBalance").lean() : null,
             user ? WalletTransaction.find({ guildId, userId: user._id })
-                .select("_id kind status amount bonusAmount tournamentName tournamentId cancellationRefund cancellationRetained createdAt").sort({ createdAt: -1 }).limit(30).lean() : [],
+                .select("_id kind status amount bonusAmount tournamentName tournamentId cancellationRefund cancellationRetained giftPending createdAt").sort({ createdAt: -1 }).limit(30).lean() : [],
             user ? Tournament.find({
                 guildId,
                 participants: { $elemMatch: { userId: user._id } }
@@ -265,6 +265,19 @@ function mountGyro(app, client) {
     api.get("/referral/offer", requireAccount, async (req,res) => res.json(displayOffer(await getOffer(guildId))));
     api.post("/referral", requireAccount, limitRequests(60, 10 * 60 * 1000), async (req, res) => {
         res.json(await referralSummary(guildId, req.gyroUser._id));
+    });
+
+    api.post("/referral/open-gift", requireAccount, limitRequests(30, 60000), async (req, res) => {
+        const id = req.body?.id;
+        const userId = req.gyroUser._id;
+        if (typeof id !== "string" || !id.startsWith("challenge:" + guildId + ":" + userId + ":"))
+            return res.status(400).json({ error: "Invalid reward." });
+        // The referral transaction already paid the bonus. Only acknowledge the reveal.
+        const result = await WalletTransaction.updateOne(
+            { _id: id, guildId, userId, kind: "referral_reward", status: "paid", giftPending: true },
+            { $set: { giftPending: false } }
+        );
+        res.json({ opened: result.modifiedCount === 1 });
     });
 
     api.post("/referral/skip", requireAccount, async (req, res) => {

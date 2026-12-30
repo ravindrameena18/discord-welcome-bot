@@ -57,10 +57,11 @@ async function referralSummary(guildId, userId) {
     const [profile, rows, offer] = await Promise.all([
         getReferralProfile(guildId, userId),
         Ledger.find({guildId,userId,kind:"referral_reward",status:"paid"})
-            .select("amount referralPlayerName createdAt").sort({createdAt:-1}).lean(),
+            .select("amount referralPlayerName createdAt giftPending").sort({createdAt:-1}).lean(),
         getOffer()
     ]);
     const history = rows.filter(r => !r._id.startsWith("welcome:")).map(r => ({
+        ...(r.giftPending ? { pendingGiftId: r._id } : {}),
         commission: r._id.startsWith("deposit-commission:"), gift: r._id.startsWith("challenge:"), amount:r.amount, name:r.referralPlayerName, date:r.createdAt
     }));
     return {code:profile.code, qualified:profile.qualified, count:profile.challengeCount || 0,
@@ -276,6 +277,7 @@ async function awardPair(session, guildId, inviteeId, referrerId, code, inviteeN
     if (!profile) throw invalidReferralCode();
     async function reward(recipient, key, amount, referralPlayerName) {
         await Ledger.create([{
+            ...(key.startsWith("challenge:") ? { giftPending: true } : {}),
             _id: key, guildId, userId: recipient, kind: "referral_reward", amount, status: "paid",
             ...(typeof referralPlayerName === "string" ? { referralPlayerName: referralPlayerName.trim().slice(0, 80) } : {})
         }], { session });

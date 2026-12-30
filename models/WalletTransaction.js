@@ -6,6 +6,7 @@ const walletTransactionSchema = new mongoose.Schema({
     userId: { type: String, required: true, index: true },
     kind: { type: String, enum: ["deposit", "withdrawal", "tournament_entry", "tournament_win", "referral_reward", "campaign_reward", "staff_deduction", "staff_salary", "ad_fund"], required: true },
     amount: { type: Number, min: 0, required: true },
+    giftPending: Boolean,
     cashAmount: { type: Number, min: 0 },
     lockedDepositAmount: { type: Number, min: 0 },
     bonusAmount: { type: Number, min: 0 },

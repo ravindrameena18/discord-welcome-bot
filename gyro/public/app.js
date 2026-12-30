@@ -1225,11 +1225,26 @@ async function loadHomeOffer() {
     }
 }
 
-function giftButton(key, amount) {
-    const open = button("🎁 Open surprise reward", () => {
+const openedGifts = new Set(), shownGifts = new Set();
+function giftButton(id, amount) {
+    const open = button("🎁 Open surprise reward", async () => {
+        open.disabled = true;
+        let reply;
+        try {
+            reply = await api("/referral/open-gift", { method: "POST", body: { id } });
+        } catch {
+            open.disabled = false;
+            open.textContent = "Could not open gift · Retry";
+            return;
+        }
+        openedGifts.add(id);
+        if (!open.isConnected) return;
+        if (!reply.opened) {
+            open.replaceWith(element("strong", "Reward already opened", "gift-reveal"));
+            return;
+        }
         const result = element("strong",`🎉 You won ₹${amount} · Already credited!`,"gift-reveal");
         open.replaceWith(result);
-        localStorage.setItem(key,"seen");
         if (!reduceMotion.matches) {
             for (let i=0; i<18; i++) {
                 const spark = element("i",i%3?"✦":"●");
@@ -1341,13 +1356,12 @@ async function referralDialog() {
         whatsapp.target="_blank";
         whatsapp.rel="noopener noreferrer";
         status.textContent="";
-        const giftKey = gift => "gift:"+dashboard.username+":"+gift.date;
         const currentGift = progress === o.target ? gifts[0] : null;
         const box = element("div",undefined,"round-gift");
         box.setAttribute("aria-live","polite");
         if (currentGift) {
-            const key = giftKey(currentGift);
-            box.append(localStorage.getItem(key)
+            const key = currentGift.pendingGiftId;
+            box.append(!key || openedGifts.has(key)
                 ? element("strong",`✓ ₹${currentGift.amount} reward received`,"gift-reveal")
                 : giftButton(key,currentGift.amount));
         } else {
@@ -1368,8 +1382,8 @@ async function referralDialog() {
         const details = element("details");
         details.append(element("summary","Track referrals & rewards"));
         for (const gift of gifts) {
-            if (gift === currentGift || localStorage.getItem(giftKey(gift))) continue;
-            const previous = giftButton(giftKey(gift),gift.amount);
+            if (gift === currentGift || !gift.pendingGiftId || openedGifts.has(gift.pendingGiftId)) continue;
+            const previous = giftButton(gift.pendingGiftId,gift.amount);
             previous.textContent = "🎁 Open previous round’s gift";
             details.append(previous);
         }
@@ -1991,13 +2005,13 @@ function renderDashboard(next) {
     if (!next.activity.length) select("activity").append(element("p", next.username ? "No wallet activity yet." : "Sign in to see your wallet activity."));
     renderRooms(next);
     const gift = next.activity.find(row => row.id?.startsWith("challenge:") && row.status === "paid");
-    if (gift && !dialog.open && !next.showReferralPrompt && next.username) {
-        const key = "gift:"+next.username+":"+gift.createdAt;
-        if (!localStorage.getItem(key) && !sessionStorage.getItem(key)) {
+    if (gift?.giftPending && !openedGifts.has(gift.id) && !dialog.open && !next.showReferralPrompt && next.username) {
+        const key = "gift:"+gift.id;
+        if (!shownGifts.has(key)) {
             const panel = element("div",undefined,"stack");
-            panel.append(element("div","Challenge completed!","round-art"),giftButton(key,gift.amount));
+            panel.append(element("div","Challenge completed!","round-art"),giftButton(gift.id,gift.amount));
             showDialog("Congratulations!",panel);
-            sessionStorage.setItem(key,"shown");
+            shownGifts.add(key);
         }
     }
     if (next.showReferralPrompt && !referralPromptHandled) {
@@ -2008,6 +2022,7 @@ function renderDashboard(next) {
 }
 
 function clearPlayerSession() {
+    shownGifts.clear();
     clearTimeout(mobileDiscordTimer);
     try { sessionStorage.removeItem("gyro-discord-login"); } catch { /* Storage may be disabled. */ }
     refreshSequence++;
