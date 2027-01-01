@@ -407,8 +407,16 @@ async function handleDepositSubmit(interaction) {
     }
 
     const transactionId = randomUUID();
-    const proofBuffer = await downloadProof(proof.url, MAX_PROOF_BYTES).catch(() => null);
-    if (!proofBuffer) return interaction.editReply("Could not read the uploaded screenshot. Please submit the request again.");
+    let proofBuffer = null;
+    for (const source of new Set([proof.url, proof.proxyURL].filter(Boolean))) {
+        proofBuffer = await downloadProof(source, MAX_PROOF_BYTES).catch(() => null);
+        if (proofBuffer?.length) break;
+    }
+    if (!proofBuffer?.length) console.warn("Discord payment proof download failed", {
+        supportedPath: Boolean(safeProofUrl(proof.url, { modalUpload: true })),
+        proxyAvailable: Boolean(proof.proxyURL)
+    });
+    if (!proofBuffer?.length) return interaction.editReply("Could not read the uploaded screenshot. Please submit the request again.");
     if (!isSupportedProof(proofBuffer, proof.contentType)) {
         return interaction.editReply("The uploaded file content does not match its PNG, JPG, or WebP image type.");
     }

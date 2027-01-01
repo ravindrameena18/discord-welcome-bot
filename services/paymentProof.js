@@ -11,13 +11,15 @@ function isSupportedProof(buffer, contentType) {
     return Boolean(expected && proofExtension(buffer) === expected);
 }
 
-function safeProofUrl(value) {
+function safeProofUrl(value, { modalUpload = false } = {}) {
     if (typeof value !== "string") return null;
     try {
         const url = new URL(value);
         if (!["https://cdn.discordapp.com", "https://media.discordapp.net"].includes(url.origin) ||
-            url.protocol !== "https:" || url.username || url.password || url.hash ||
-            !/^\/attachments\/\d+\/\d+\/[^/]+$/.test(url.pathname)) return null;
+            url.protocol !== "https:" || url.username || url.password || url.hash) return null;
+        // Discord modal uploads are temporary. Never store them as review links.
+        if (modalUpload && /^\/ephemeral-attachments\/\d+\/\d+\/[^/]+$/.test(url.pathname)) return url.href;
+        if (!/^\/attachments\/\d+\/\d+\/[^/]+$/.test(url.pathname)) return null;
         return url.href;
     } catch {
         return null;
@@ -25,7 +27,7 @@ function safeProofUrl(value) {
 }
 
 async function downloadProof(value, maxBytes) {
-    const url = safeProofUrl(value);
+    const url = safeProofUrl(value, { modalUpload: true });
     if (!url || !Number.isSafeInteger(maxBytes) || maxBytes < 1) return null;
     const response = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(10000) });
     if (!response.ok || !response.body || Number(response.headers.get("content-length")) > maxBytes) {

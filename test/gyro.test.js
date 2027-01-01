@@ -250,6 +250,21 @@ test("wallet rejects invalid amounts and inconsistent refunds before writing", a
     assert.equal(writes.mock.callCount(), 0);
 });
 
+test("Discord modal screenshots download without persisting temporary URLs", async t => {
+    const { downloadProof, safeProofUrl } = require("../services/paymentProof");
+    const url = "https://cdn.discordapp.com/ephemeral-attachments/123/456/pay%20proof.png?ex=12&is=34&hm=56";
+    const request = t.mock.method(globalThis, "fetch", async target => {
+        assert.equal(target, url);
+        return new Response(new Uint8Array(8));
+    });
+    assert.equal(safeProofUrl(url), null);
+    assert.equal(await downloadProof(url.replace("cdn.discordapp.com", "example.test"), 8), null);
+    assert.equal(await downloadProof(url.replace("123/456", "unknown"), 8), null);
+    assert.equal(request.mock.callCount(), 0);
+    assert.equal(await downloadProof(url, 7), null);
+    assert.equal((await downloadProof(url, 8)).length, 8);
+});
+
 test("payment proof downloads enforce origin, redirect policy and streamed byte limit", async t => {
     const { downloadProof } = require("../services/paymentProof");
     const url = "https://cdn.discordapp.com/attachments/123/456/receipt.png";
