@@ -411,7 +411,6 @@ function renderPlayerNotifications() {
             return button;
         }));
     }
-    select("notification-more").hidden = !(notificationInbox.filter === "unread" ? notificationInbox.hasMore : notificationInbox.allHasMore);
     document.querySelectorAll("[data-notification-filter]").forEach(button => {
         button.setAttribute("aria-pressed", String(button.dataset.notificationFilter === notificationInbox.filter));
     });
@@ -454,6 +453,7 @@ async function refreshPlayerNotifications({ page = 1, append = false, countOnly 
         if (requestedFilter === "all") {
             notificationInbox.allItems = append ? notificationInbox.allItems.concat(result.items) : result.items;
             notificationInbox.items = notificationInbox.allItems;
+            notificationInbox.allPage = notificationInbox.page;
             notificationInbox.allHasMore = result.hasMore;
             notificationInbox.allUpdatedAt = notificationInbox.updatedAt;
         } else {
@@ -498,6 +498,7 @@ document.querySelectorAll("[data-notification-filter]").forEach(button => button
     notificationInbox.page = 1;
     if (notificationInbox.filter === "all") {
         notificationInbox.items = notificationInbox.allItems;
+        notificationInbox.page = notificationInbox.allPage || 1;
         notificationInbox.hasMore = notificationInbox.allHasMore;
         notificationInbox.updatedAt = notificationInbox.allUpdatedAt;
         notificationInbox.cachedFilter = "all";
@@ -524,9 +525,13 @@ select("notification-mark-all").addEventListener("click", async () => {
         message("feedback", error.message);
     }
 });
-select("notification-more").addEventListener("click", () => {
-    if (notificationInbox.hasMore) void refreshPlayerNotifications({ page: notificationInbox.page + 1, append: true });
-});
+select("notification-list").addEventListener("scroll", event => {
+    const list = event.currentTarget;
+    if (!notificationInbox.open || notificationInbox.loading || !notificationInbox.hasMore) return;
+    if (list.scrollTop > 0 && list.scrollHeight - list.scrollTop - list.clientHeight <= 160) {
+        void refreshPlayerNotifications({ page: notificationInbox.page + 1, append: true });
+    }
+}, { passive: true });
 select("notification-list").addEventListener("click", async event => {
     const button = event.target.closest("[data-notification-id]");
     if (!button) return;

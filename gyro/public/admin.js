@@ -199,7 +199,6 @@
         return button;
       }));
     }
-    $("#admin-notification-more").hidden = !notificationInbox.hasMore;
     document.querySelectorAll("[data-admin-notification-filter]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.adminNotificationFilter === notificationInbox.filter)));
   }
   function renderAdminNotificationSkeleton() {
@@ -1556,9 +1555,13 @@
     renderNotifications();
     updateNotificationBadge();
   }));
-  $("#admin-notification-more").addEventListener("click", () => {
-    if (notificationInbox.hasMore) void refreshNotifications({ page: notificationInbox.page + 1, append: true });
-  });
+  $("#admin-notification-list").addEventListener("scroll", event => {
+    const list = event.currentTarget;
+    if (!notificationInbox.open || notificationInbox.loading || !notificationInbox.hasMore) return;
+    if (list.scrollTop > 0 && list.scrollHeight - list.scrollTop - list.clientHeight <= 160) {
+        void refreshNotifications({ page: notificationInbox.page + 1, append: true });
+    }
+}, { passive: true });
   $("#admin-notification-list").addEventListener("click", event => {
     const button = event.target.closest("[data-admin-notification-id]");
     if (!button) return;
