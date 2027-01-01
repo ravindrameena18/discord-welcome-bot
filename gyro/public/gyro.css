@@ -1259,3 +1259,5 @@ html:not(.gyro-windows) .locked #action-dialog.signup-dialog {grid-template-colu
  .gyro-windows .signup-fields{row-gap:5px}
  .gyro-windows .signup-dialog .auth-account-note{font-size:13px;padding-block:3px}
 }
+
+html.gyro-android,html.gyro-android body{touch-action:pan-x pan-y}

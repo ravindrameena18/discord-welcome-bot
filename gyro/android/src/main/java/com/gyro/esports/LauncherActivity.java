@@ -59,6 +59,8 @@ public final class LauncherActivity extends Activity {
         // Isolated local page without scripts, network or the player bridge.
         notificationGate = new WebView(this);
         notificationGate.setBackgroundColor(GYRO_BACKGROUND);
+        notificationGate.getSettings().setSupportZoom(false);
+        notificationGate.getSettings().setBuiltInZoomControls(false);
         notificationGate.getSettings().setBlockNetworkLoads(true);
         notificationGate.getSettings().setAllowFileAccess(false);
         notificationGate.getSettings().setAllowContentAccess(false);
@@ -147,6 +149,8 @@ public final class LauncherActivity extends Activity {
             setContentView(layout);
             return;
         }
+        web.getSettings().setSupportZoom(false);
+        web.getSettings().setBuiltInZoomControls(false);
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
         web.getSettings().setUserAgentString(web.getSettings().getUserAgentString() + " GyroAndroid GyroExternalOAuth");

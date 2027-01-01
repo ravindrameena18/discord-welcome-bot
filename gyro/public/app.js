@@ -35,6 +35,12 @@ if (window.gyroUpdate && select("desktop-updates")) {
     window.gyroUpdate.onState(renderUpdate);
     window.gyroUpdate.state().then(renderUpdate).catch(console.error);
 }
+// Also cover installed Android builds before their next native update.
+if (navigator.userAgent.includes("GyroAndroid")) {
+    document.querySelector('meta[name="viewport"]').content =
+        "width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no";
+    document.documentElement.classList.add("gyro-android");
+}
 const isGyroWindows = navigator.userAgent.includes("GyroWindows");
 document.documentElement.classList.toggle("gyro-windows", isGyroWindows);
 document.documentElement.classList.toggle("web-scrollbar", !isGyroWindows && !navigator.userAgent.includes("GyroAndroid"));
