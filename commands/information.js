@@ -1,3 +1,4 @@
+const { staffAccess } = require("../services/staffAccess");
 const {
     ActionRowBuilder,
     ButtonBuilder,
@@ -15,7 +16,7 @@ const PAGE_SIZE = 5;
 function authorized(interaction) {
     return Boolean(interaction.guildId &&
         interaction.channelId === config.WALLET_ADMIN_CHANNEL_ID &&
-        interaction.memberPermissions?.has(PermissionsBitField.Flags.Administrator));
+        staffAccess(interaction, "commands", PermissionsBitField.Flags.Administrator));
 }
 
 function inline(value) {
@@ -90,7 +91,7 @@ module.exports = {
     data: new SlashCommandBuilder()
         .setName("information")
         .setDescription("Privately list tournament players and contact IDs")
-        .setDefaultMemberPermissions(PermissionsBitField.Flags.Administrator)
+        .setDefaultMemberPermissions(PermissionsBitField.Flags.UseApplicationCommands)
         .addStringOption(option => option
             .setName("tournament-id")
             .setDescription("Enter the tournament ID")
@@ -100,7 +101,7 @@ module.exports = {
 
     async execute(interaction) {
         if (!authorized(interaction)) {
-            return interaction.reply({ content: "Use `/information` in the admin commands channel as an Administrator.", flags: MessageFlags.Ephemeral });
+            return interaction.reply({ content: "Use `/information` in the admin commands channel with commands access.", flags: MessageFlags.Ephemeral });
         }
         await interaction.deferReply({ flags: MessageFlags.Ephemeral });
         const identifier = interaction.options.getString("tournament-id", true).trim();
@@ -112,7 +113,7 @@ module.exports = {
 
     async handlePage(interaction) {
         if (!authorized(interaction)) {
-            return interaction.reply({ content: "Only an Administrator can view tournament contact details in the admin commands channel.", flags: MessageFlags.Ephemeral });
+            return interaction.reply({ content: "Only authorized staff can view tournament contact details in the admin commands channel.", flags: MessageFlags.Ephemeral });
         }
         const match = interaction.customId.match(/^information:page:([^:]+):(\d+):(\d{17,20})$/);
         if (!match || match[3] !== interaction.user.id) {

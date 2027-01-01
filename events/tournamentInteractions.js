@@ -1,3 +1,4 @@
+const { staffAccess } = require("../services/staffAccess");
 const {
     ActionRowBuilder,
     ButtonBuilder,
@@ -185,13 +186,13 @@ async function refreshTournamentPost(client, tournament) {
 function staffAllowed(interaction) {
     return Boolean(interaction.guildId &&
         interaction.channelId === config.TOURNAMENT_STAFF_CHANNEL_ID &&
-        interaction.memberPermissions?.has(PermissionsBitField.Flags.ManageGuild));
+        staffAccess(interaction, "entries", PermissionsBitField.Flags.ManageGuild));
 }
 
 function tournamentCommandAllowed(interaction) {
     return Boolean(interaction.guildId &&
         interaction.channelId === config.WALLET_ADMIN_CHANNEL_ID &&
-        interaction.memberPermissions?.has(PermissionsBitField.Flags.ManageGuild));
+        staffAccess(interaction, "commands", PermissionsBitField.Flags.ManageGuild));
 }
 
 function parseIstDateTime(value) {

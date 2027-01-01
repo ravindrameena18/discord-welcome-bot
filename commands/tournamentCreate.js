@@ -6,7 +6,7 @@ const { handleTournamentCreate } = require("../events/tournamentInteractions");
 const data = new SlashCommandBuilder()
     .setName("tournament-create")
     .setDescription("Create a tournament with entry details and prizes")
-    .setDefaultMemberPermissions(PermissionsBitField.Flags.ManageGuild)
+    .setDefaultMemberPermissions(PermissionsBitField.Flags.UseApplicationCommands)
     .addStringOption(o => o.setName("name").setDescription("Tournament name").setMaxLength(80).setRequired(true))
     .addStringOption(o => o.setName("map").setDescription("Map name").setMaxLength(100).setRequired(true))
     .addStringOption(o => o.setName("game-type").setDescription("Game category").setRequired(true)

@@ -1,3 +1,4 @@
+const { staffAccess } = require("../services/staffAccess");
 const {
     EmbedBuilder,
     ActionRowBuilder,
@@ -232,9 +233,9 @@ async function handleVerificationButton(interaction) {
 }
 
 async function handleApprovalAction(interaction) {
-    if (!interaction.memberPermissions?.has(PermissionsBitField.Flags.ManageRoles)) {
+    if (!staffAccess(interaction, "login", PermissionsBitField.Flags.ManageRoles)) {
         return interaction.reply({
-            content: "❌ Only staff members with the Manage Roles permission can approve requests.",
+            content: "❌ You need the login staff role to review verification requests.",
             ephemeral: true
         });
     }

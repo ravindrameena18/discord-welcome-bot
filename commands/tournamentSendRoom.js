@@ -1,3 +1,4 @@
+const { staffAccess } = require("../services/staffAccess");
 const { SlashCommandBuilder, PermissionsBitField, EmbedBuilder } = require("discord.js");
 const config = require("../config/config.json");
 const Tournament = require("../models/Tournament");
@@ -11,7 +12,7 @@ module.exports = {
     data: new SlashCommandBuilder()
         .setName("tournament-send-room")
         .setDescription("Privately send custom-room details to approved players")
-        .setDefaultMemberPermissions(PermissionsBitField.Flags.ManageGuild)
+        .setDefaultMemberPermissions(PermissionsBitField.Flags.UseApplicationCommands)
         .addStringOption(option => option
             .setName("tournament-id")
             .setDescription("ID shown in the tournament announcement")
@@ -29,7 +30,7 @@ module.exports = {
             .setMaxLength(100)),
 
     async execute(interaction) {
-        if (!interaction.guildId || !interaction.memberPermissions?.has(PermissionsBitField.Flags.ManageGuild)) {
+        if (!interaction.guildId || !staffAccess(interaction, "commands", PermissionsBitField.Flags.ManageGuild)) {
             return interaction.reply({ content: "Only server staff can send tournament room details.", ephemeral: true });
         }
         if (interaction.channelId !== config.WALLET_ADMIN_CHANNEL_ID) {

@@ -1,3 +1,4 @@
+const { staffAccess } = require("../services/staffAccess");
 const {
     EmbedBuilder,
     MessageFlags,
@@ -11,7 +12,7 @@ const { Account } = require("../models/GyroAccount");
 
 function canViewPlayerBalance(interaction) {
     return interaction.guild?.ownerId === interaction.user.id ||
-        interaction.memberPermissions?.has(PermissionsBitField.Flags.Administrator);
+        staffAccess(interaction, "commands", PermissionsBitField.Flags.Administrator);
 }
 
 function canUseBalanceCommand(interaction) {
@@ -28,7 +29,7 @@ module.exports = {
     data: new SlashCommandBuilder()
         .setName("wallet-balance")
         .setDescription("Privately check a Discord player's or Gyro account's balance")
-        .setDefaultMemberPermissions(PermissionsBitField.Flags.Administrator)
+        .setDefaultMemberPermissions(PermissionsBitField.Flags.UseApplicationCommands)
         .addStringOption(option => option
             .setName("player")
             .setDescription("Search by Discord name, Gyro username, or account ID")
@@ -64,7 +65,7 @@ module.exports = {
             return interaction.reply({ content: "Run this command inside the tournament server.", flags: MessageFlags.Ephemeral });
         }
         if (!canViewPlayerBalance(interaction)) {
-            return interaction.reply({ content: "Only the server owner or an Administrator can check another player's wallet.", flags: MessageFlags.Ephemeral });
+            return interaction.reply({ content: "Only authorized staff can check another player's wallet.", flags: MessageFlags.Ephemeral });
         }
         if (interaction.channelId !== config.WALLET_ADMIN_CHANNEL_ID) {
             return interaction.reply({ content: "Use `/wallet-balance` in the configured admin command channel.", flags: MessageFlags.Ephemeral });

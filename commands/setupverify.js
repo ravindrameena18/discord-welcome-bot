@@ -1,3 +1,4 @@
+const { staffAccess } = require("../services/staffAccess");
 const path = require("path");
 const {
     SlashCommandBuilder,
@@ -13,10 +14,10 @@ module.exports = {
     data: new SlashCommandBuilder()
         .setName("setupverify")
         .setDescription("Send the verify panel")
-        .setDefaultMemberPermissions(PermissionsBitField.Flags.ManageGuild),
+        .setDefaultMemberPermissions(PermissionsBitField.Flags.UseApplicationCommands),
 
     async execute(interaction) {
-        if (!interaction.guildId || !interaction.memberPermissions?.has(PermissionsBitField.Flags.ManageGuild)) {
+        if (!interaction.guildId || !staffAccess(interaction, "commands", PermissionsBitField.Flags.ManageGuild)) {
             return interaction.reply({ content: "Only server managers can post verification panels.", ephemeral: true });
         }
 

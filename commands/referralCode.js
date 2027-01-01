@@ -1,3 +1,4 @@
+const { staffAccess } = require("../services/staffAccess");
 const {
     ActionRowBuilder, MessageFlags, ModalBuilder, PermissionsBitField,
     SlashCommandBuilder, TextInputBuilder, TextInputStyle
@@ -10,7 +11,7 @@ const privateReply = { flags: MessageFlags.Ephemeral };
 
 function adminCanUse(interaction) {
     return interaction.guildId &&
-        interaction.memberPermissions?.has(PermissionsBitField.Flags.Administrator) &&
+        staffAccess(interaction, "commands", PermissionsBitField.Flags.Administrator) &&
         interaction.channelId === config.WALLET_ADMIN_CHANNEL_ID;
 }
 
@@ -47,7 +48,7 @@ module.exports = {
     data: new SlashCommandBuilder()
         .setName("referral-code")
         .setDescription("Set a player's custom referral code")
-        .setDefaultMemberPermissions(PermissionsBitField.Flags.Administrator)
+        .setDefaultMemberPermissions(PermissionsBitField.Flags.UseApplicationCommands)
         .addStringOption(option => option
             .setName("user-type")
             .setDescription("Choose which kind of Gyro user owns the code")
@@ -104,8 +105,8 @@ module.exports = {
     },
 
     async execute(interaction) {
-        if (!interaction.guildId || !interaction.memberPermissions?.has(PermissionsBitField.Flags.Administrator)) {
-            return interaction.reply({ ...privateReply, content: "Only server administrators can change referral codes." });
+        if (!interaction.guildId || !staffAccess(interaction, "commands", PermissionsBitField.Flags.Administrator)) {
+            return interaction.reply({ ...privateReply, content: "Only authorized staff can change referral codes." });
         }
         if (interaction.channelId !== config.WALLET_ADMIN_CHANNEL_ID) {
             return interaction.reply({ ...privateReply, content: "Use `/referral-code` in the admin commands channel." });
@@ -131,7 +132,7 @@ module.exports = {
     },
 
     async handleModal(interaction) {
-        if (!adminCanUse(interaction)) return interaction.reply({ ...privateReply, content: "Only administrators can change referral codes in the admin commands channel." });
+        if (!adminCanUse(interaction)) return interaction.reply({ ...privateReply, content: "Only authorized staff can change referral codes in the admin commands channel." });
         const code = interaction.fields.getTextInputValue("new-code").trim();
         const accountMatch = interaction.customId.match(/^referral-code:account:([a-zA-Z0-9_-]{1,128})$/);
         if (accountMatch) {

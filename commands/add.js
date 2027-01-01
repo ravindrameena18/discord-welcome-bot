@@ -1,3 +1,4 @@
+const { staffAccess } = require("../services/staffAccess");
 const { SlashCommandBuilder, PermissionsBitField, ActionRowBuilder, ButtonBuilder, ButtonStyle, ModalBuilder, LabelBuilder, TextInputBuilder, TextInputStyle, MessageFlags } = require("discord.js");
 const { createHash } = require("node:crypto");
 const Tournament = require("../models/Tournament");
@@ -44,7 +45,7 @@ async function proofNotice(guild, tournament) {
 
 const privateReply = { flags: MessageFlags.Ephemeral };
 function authorized(i) {
-    return i.guildId && i.channelId === config.WALLET_ADMIN_CHANNEL_ID && i.memberPermissions?.has(PermissionsBitField.Flags.Administrator);
+    return i.guildId && i.channelId === config.WALLET_ADMIN_CHANNEL_ID && staffAccess(i, "commands", PermissionsBitField.Flags.Administrator);
 }
 function roster(t) {
     return t.participants.filter(p => p.status === "approved").sort((a,b) => (a.slotNumber || 0) - (b.slotNumber || 0));
@@ -109,10 +110,10 @@ async function page(i,t,pageIndex,notice = "") {
 }
 
 module.exports = {
-    data:new SlashCommandBuilder().setName("add").setDescription("Credit tournament winnings by player").setDefaultMemberPermissions(PermissionsBitField.Flags.Administrator)
+    data:new SlashCommandBuilder().setName("add").setDescription("Credit tournament winnings by player").setDefaultMemberPermissions(PermissionsBitField.Flags.UseApplicationCommands)
         .addStringOption(o=>o.setName("room-id").setDescription("Custom room ID or tournament ID").setRequired(true).setMaxLength(100)),
     async execute(i) {
-        if(!authorized(i)) return i.reply({...privateReply,content:"Use the admin commands channel as an administrator."});
+        if(!authorized(i)) return i.reply({...privateReply,content:"Use the admin commands channel with commands access."});
         await i.deferReply(privateReply);
         const id=i.options.getString("room-id",true).trim();
         const matches=await Tournament.find({guildId:i.guildId,$and:[{$or:incompleteTournamentStatusFilters()},{$or:[{_id:id},{roomLookup:createHash("sha256").update(id).digest("hex")},{"roomCredentials.roomId":id}]}]}).limit(2);
@@ -122,7 +123,7 @@ module.exports = {
     },
     async interact(i) {
         const [,action,id,n,owner]=i.customId.split(":");
-        if(!authorized(i)||owner!==i.user.id) return i.reply({...privateReply,content:"Open your own /add command as an administrator."});
+        if(!authorized(i)||owner!==i.user.id) return i.reply({...privateReply,content:"Open your own /add command with commands access."});
         const filter=incompleteTournamentFilter(id,i.guildId);
         if(action==="finish") {
             const tournament=await Tournament.findOne(filter);

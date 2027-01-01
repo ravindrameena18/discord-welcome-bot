@@ -1,3 +1,4 @@
+const { staffAccess } = require("../services/staffAccess");
 const {
     ActionRowBuilder,
     AttachmentBuilder,
@@ -205,7 +206,7 @@ function isWalletPanelInteraction(interaction) {
 function staffAllowed(interaction) {
     return Boolean(interaction.guildId &&
         [config.WALLET_STAFF_CHANNEL_ID, config.TOURNAMENT_STAFF_CHANNEL_ID].includes(interaction.channelId) &&
-        interaction.memberPermissions?.has(PermissionsBitField.Flags.ManageGuild));
+        staffAccess(interaction, "wallet", PermissionsBitField.Flags.ManageGuild));
 }
 
 async function addEsportsRole(guild, userId, role = null, reason = "First verified wallet deposit") {
@@ -549,7 +550,7 @@ async function submitWalletWithdrawal(client, guildId, userId, { amount, account
 
 async function handleWalletReview(interaction, parts) {
     if (!staffAllowed(interaction)) {
-        return interaction.reply({ content: "Only server staff can review wallet requests in the private staff-control channel.", flags: MessageFlags.Ephemeral });
+        return interaction.reply({ content: "You need wallet-review access to review payments in the wallet-review channel.", flags: MessageFlags.Ephemeral });
     }
 
     const [, , kind, decision, transactionId] = parts;
