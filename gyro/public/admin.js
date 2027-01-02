@@ -288,10 +288,16 @@
       failed: "Discord sign-in did not complete. Please try again."
     }[status];
     const notice = $("#login-message");
-    if (text) { notice.textContent = text; notice.hidden = false; }
+    const retry = Number(new URLSearchParams(window.location.search).get("retry"));
+    if (status === "busy" && retry > 0 && retry <= 86400) {
+      notice.textContent = "Discord is limiting sign-ins. Try again after " + new Date(Date.now() + retry * 1000).toLocaleTimeString() + ".";
+      notice.hidden = false;
+    }
+    else if (text) { notice.textContent = text; notice.hidden = false; }
     else { notice.textContent = ""; notice.hidden = true; }
     const url = new URL(window.location.href);
     url.searchParams.delete("login");
+    url.searchParams.delete("retry");
     history.replaceState({}, "", url.pathname + url.hash);
   }
   function statusPill(status) {

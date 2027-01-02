@@ -131,7 +131,7 @@ function mountDiscordAuth(api, guildId, client) {
             return finishAdmin(status === 429 ? "busy" : "failed");
         };
         try {
-            const exchange = await fetch(base + "/oauth2/token", {
+            const requestToken = () => fetch(base + "/oauth2/token", {
                 method: "POST",
                 redirect: "error",
                 headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -144,6 +144,21 @@ function mountDiscordAuth(api, guildId, client) {
                 }),
                 signal: AbortSignal.timeout(10000)
             });
+            let exchange = await requestToken();
+            if (adminFlow && exchange.status === 429) {
+                const delay = Number(exchange.headers.get("retry-after"));
+                if (delay > 0 && delay <= 5) {
+                    await new Promise(resolve => setTimeout(resolve, Math.ceil(delay * 1000) + 100));
+                    exchange = await requestToken();
+                }
+                if (exchange.status === 429) {
+                    const seconds = Math.ceil(Number(exchange.headers.get("retry-after")));
+                    if (seconds > 0 && seconds <= 86400) {
+                        console.warn("Admin Discord sign-in retry after seconds", seconds);
+                        return finishAdmin("busy&retry=" + seconds);
+                    }
+                }
+            }
             if (!exchange.ok) return authFailure(exchange.status);
             const { access_token: token } = await exchange.json();
             if (typeof token !== "string" || !token) return authFailure("invalid response or network error");
