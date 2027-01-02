@@ -236,13 +236,14 @@ test("Discord OAuth callback never creates admin access for a non-owner", async 
     const realFetch = globalThis.fetch;
     t.mock.method(globalThis, "fetch", async (url, options) => {
         if (url === "https://discord.com/api/v10/oauth2/token") return Response.json({ access_token: "test-access" });
-        if (url === "https://discord.com/api/v10/users/@me/guilds/33333333333333333/member") {
-            return Response.json({ user: { id: "22222222222222222", username: "NotOwner" } });
+        if (url === "https://discord.com/api/v10/users/@me") {
+            return Response.json({ id: "22222222222222222", username: "NotOwner" });
         }
         return realFetch(url, options);
     });
     const started = await fetch(host + "/gyro/api/admin/auth/discord", { redirect: "manual" });
     assert.equal(started.status, 302);
+    assert.equal(new URL(started.headers.get("location")).searchParams.get("scope"), "identify");
     const state = new URL(started.headers.get("location")).searchParams.get("state");
     const cookie = started.headers.get("set-cookie").match(/gyro_admin_oauth_state=([a-f0-9]{64})/)?.[0];
     assert.ok(state && cookie);

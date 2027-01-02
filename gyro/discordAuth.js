@@ -49,7 +49,7 @@ function mountDiscordAuth(api, guildId, client) {
             client_id: config.clientId,
             response_type: "code",
             redirect_uri: config.redirectUri,
-            scope: "identify guilds.members.read",
+            scope: cookie === adminStateCookie ? "identify" : "identify guilds.members.read",
             state
         }).toString();
         res.redirect(url.toString());
@@ -124,6 +124,12 @@ function mountDiscordAuth(api, guildId, client) {
         if (error === "access_denied") return adminFlow ? finishAdmin("cancelled") : complete("cancelled");
         if (typeof code !== "string" || !code || code.length > 512) return adminFlow ? finishAdmin("expired") : complete("expired");
 
+        let stage = "token";
+        const authFailure = status => {
+            if (!adminFlow) return complete("failed");
+            console.warn("Admin Discord sign-in failed", stage, status);
+            return finishAdmin(status === 429 ? "busy" : "failed");
+        };
         try {
             const exchange = await fetch(base + "/oauth2/token", {
                 method: "POST",
@@ -138,20 +144,23 @@ function mountDiscordAuth(api, guildId, client) {
                 }),
                 signal: AbortSignal.timeout(10000)
             });
-            if (!exchange.ok) return adminFlow ? finishAdmin("failed") : complete("failed");
+            if (!exchange.ok) return authFailure(exchange.status);
             const { access_token: token } = await exchange.json();
-            if (typeof token !== "string" || !token) return adminFlow ? finishAdmin("failed") : complete("failed");
+            if (typeof token !== "string" || !token) return authFailure("invalid response or network error");
 
-            const memberResponse = await fetch(base + "/users/@me/guilds/" + encodeURIComponent(guildId) + "/member", {
+            // Admin membership and permissions are verified separately by resolveAdminRole.
+            stage = "identity";
+            const memberResponse = await fetch(adminFlow ? base + "/users/@me" : base + "/users/@me/guilds/" + encodeURIComponent(guildId) + "/member", {
                 headers: { Authorization: "Bearer " + token },
                 redirect: "error",
                 signal: AbortSignal.timeout(10000)
             });
             if (memberResponse.status === 404) return adminFlow ? finishAdmin("membership") : complete("membership");
-            if (!memberResponse.ok) return adminFlow ? finishAdmin("failed") : complete("failed");
-            const { user, nick } = await memberResponse.json();
+            if (!memberResponse.ok) return authFailure(memberResponse.status);
+            const identity = await memberResponse.json();
+            const { user, nick } = adminFlow ? { user: identity } : identity;
             if (typeof user?.id !== "string" || !/^\d{17,20}$/.test(user.id) || typeof user.username !== "string") {
-                return adminFlow ? finishAdmin("failed") : complete("failed");
+                return authFailure("invalid response or network error");
             }
             if (adminFlow) {
                 let role;
@@ -177,7 +186,7 @@ function mountDiscordAuth(api, guildId, client) {
             }
             return complete("success", user.id, nick || user.global_name || user.username);
         } catch {
-            return adminFlow ? finishAdmin("failed") : complete("failed");
+            return authFailure("invalid response or network error");
         }
     });
     return true;

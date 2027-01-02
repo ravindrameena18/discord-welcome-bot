@@ -149,7 +149,7 @@
     });
     if (version !== sessionVersion) throw new Error("Admin session changed.");
     if (response.status === 401) {
-      showLogin("expired");
+      if (path !== "/session") showLogin("expired");
       throw new Error("Admin session expired. Sign in again.");
     }
     if (response.status === 204) return null;
@@ -283,6 +283,8 @@
       unavailable: "The server owner could not be verified. Check the bot connection and try again.",
       membership: "This Discord account could not be verified as a member of the configured server.",
       cancelled: "Discord sign-in was cancelled.",
+      busy: "Discord is limiting sign-ins. Please wait a few minutes before retrying.",
+      success: "Admin session unavailable. Check cookies and try again.",
       failed: "Discord sign-in did not complete. Please try again."
     }[status];
     const notice = $("#login-message");
