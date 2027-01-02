@@ -51,7 +51,10 @@ public final class GyroApplication extends Application {
             entryCancelled.setDescription("A tournament entry request was declined.");
             entryCancelled.setSound(entryCancelledSoundUri(this),
                 new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build());
-            if (manager != null) manager.createNotificationChannels(java.util.Arrays.asList(payments, tournaments, chat, entryApproved, entryCancelled));
+            java.util.List<NotificationChannel> channels = java.util.Arrays.asList(
+                payments, tournaments, chat, entryApproved, entryCancelled);
+            for (NotificationChannel channel : channels) channel.enableVibration(true);
+            if (manager != null) manager.createNotificationChannels(channels);
         }
     }
 

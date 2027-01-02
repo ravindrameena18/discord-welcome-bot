@@ -36,7 +36,7 @@ jobs:
               signal: AbortSignal.timeout(45000),
               redirect: "error"
             });
-            if (!response.ok || !(await response.json()).discordSignIn) {
+            if ((!response.ok && response.status !== 401) || !(await response.json()).discordSignIn) {
               throw Error("Deploy Gyro and enable Discord OAuth before publishing the Android download.");
             }
           }
@@ -69,6 +69,15 @@ jobs:
           umask 077
           printf '%s' "$GYRO_ANDROID_KEYSTORE_BASE64" | base64 --decode > "$GYRO_ANDROID_KEYSTORE_PATH"
           bash gyro/android/build.sh
+      - name: Verify Gyro signing certificate and notification permission
+        run: |
+          set -euo pipefail
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          "$tools/apksigner" verify --print-certs Gyro-Android.apk > "$RUNNER_TEMP/gyro-cert.txt"
+          grep -Fx 'Signer #1 certificate SHA-256 digest: 829e65934e1cc9bacbd0a537a4d4bb0781c4d332fafd287525f4842496607034' "$RUNNER_TEMP/gyro-cert.txt"
+          "$tools/aapt" dump permissions Gyro-Android.apk | grep 'android.permission.VIBRATE'
+          "$tools/aapt" dump badging Gyro-Android.apk > "$RUNNER_TEMP/gyro-badging.txt"
+          grep -F "package: name='com.gyro.esports' versionCode='$GITHUB_RUN_NUMBER'" "$RUNNER_TEMP/gyro-badging.txt"
       - name: Enable emulator acceleration
         run: |
           echo 'KERNEL=="kvm", MODE="0666"' | sudo tee /etc/udev/rules.d/99-gyro-kvm.rules

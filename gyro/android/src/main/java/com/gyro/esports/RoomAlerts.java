@@ -83,13 +83,15 @@ final class RoomAlerts {
         NotificationManager manager = app.getSystemService(NotificationManager.class);
         if (Build.VERSION.SDK_INT >= 24 && !manager.areNotificationsEnabled()) return false;
         if (Build.VERSION.SDK_INT >= 26) {
-            manager.createNotificationChannel(new NotificationChannel(CHANNEL, "Tournament rooms", NotificationManager.IMPORTANCE_HIGH));
+            NotificationChannel rooms = new NotificationChannel(CHANNEL, "Tournament rooms", NotificationManager.IMPORTANCE_HIGH);
+            rooms.enableVibration(true);
+            manager.createNotificationChannel(rooms);
         }
         PendingIntent open = PendingIntent.getActivity(app, 29,
             new Intent(app, LauncherActivity.class).putExtra("showRooms", true),
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification.Builder notice = Build.VERSION.SDK_INT >= 26
-            ? new Notification.Builder(app, CHANNEL) : new Notification.Builder(app).setPriority(Notification.PRIORITY_HIGH);
+            ? new Notification.Builder(app, CHANNEL) : new Notification.Builder(app).setDefaults(Notification.DEFAULT_SOUND | Notification.DEFAULT_VIBRATE).setPriority(Notification.PRIORITY_HIGH);
         manager.notify("gyro-room-" + id, 29, notice.setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle("Gyro room is ready")
             .setContentText("Tap to open your private room details.")

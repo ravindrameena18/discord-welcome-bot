@@ -32,6 +32,14 @@ public final class GyroFirebaseMessagingService extends FirebaseMessagingService
         } else fallback.run();
     }
 
+    static String channelFor(String type, String id) {
+        if ("chat_message".equals(type) || id.startsWith("chat_message:")) return GyroApplication.CHAT_CHANNEL;
+        if ("tournament_entry_approved".equals(type)) return GyroApplication.ENTRY_APPROVED_CHANNEL;
+        if ("tournament_entry_rejected".equals(type)) return GyroApplication.ENTRY_CANCELLED_CHANNEL;
+        if ("tournament_created".equals(type) || "campaign_announcement".equals(type)) return GyroApplication.TOURNAMENT_CHANNEL;
+        return GyroApplication.PAYMENT_CHANNEL;
+    }
+
     private static boolean isKnownEvent(String type) {
         return "chat_message".equals(type) || "deposit_approved".equals(type) || "withdrawal_paid".equals(type)
             || "deposit_rejected".equals(type) || "withdrawal_rejected".equals(type)
@@ -66,9 +74,7 @@ public final class GyroFirebaseMessagingService extends FirebaseMessagingService
         PendingIntent pendingIntent = PendingIntent.getActivity(
             this, id.hashCode(), intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
-        String channel = chat ? GyroApplication.CHAT_CHANNEL : entryApproved ? GyroApplication.ENTRY_APPROVED_CHANNEL
-            : entryCancelled ? GyroApplication.ENTRY_CANCELLED_CHANNEL
-                : tournament ? GyroApplication.TOURNAMENT_CHANNEL : GyroApplication.PAYMENT_CHANNEL;
+        String channel = channelFor(type, id);
         Notification.Builder builder = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
             ? new Notification.Builder(this, channel)
             : new Notification.Builder(this);
@@ -85,7 +91,7 @@ public final class GyroFirebaseMessagingService extends FirebaseMessagingService
             android.net.Uri sound = entryApproved ? GyroApplication.entryApprovedSoundUri(this)
                 : entryCancelled ? GyroApplication.entryCancelledSoundUri(this)
                     : GyroApplication.soundUri(this, tournament);
-            builder.setSound(sound);
+            builder.setSound(sound).setDefaults(Notification.DEFAULT_VIBRATE);
         }
         manager.notify(id.isEmpty() ? type.hashCode() : id.hashCode(), builder.build());
     }

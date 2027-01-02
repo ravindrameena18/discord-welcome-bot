@@ -423,7 +423,30 @@ public final class LauncherActivity extends Activity {
         }
         web.evaluateJavascript("window.gyroPush&&window.gyroPush.handleNativePush(" + payload + ")", result -> {
             if (!"true".equals(result) || foreground != this) fallback.run();
+            else vibrateForegroundAlert(type, id);
         });
+    }
+
+    private void vibrateForegroundAlert(String type, String id) {
+        android.app.NotificationManager manager = getSystemService(android.app.NotificationManager.class);
+        android.media.AudioManager audio = getSystemService(android.media.AudioManager.class);
+        if (manager == null || !manager.areNotificationsEnabled() || audio == null ||
+            audio.getRingerMode() == android.media.AudioManager.RINGER_MODE_SILENT ||
+            manager.getCurrentInterruptionFilter() != android.app.NotificationManager.INTERRUPTION_FILTER_ALL) return;
+        if (android.os.Build.VERSION.SDK_INT >= 26) {
+            android.app.NotificationChannel channel = manager.getNotificationChannel(
+                GyroFirebaseMessagingService.channelFor(type, id));
+            if (channel == null || !channel.shouldVibrate() ||
+                channel.getImportance() < android.app.NotificationManager.IMPORTANCE_DEFAULT) return;
+        }
+        android.os.Vibrator motor = getSystemService(android.os.Vibrator.class);
+        if (motor == null || !motor.hasVibrator()) return;
+        android.media.AudioAttributes attributes = new android.media.AudioAttributes.Builder()
+            .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION).build();
+        if (android.os.Build.VERSION.SDK_INT >= 26) {
+            motor.vibrate(android.os.VibrationEffect.createOneShot(180,
+                android.os.VibrationEffect.DEFAULT_AMPLITUDE), attributes);
+        } else motor.vibrate(180L, attributes);
     }
 
     private void navigateFromNotification(Intent intent) {
