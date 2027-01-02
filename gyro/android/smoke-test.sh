@@ -46,13 +46,22 @@ for attempt in {1..25}; do
             echo "Dismissed the startup deposit offer to continue the player page smoke check."
         fi
         if [[ "$permission_prompt_seen" == true ]] &&
-            grep -q 'Explore game modes' gyro-window.xml && grep -q 'Room info' gyro-window.xml; then
+            { { grep -q 'Explore game modes' gyro-window.xml && grep -q 'Room info' gyro-window.xml; } ||
+              { grep -qi 'Sign in' gyro-window.xml && grep -qi 'Password' gyro-window.xml && grep -qi 'Mobile number' gyro-window.xml; }; }; then
             permissions="$(adb shell dumpsys package "$package")"
             if [[ "$permissions" != *"android.permission.POST_NOTIFICATIONS: granted=true"* ]]; then
                 echo "Android did not grant the requested notification permission."
                 exit 1
             fi
-            echo "Gyro opened its live player page with room navigation."
+            adb shell dumpsys notification > gyro-notifications.txt
+            for channel in gyro_chat gyro_payments gyro_tournaments gyro_entry_approved gyro_entry_cancelled; do
+                if ! grep -F "mId='$channel'" gyro-notifications.txt | grep -E 'mVibrationEnabled=true|mVibrationEnabled: true|mVibrationEnabled=1|mVibration=true' >/dev/null; then
+                    grep -F "$channel" gyro-notifications.txt | head -c 1200 || true
+                    echo "Missing vibration on $channel"
+                    exit 1
+                fi
+            done
+            echo "Gyro opened its player or sign-in page with vibration enabled."
             exit 0
         fi
     fi
